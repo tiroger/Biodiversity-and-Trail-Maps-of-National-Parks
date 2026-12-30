@@ -10,7 +10,9 @@ export const LIFE_GROUP: Record<SpeciesCategory, string> = {
   vascular_plant: "plants", nonvascular_plant: "plants", fungi: "fungi", algae: "fungi",
 };
 
-export type LifePark = { id: string; name: string; latitude: number; longitude: number; species: number };
+export type LifePark = { id: string; name: string; latitude: number; longitude: number; species: number; photos: LifePhoto[] };
+/** Photos by NPS itself only: outside photographers may not have agreed to reuse. */
+export type LifePhoto = { url: string; alt: string; credit: string };
 export type LifeSpecies = {
   id: string;
   scientific: string;
@@ -25,10 +27,12 @@ export type LifeSpecies = {
 };
 
 export function lifeParks(db: DatabaseSync): LifePark[] {
-  return db.prepare(
+  const photos = db.prepare("SELECT url, alt_text alt, credit FROM park_image WHERE park_id = ? AND nps_photo = 1 ORDER BY position");
+  const parks = db.prepare(
     `SELECT p.park_id id, p.name, p.latitude, p.longitude, count(*) species
        FROM park p JOIN park_species ps USING (park_id) WHERE ps.presence = 'present' GROUP BY p.park_id ORDER BY p.name`,
-  ).all() as LifePark[];
+  ).all() as Omit<LifePark, "photos">[];
+  return parks.map((park) => ({ ...park, photos: photos.all(park.id) as LifePhoto[] }));
 }
 
 /**

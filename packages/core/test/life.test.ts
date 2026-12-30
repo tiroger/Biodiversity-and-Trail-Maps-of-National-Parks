@@ -10,6 +10,12 @@ it("covers the 57 parks that have a species list", () => {
   expect(parks).toHaveLength(57);
 });
 
+it("offers only photos taken by NPS, each with a credit", () => {
+  const photos = parks.flatMap((park) => park.photos);
+  expect(photos.length).toBeGreaterThan(0);
+  expect(photos.every((photo) => /NPS|National Park Service/.test(photo.credit) && photo.alt)).toBe(true);
+});
+
 it("lists every present species once, each including this park", () => {
   const yellowstone = parks.findIndex((park) => park.id === "yell");
   const life = parkLife(db, parks, "yell");

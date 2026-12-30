@@ -28,6 +28,10 @@
     </figure>
 
     <aside>
+      <figure id="photo" hidden>
+        <button id="next-photo" type="button"><img id="photo-image" alt=""></button>
+        <figcaption><span id="photo-text"></span> <small id="photo-credit"></small></figcaption>
+      </figure>
       <div class="tools">
         <button id="surprise" type="button">Surprise me</button>
         <input id="search" type="search" list="names" placeholder="Find a plant or animal" aria-label="Find a plant or animal" autocomplete="off">
@@ -37,6 +41,7 @@
       <section id="card" aria-live="polite" hidden>
         <h2 id="card-name"></h2>
         <p id="card-latin" lang="la"></p>
+        <button id="read" type="button" hidden>Read it to me</button>
         <ol id="card-path" aria-label="Its place on the tree"></ol>
         <p id="card-facts"></p>
         <svg id="card-map" viewBox="0 0 320 200" role="group" aria-label="Parks that have it on their list"></svg>

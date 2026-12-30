@@ -32,7 +32,15 @@ button, input, select { font: inherit; color: inherit; }
 .park-name:has(:focus-visible) { outline: 3px solid var(--sun); outline-offset: 6px; }
 #intro { color: var(--ink-soft); font-size: 1.1875rem; max-width: 60ch; margin-top: .75rem; }
 
+#photo { display: grid; gap: .4rem; }
+#next-photo { display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: .5rem; overflow: hidden; background: var(--ground-raised); cursor: pointer; }
+#next-photo:active { transform: translateY(2px); }
+#photo img { width: 100%; height: 100%; display: block; object-fit: cover; }
+#photo figcaption { line-height: 1.35; }
+#photo small { color: var(--ink-soft); font-size: .875rem; }
+
 main { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 2rem; align-items: start; }
+@media (min-width: 60.01rem) { aside { margin-top: -7.5rem; } header { padding-right: 23rem; } }
 #stage { position: relative; height: clamp(34rem, calc(100vh - 15rem), 60rem); }
 #tree { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: manipulation; border-radius: .5rem; }
 #tip {
@@ -68,6 +76,8 @@ aside { display: grid; gap: 1.5rem; }
 #card { border-left: 6px solid var(--c); padding-left: 1.1rem; display: grid; gap: .5rem; }
 #card h2 { font: 900 2.25rem/1 var(--poster); overflow-wrap: anywhere; }
 #card-latin { font-style: italic; color: var(--ink-soft); }
+#read { justify-self: start; min-height: 3rem; padding: .5rem 1.1rem .55rem; background: none; border: 2px solid var(--sun); border-radius: .375rem; font: 400 1.5rem/1 var(--poster); cursor: pointer; }
+#read[aria-pressed="true"] { background: var(--sun); color: #2b2300; }
 #card-path { list-style: none; padding: 0; display: grid; gap: .1rem; }
 #card-path li { padding-left: calc(var(--depth) * .9rem); }
 #card-path li + li::before { content: ""; display: inline-block; width: .5rem; height: .55rem; margin-right: .45rem; border: solid var(--c); border-width: 0 0 2px 2px; vertical-align: .3rem; }
@@ -92,6 +102,8 @@ td:nth-child(2) { font-style: italic; }
 td:last-child { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 60rem) {
-  main { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  main { display: flex; flex-direction: column; align-items: stretch; gap: 1.25rem; }
+  aside { display: contents; }
+  #photo { order: -1; margin-top: 1.25rem; max-width: 34rem; }
   #stage { height: min(100vw, 40rem); min-height: 0; margin-inline: -.5rem; }
 }

@@ -267,6 +267,7 @@ const states = statesData.features.map((state) => {
 const usa = d3.geoAlbersUsa().fitExtent([[4, 4], [316, 196]], { type: "FeatureCollection", features: states });
 
 function pin(leaf) {
+  hush();
   state.pinned = leaf;
   $("card").hidden = !leaf;
   if (!leaf) return draw();
@@ -330,6 +331,59 @@ function showList() {
     return row;
   }));
 }
+
+/* ---------- photos and reading aloud ---------- */
+
+function showPhoto(index) {
+  const { photos } = state.park;
+  $("photo").hidden = !photos.length;
+  if (!photos.length) return;
+  state.photo = index % photos.length;
+  const { url, alt, credit } = photos[state.photo];
+  $("photo-image").removeAttribute("src"); // Do not leave the last park's photo up while this one loads.
+  $("photo-image").src = `${url}?width=800&quality=85`; // The originals are several megabytes each.
+  $("photo-image").alt = alt;
+  $("next-photo").disabled = photos.length < 2;
+  $("next-photo").title = photos.length < 2 ? "" : "Show another photo";
+  $("photo-text").textContent = alt;
+  $("photo-credit").textContent = `Photo: ${credit.replace(/^NPS Photo( by )?/i, (_, by) => (by ? "NPS / " : "NPS"))}`;
+}
+
+const canSpeak = "speechSynthesis" in window;
+function hush() {
+  if (canSpeak) speechSynthesis.cancel();
+  $("read").setAttribute("aria-pressed", false);
+  $("read").textContent = "Read it to me";
+}
+
+/** Reads the card in short sentences, for children who are not reading yet. */
+function read(leaf) {
+  const s = leaf.species;
+  const family = orderName(leaf.parent.parent.order);
+  const others = s.parks.length - 1;
+  const words = [
+    `${titleOf(s)}.`,
+    `Look for it with the ${leaf.group.name.toLowerCase()}.`,
+    leaf.parent.parent.order && family !== leaf.parent.parent.order ? `Its branch is ${family.replace(/ and kin$/, " and their relatives")}.` : "",
+    $("card-facts").textContent,
+    others ? `${others === 1 ? "One other park has" : `${others} other parks have`} it too.` : "No other park has it on its list.",
+  ].filter(Boolean).join(" ");
+  const speech = new SpeechSynthesisUtterance(words);
+  speech.lang = "en-US";
+  speech.rate = 0.9;
+  // A newer card may already be speaking by the time this one reports its end.
+  speech.onend = speech.onerror = () => { if (state.speech === speech) hush(); };
+  state.speech = speech;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(speech);
+  $("read").setAttribute("aria-pressed", true);
+  $("read").textContent = "Stop reading";
+}
+
+$("read").hidden = !canSpeak;
+$("read").addEventListener("click", () => ($("read").getAttribute("aria-pressed") === "true" ? hush() : read(state.pinned)));
+$("next-photo").addEventListener("click", () => showPhoto(state.photo + 1));
+addEventListener("pagehide", hush);
 
 /* ---------- pointing ---------- */
 
@@ -416,6 +470,7 @@ async function load(id, follow = null) {
   $("names").replaceChildren(...state.tree.leaves.filter((n) => n.species.common).map((n) => new Option(n.species.common)));
   history.replaceState(null, "", `#${id}`);
 
+  showPhoto(0);
   const same = follow && state.tree.leaves.find((n) => n.group.id === follow.group && titleOf(n.species) === titleOf(follow));
   state.focus = same ? same.group.id : null;
   state.light = null;
