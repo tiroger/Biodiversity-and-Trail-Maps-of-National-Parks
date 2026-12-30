@@ -35,14 +35,18 @@ export function duration(min: number | null, max: number | null): string | null 
   return `${min === max ? show(max) : `${show(min)} to ${show(max)}`} ${name}${max / unit === 1 ? "" : "s"}`;
 }
 
-/** NPS resizes its own photos. The originals are several megabytes each. */
-export const npsPhoto = (url: string, width: number, square = false) =>
-  `${url}?width=${width}${square ? `&height=${width}&mode=crop` : ""}&quality=80`;
-export const npsCredit = (credit: string) => `Photo: ${credit.replace(/^NPS Photo( by )?/i, (_, by) => (by ? "NPS / " : "NPS"))}`;
+/** Wikimedia makes only these widths. */
+const WIKIMEDIA_WIDTHS = [250, 500, 960, 1280];
+/** NPS and Wikimedia both resize their photos. The originals are several megabytes each. */
+export const parkPhoto = (url: string, width: number, square = false) =>
+  /^https:\/\/thumb\.wikimedia\.org\//.test(url)
+    ? url.replace(/\/\d+px-/, `/${WIKIMEDIA_WIDTHS.find((size) => size >= width) ?? 1280}px-`)
+    : `${url}?width=${width}${square ? `&height=${width}&mode=crop` : ""}&quality=80`;
+export const photoCredit = (credit: string) => `Photo: ${credit.replace(/^NPS Photo( by )?/i, (_, by) => (by ? "NPS / " : "NPS"))}`;
 
-/** One NPS photo for the full-screen viewer. */
-export const npsShot = ({ url, alt, credit }: { url: string; alt: string; credit: string }) =>
-  ({ small: npsPhoto(url, 800), large: npsPhoto(url, 1800), caption: alt, credit: npsCredit(credit) });
+/** One park photo for the full-screen viewer. */
+export const parkShot = ({ url, alt, credit }: { url: string; alt: string; credit: string }) =>
+  ({ small: parkPhoto(url, 800), large: parkPhoto(url, 1800), caption: alt, credit: photoCredit(credit) });
 
 /** Links come from outside data, so only web addresses are followed. */
 export const webLink = (url: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);

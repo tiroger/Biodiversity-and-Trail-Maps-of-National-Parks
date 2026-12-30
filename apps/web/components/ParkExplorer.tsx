@@ -4,7 +4,7 @@ import type { OpenStatus } from "@parks/core/vocab";
 import Link from "next/link";
 import { type CSSProperties, type MouseEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
-import { area, MONTHS, npsPhoto, shortName, stateNames } from "@/lib/format";
+import { area, MONTHS, parkPhoto, shortName, stateNames } from "@/lib/format";
 import { useJournal } from "@/lib/journal";
 import { calm } from "@/lib/grow";
 import { useKept } from "@/lib/kept";
@@ -127,7 +127,7 @@ export function ParkExplorer({ parks, land, insets, frame, years, activities }: 
                     onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(entry.id); } }}>
                     <title>{shortName(entry.name)}</title>
                     <circle className="back" r={R} />
-                    {entry.photo && <image href={npsPhoto(entry.photo.url, 220, true)} x={-R} y={-R} width={2 * R} height={2 * R} preserveAspectRatio="xMidYMid slice" clipPath="url(#round)" />}
+                    {entry.photo && <image href={parkPhoto(entry.photo.url, 220, true)} x={-R} y={-R} width={2 * R} height={2 * R} preserveAspectRatio="xMidYMid slice" clipPath="url(#round)" />}
                     <circle className="ring" r={R} />
                   </g>
                 );
@@ -178,7 +178,7 @@ export function ParkExplorer({ parks, land, insets, frame, years, activities }: 
               <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => { setLeaving(entry.id); setPick({ id: entry.id, from: null }); }}>
                 {entry.photo ? (
                   <ViewTransition name={leaving === entry.id ? `park-photo-${entry.id}` : undefined} share="travel" default="none">
-                    <img src={npsPhoto(entry.photo.url, 480)} alt="" loading="lazy" />
+                    <img src={parkPhoto(entry.photo.url, 480)} alt="" loading="lazy" />
                   </ViewTransition>
                 ) : <span className="no-photo" />}
                 <strong>{shortName(entry.name)}</strong>

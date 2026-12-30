@@ -5,7 +5,7 @@ import * as d3 from "d3";
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
-import { dayName, npsCredit, npsPhoto, npsShot, shortName, today } from "@/lib/format";
+import { dayName, photoCredit, parkPhoto, parkShot, shortName, today } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
 import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
 import { hush, say } from "@/lib/speak";
@@ -132,9 +132,9 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
           {picture && (
             <figure className="photo">
               <ViewTransition name={`park-photo-${parkId}`} share="travel" default="none">
-                <PhotoButton shots={park.photos.map(npsShot)} first={0}><img key={picture.url} src={npsPhoto(picture.url, 800)} alt={picture.alt} /></PhotoButton>
+                <PhotoButton shots={park.photos.map(parkShot)} first={0}><img key={picture.url} src={parkPhoto(picture.url, 800)} alt={picture.alt} /></PhotoButton>
               </ViewTransition>
-              <figcaption>{picture.alt} <small className="credit">{npsCredit(picture.credit)}</small></figcaption>
+              <figcaption>{picture.alt} <small className="credit">{photoCredit(picture.credit)}</small></figcaption>
             </figure>
           )}
           <div className="tools">

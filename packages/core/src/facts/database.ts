@@ -16,6 +16,7 @@ const root = new URL("../../../../", import.meta.url);
 const PATHS = {
   schema: new URL("schema.sql", import.meta.url),
   parks: new URL("data/source/parks.csv", root),
+  photos: new URL("data/source/park-photos.csv", root),
 };
 
 export const PARK_COUNT = 64;
@@ -62,6 +63,7 @@ export function buildFacts(path: string, species: SpeciesSnapshot, nps?: NpsSnap
       addAlerts(db, nps.alerts);
       addThingsToDo(db, nps.thingstodo);
     }
+    addChosenPhotos(db);
     if (boundaries) addBoundaries(db, boundaries);
     const counts = addSpecies(db, species);
     if (pictures) addPictures(db, pictures);
@@ -135,6 +137,13 @@ function addProfiles(db: DatabaseSync, records: NpsSnapshot["parks"]): void {
       p.images.forEach((img, i) => image.run(park_id, i, img.url, img.title, img.altText, img.caption, img.credit, Number(img.npsPhoto)));
     }
   }
+}
+
+/** Public domain photos for parks where NPS offers only outside photographers' work. Any photo NPS takes itself comes first. */
+function addChosenPhotos(db: DatabaseSync): void {
+  db.prepare("INSERT INTO source VALUES ('chosen-photos', 'Wikimedia Commons, chosen by hand', 'https://commons.wikimedia.org/', '2026-12-30', 'Public domain. See data/source/park-photos.csv.')").run();
+  const image = db.prepare("INSERT INTO park_image SELECT ?1, coalesce(max(position) + 1, 0), ?2, ?3, ?4, NULL, ?5, 1, 'chosen-photos' FROM park_image WHERE park_id = ?1");
+  for (const row of readCsv(PATHS.photos)) image.run(row.park_id!, row.url!, row.title!, row.alt_text!, row.credit!);
 }
 
 function parksForCode(db: DatabaseSync, code: string): string[] {

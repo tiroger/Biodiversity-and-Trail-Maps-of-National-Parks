@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type PointerEvent, useLayoutEffect, useRef, ViewTransition } from "react";
 
-import { area, npsCredit, npsPhoto, shortName, stateNames } from "@/lib/format";
+import { area, photoCredit, parkPhoto, shortName, stateNames } from "@/lib/format";
 import { grow } from "@/lib/grow";
 import type { HomePark } from "./ParkExplorer";
 import { ParkMarks } from "./ParkMarks";
@@ -106,9 +106,9 @@ export function ChosenPark({ park, pick, stage, travels, onStage }: Props) {
       {park.photo && (
         <figure>
           <ViewTransition name={travels ? `park-photo-${park.id}` : undefined} share="travel" default="none">
-            <img key={park.id} ref={photo} src={npsPhoto(park.photo.url, 800)} alt={park.photo.alt} />
+            <img key={park.id} ref={photo} src={parkPhoto(park.photo.url, 800)} alt={park.photo.alt} />
           </ViewTransition>
-          <figcaption className="credit">{npsCredit(park.photo.credit)}</figcaption>
+          <figcaption className="credit">{photoCredit(park.photo.credit)}</figcaption>
         </figure>
       )}
       <h2>{name}</h2>

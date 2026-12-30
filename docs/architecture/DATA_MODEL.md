@@ -50,7 +50,7 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 - **Campground months are a typical year, worked out from dated closures.** NPS publishes the coming winter's closure, not a yearly rule. `part` means open for some of the month. Floods, repairs and unclear entries become `unknown`. Show `season_note`, NPS's own words, beside the months, and check with the park before booking.
 - **Timed entry says where it applies.** `some_places` is a road, a cave or a tram, not the park gate.
 - **Sequoia and Kings Canyon share one NPS code.** Campgrounds are split by latitude, checked against the official boundaries. Descriptions, fees, photos and alerts are the same for both.
-- **`nps_photo = 0` marks a photo by an outside photographer, or one with no credit.** Check permission before publishing it. Always show the credit.
+- **`free_to_use = 0` marks a photo by an outside photographer, or one with no credit.** Ask permission before publishing it. Where that leaves a park with none, public domain photos from `data/source/park-photos.csv` fill in. Always show the credit.
 - **Outlines are in `park_boundary`**, simplified to suit each park's size. They are for drawing, not for deciding whether a place is inside a park.
 - **Alerts age quickly.** The site checks them hourly, apart from the other facts: see `apps/web/README.md`.
 

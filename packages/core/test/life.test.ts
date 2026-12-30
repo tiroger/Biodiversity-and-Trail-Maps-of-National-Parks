@@ -10,10 +10,10 @@ it("covers the 63 parks that have a species list", () => {
   expect(parks).toHaveLength(63);
 });
 
-it("offers only photos taken by NPS, each with a credit", () => {
+it("offers only photos that are free to use, each with a credit", () => {
   const photos = parks.flatMap((park) => park.photos);
   expect(photos.length).toBeGreaterThan(0);
-  expect(photos.every((photo) => /NPS|National Park Service/.test(photo.credit) && photo.alt)).toBe(true);
+  expect(photos.every((photo) => /NPS|National Park Service|NOAA/.test(photo.credit) && photo.alt)).toBe(true);
 });
 
 it("lists every present species once, each including this park", () => {

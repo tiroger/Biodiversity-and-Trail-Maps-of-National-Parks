@@ -74,7 +74,7 @@ export function parkCamping(campgrounds: OpenStatus[][]): OpenStatus[] | null {
 }
 
 const MONTHS = `(SELECT json_group_array(status ORDER BY month) FROM campground_month m WHERE m.campground_id = c.campground_id)`;
-const PHOTOS = "SELECT url, alt_text alt, credit FROM park_image WHERE park_id = ? AND nps_photo = 1 ORDER BY position";
+const PHOTOS = "SELECT url, alt_text alt, credit FROM park_image WHERE park_id = ? AND free_to_use = 1 ORDER BY position";
 
 export function parkCards(db: DatabaseSync): ParkCard[] {
   const rows = db.prepare(

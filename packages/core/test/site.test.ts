@@ -13,6 +13,7 @@ describe("site pages", () => {
     expect(cards).toHaveLength(64);
     expect(card("yell").states.toSorted()).toEqual(["ID", "MT", "WY"]);
     expect(card("acad").photo!.credit).toMatch(/NPS/);
+    expect(card("chis").photo!.credit).toBe("NPS / Derek Lohuis");
     expect(card("jeff")).toMatchObject({ has_tree: false, photo: null, camping: null });
     for (const park of cards) expect(() => parkPage(db, park)).not.toThrow();
   });

@@ -31,7 +31,7 @@ export type LifeSpecies = {
 export const speciesDate = (db: DatabaseSync) => (db.prepare("SELECT fetched_on FROM source WHERE source_id = 'nps-species'").get() as { fetched_on: string }).fetched_on;
 
 export function lifeParks(db: DatabaseSync): LifePark[] {
-  const photos = db.prepare("SELECT url, alt_text alt, credit FROM park_image WHERE park_id = ? AND nps_photo = 1 ORDER BY position");
+  const photos = db.prepare("SELECT url, alt_text alt, credit FROM park_image WHERE park_id = ? AND free_to_use = 1 ORDER BY position");
   const parks = db.prepare(
     `SELECT p.park_id id, p.name, p.latitude, p.longitude, count(*) species
        FROM park p JOIN park_species ps USING (park_id) WHERE ps.presence = 'present' GROUP BY p.park_id ORDER BY p.name`,

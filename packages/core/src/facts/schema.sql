@@ -68,7 +68,7 @@ CREATE TABLE park_image (
   alt_text  TEXT NOT NULL,
   caption   TEXT,
   credit    TEXT NOT NULL,                          -- always shown with the image
-  nps_photo INTEGER NOT NULL CHECK (nps_photo IN (0, 1)), -- 0: an outside photographer; check permission before publishing
+  free_to_use INTEGER NOT NULL CHECK (free_to_use IN (0, 1)), -- 1: by NPS, or public domain. 0: an outside photographer; ask permission before publishing
   source_id TEXT NOT NULL REFERENCES source,
   PRIMARY KEY (park_id, position)
 ) STRICT, WITHOUT ROWID;
