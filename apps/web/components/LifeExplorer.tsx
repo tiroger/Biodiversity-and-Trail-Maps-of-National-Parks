@@ -142,6 +142,8 @@ export function LifeExplorer({ parks, first, land }: { parks: TreePark[]; first:
             <form onSubmit={search}>
               <input type="search" name="name" list="species-names" placeholder="Find a plant or animal" aria-label="Find a plant or animal" autoComplete="off" onChange={(event) => event.currentTarget.setCustomValidity("")} />
               <datalist id="species-names">{tree?.leaves.map((n) => n.species.common && <option key={n.key} value={n.species.common} />)}</datalist>
+              {/* In Safari, Enter only closes the list of names. */}
+              <button type="submit" className="quiet" disabled={!tree}>Find</button>
             </form>
           </div>
           {pinned && (

@@ -12,7 +12,7 @@ import { BadgeDialog } from "./BadgeDialog";
 const amount = (badge: BadgeProgress) => (badge.next === null ? "Finished" : `${badge.have} of ${badge.next}`);
 
 export function BadgeShelf() {
-  const { person, badges, sightings, marks, note } = useJournal();
+  const { person, badges, sightings, marks, note, shared } = useJournal();
   const [chosen, setChosen] = useState<string | null>(null);
   const next = nextBadge(badges, GROUPS.map((group) => group.id));
   const open = badges.find((badge) => badge.badge_id === chosen);
@@ -39,7 +39,7 @@ export function BadgeShelf() {
         ))}
       </ul>
       <div className="copies">
-        <p>Your journal is kept only in this browser.</p>
+        <p>{shared ? "Your journal is shared by the whole family." : "Your journal is kept only in this browser."}</p>
         <button type="button" className="quiet" onClick={keepCopy}>Keep a copy</button>
         <label className="quiet"><input className="visually-hidden" type="file" accept="application/json,.json" onChange={async (event) => {
           const field = event.currentTarget;

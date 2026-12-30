@@ -1,6 +1,6 @@
 # Park Journal website
 
-Next.js site for exploring the 64 national parks. Every page is built ahead of time from `data/build/park-facts.sqlite`, so there is no server or database to run.
+Next.js site for exploring the 64 national parks. Every page is built ahead of time from `data/build/park-facts.sqlite`. Only the family sign-in and the shared journal (`app/api`) run on a server.
 
 ```bash
 npm install
@@ -20,8 +20,25 @@ npm run dev               # http://localhost:3000
 
 To use it on tablets at home, run `npm run build`, then `npm run start:home`, and open `http://<this computer's name>.local:3000`. Anyone on the same network can open it. Browsers switch some features off on plain `http` addresses, so test there after using a new one.
 
-- **The journal stays in the browser** (`localStorage`, key `park-journal`) until there are logins. `lib/journal.ts` is the only file that saves it. A copy has nicknames in it: never commit one.
-- A phone and a computer do not share a journal. Neither do two addresses, so finds made in the prototype have to be moved with "Keep a copy" and "Load a copy".
+## The family's journal
+
+A grown-up signs in once on each device with a code. Children have profiles in the journal and never an account. Without signing in, everything works and the journal stays in that browser.
+
+| Settings on the server | Where accounts and the journal are | How a code arrives |
+|---|---|---|
+| `FAMILY_FILE` (set by `npm run dev` and `npm run start:home`) | One file in `data/family/`, which git ignores | In the terminal where the site was started, so whoever can see it is the grown-up |
+| `FAMILY_TABLE`, `FAMILY_USER_POOL`, `FAMILY_CLIENT` | DynamoDB and Cognito, made by `infrastructure/terraform` | By email |
+| None | Nowhere: sign-in is hidden | |
+
+- **`lib/journal.ts` is the only file that saves the journal in the browser.** A signed-in device keeps its own copy (`park-family-journal`) with a list of unsent changes, so finds made with no signal are sent later. If two devices change the same record, the last one sent wins. A device's journal from before it signed in stays in `park-journal` until someone adds it to the family's. The rules are in `packages/core/src/family/sync.ts`.
+- A device sends changes at once. It fetches other devices' changes when the page opens or comes back into view, and every 2 minutes.
+- `lib/server/family.ts` says what a place for accounts must do. `at-home.ts` and `aws.ts` each do it. The sign-in tickets are in cookies that page scripts cannot read.
+- "Sign out everywhere" is for a lost phone or tablet. The lost device can keep showing its copy until it is next online.
+- Back up `data/family/home.sqlite` if the family uses the site at home. A copy of the journal has nicknames in it: never commit one.
+- Two addresses are two different places to a browser, so finds made in the prototype have to be moved with "Keep a copy" and "Load a copy". Explorers with the same nickname are joined together.
+
+## Good to know
+
 - `lib/facts.ts` is the only file that reads the database, and it runs only during the build. Run `npm run build:facts` and build again to show new facts.
 - Notices are as old as the last `sync:nps`. The page shows that date and links to the park's own page.
 - When NPS does not say something, the page says so. Do not turn a gap into a "no" or a "free".

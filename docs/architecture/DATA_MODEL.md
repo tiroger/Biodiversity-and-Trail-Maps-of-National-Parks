@@ -37,6 +37,7 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 ## Sightings and badges
 
 - `src/family/journal.ts` holds the rules. It also runs in the browser, so it imports only types.
+- `src/family/sync.ts` holds the rules for sharing one journal between devices. Browsers get members, visits, sightings and wishes (`SharedRecord`), and never the home position, a login ID or a draft.
 - **Badges are worked out from sightings, not stored by the page.** Undoing a mistaken sighting undoes its badge. `badge_award` records are for the site, to keep the date an award was first shown.
 - One living thing counts once, whatever scientific name each park uses.
 - Every sighting belongs to a visit. Finds in one park on neighbouring days join one visit. `started_by` says whether a person recorded the visit or a find did; only a visit that a find started is removed with its last find.

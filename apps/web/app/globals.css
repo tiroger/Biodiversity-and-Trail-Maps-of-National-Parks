@@ -37,6 +37,7 @@ header.site nav a { padding: .55rem 0; text-decoration: none; }
 header.site nav a:hover { text-decoration: underline; text-decoration-color: var(--sun); text-decoration-thickness: 3px; }
 footer.site { margin-top: 4rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--ink-soft); }
 footer.site p { max-width: 80ch; }
+footer.site .quiet { margin-bottom: 1.25rem; color: var(--ink); }
 
 .sun, .button { display: inline-block; background: var(--sun); color: #2b2300; border: 2px solid var(--sun); border-radius: .375rem; font: 900 1.5rem/1 var(--poster); min-height: 3rem; padding: .6rem 1.1rem .65rem; cursor: pointer; text-decoration: none; }
 .outline { background: none; border: 2px solid var(--sun); border-radius: .375rem; font: 400 1.5rem/1 var(--poster); min-height: 3rem; padding: .5rem 1.1rem .55rem; cursor: pointer; }
@@ -65,7 +66,7 @@ input::placeholder { color: var(--ink-soft); opacity: 1; }
 #explorers .who { display: flex; align-items: center; gap: .55rem; min-height: 3rem; padding: .15rem .9rem .15rem .2rem; background: none; border: 2px solid transparent; border-radius: 2rem; cursor: pointer; }
 #explorers .who:hover { background: var(--ground-raised); }
 #explorers .who[aria-pressed="true"] { border-color: var(--sun); font-weight: 700; }
-#explorers > .quiet { border-radius: 2rem; min-height: 3rem; padding-inline: 1.1rem; }
+#explorers > .quiet, header.site > .quiet { border-radius: 2rem; min-height: 3rem; padding-inline: 1.1rem; }
 
 .marks { display: grid; gap: .75rem; justify-items: start; margin-top: 1rem; }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
@@ -75,17 +76,19 @@ input::placeholder { color: var(--ink-soft); opacity: 1; }
 dialog { margin: auto; width: min(30rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 2rem; border: 0; border-radius: .75rem; background: var(--ground-raised); color: var(--ink); }
 dialog::backdrop { background: rgb(4 22 22 / .75); }
 dialog h2 { font: 900 2.5rem/1 var(--poster); overflow-wrap: anywhere; }
-#explorer-form { display: grid; gap: 1.1rem; }
-#explorer-form .field { display: grid; gap: .3rem; font-weight: 700; }
-#explorer-form .field > * { background: var(--ground); font-weight: 400; }
-#explorer-form fieldset { border: 0; padding: 0; min-width: 0; }
-#explorer-form legend { font-weight: 700; padding: 0; margin-bottom: .4rem; }
+.stack { display: grid; gap: 1.1rem; }
+.stack .field { display: grid; gap: .3rem; font-weight: 700; }
+.stack .field > * { background: var(--ground); font-weight: 400; }
+.stack fieldset { border: 0; padding: 0; min-width: 0; }
+.stack legend { font-weight: 700; padding: 0; margin-bottom: .4rem; }
 #pictures { display: grid; grid-template-columns: repeat(4, minmax(0, 4.75rem)); justify-content: space-between; gap: .25rem; }
 #pictures label { position: relative; border-radius: 50%; padding: 3px; border: 3px solid transparent; cursor: pointer; }
 #pictures label:has(:checked) { border-color: var(--ink); }
 #pictures label:has(:focus-visible) { outline: 3px solid var(--sun); outline-offset: 2px; }
 #pictures input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 #pictures .face { width: 100%; height: auto; aspect-ratio: 1; }
+#account-dialog .code { width: 9ch; font: 400 2.25rem/1 var(--poster); letter-spacing: .12em; }
+#account-dialog .own { padding-top: 1.1rem; border-top: 1px solid var(--line); }
 .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
 .check input { width: 1.5rem; height: 1.5rem; accent-color: var(--sun); }
 
@@ -114,7 +117,7 @@ dialog h2 { font: 900 2.5rem/1 var(--poster); overflow-wrap: anywhere; }
   @keyframes bloom { from { transform: rotate(-120deg) scale(0); } }
   @keyframes settle { from { opacity: 0; } }
 }
-@media (max-width: 60rem) { header.site { margin-bottom: 1.5rem; } header.site nav { order: 1; width: 100%; } }
+@media (max-width: 60rem) { header.site { margin-bottom: 1.5rem; } header.site nav { order: 1; flex: 1 1 calc(100% - 9rem); } header.site > .quiet { order: 2; } }
 
 /* A park's photo keeps its place in your mind as it moves from page to page. */
 ::view-transition { pointer-events: none; }

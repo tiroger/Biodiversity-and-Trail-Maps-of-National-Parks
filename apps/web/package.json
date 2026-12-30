@@ -3,17 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "FAMILY_FILE=../../data/family/dev.sqlite next dev",
     "build": "next build",
     "start": "next start",
-    "start:home": "next start -H 0.0.0.0 -p 3000",
+    "start:home": "FAMILY_FILE=../../data/family/home.sqlite next start -H 0.0.0.0 -p 3000",
     "lint": "eslint",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-cognito-identity-provider": "^3.1199.0",
+    "@aws-sdk/client-dynamodb": "^3.1199.0",
+    "@aws-sdk/lib-dynamodb": "^3.1199.0",
     "@fontsource/atkinson-hyperlegible": "^6.0.0",
     "@fontsource/londrina-solid": "^6.0.0",
     "@parks/core": "*",
+    "aws-jwt-verify": "^5.2.1",
     "d3": "^7.9.2",
     "mapbox-gl": "^3.37.1",
     "next": "^16.5.3",
@@ -21,7 +26,8 @@
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "topojson-client": "^3.1.0",
-    "us-atlas": "^3.0.1"
+    "us-atlas": "^3.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/d3": "^7.4.3",
@@ -32,6 +38,7 @@
     "@types/topojson-client": "^3.1.5",
     "eslint": "^9",
     "eslint-config-next": "^16.5.3",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
   }
 }

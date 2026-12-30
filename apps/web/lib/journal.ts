@@ -4,16 +4,23 @@ import type { BadgeProgress, Find, JournalRecord } from "@parks/core/journal";
 import {
   addSighting, addVisit, badgeProgress, parkMarks, readJournal, removeMember, removeSighting, removeVisit, toggleWish,
 } from "@parks/core/journal";
+import { addChanges, type Change, changesBetween, dropSent, joinJournals, sameRecords, withUnsent } from "@parks/core/sync";
 import { useSyncExternalStore } from "react";
 
+import { ask } from "./account";
 import { today } from "./format";
 import { kindOf, NEEDS_PROTECTION, titleOf } from "./life-names";
 import { newId } from "./new-id";
 import { say } from "./speak";
 import { speciesIn } from "./species";
 
-/** The family's journal. Until there are logins, it is kept only in this browser. */
-const STORE = "park-journal";
+/**
+ * A device has two places for a journal. Its own is used until an adult signs
+ * in. The other is this device's copy of the family's, with the changes that
+ * still have to be sent, so the site works in a park with no signal.
+ */
+const OWN = "park-journal";
+const FAMILY = "park-family-journal";
 export type Member = Extract<JournalRecord, { type: "member" }>;
 export type Sighting = Extract<JournalRecord, { type: "sighting" }>;
 export type Visit = Extract<JournalRecord, { type: "visit" }>;
@@ -27,9 +34,17 @@ type State = {
   /** The profile being edited, "new" for a new one. */
   editing: Member | "new" | null;
   note: string;
+  /** Whether this device shows the family's journal, or its own. */
+  shared: boolean;
+  /** Changes the family's journal does not have yet. */
+  unsent: Change[];
+  /** What the server last said: no accounts on this site, signed out, or signed in. */
+  account: "unknown" | "off" | "out" | "in";
+  /** Whether the sign-in window is open. */
+  signing: boolean;
 };
 
-const EMPTY: State = { records: [], memberId: null, badges: badgeProgress([]), awards: [], editing: null, note: "" };
+const EMPTY: State = { records: [], memberId: null, badges: badgeProgress([]), awards: [], editing: null, note: "", shared: false, unsent: [], account: "unknown", signing: false };
 let state = EMPTY;
 let waiting: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -39,16 +54,22 @@ function set(change: Partial<State>) {
   for (const listener of listeners) listener();
 }
 
+export const countFinds = (records: JournalRecord[]) => records.filter((record) => record.type === "sighting").length;
 const members = (records: JournalRecord[]) => records.filter((record): record is Member => record.type === "member");
 const sightingsOf = (current: State) => current.records.filter((record): record is Sighting => record.type === "sighting" && record.member_ids.includes(current.memberId!));
 
+/** The chosen explorer, if they are still in the journal. */
+const present = (records: JournalRecord[], memberId?: string | null) => (members(records).find((member) => member.id === memberId) ?? members(records)[0])?.id ?? null;
+
 function restore(): Partial<State> {
   try {
-    const saved = localStorage.getItem(STORE);
-    if (!saved) return { records: [], memberId: null };
+    const family = localStorage.getItem(FAMILY);
+    const saved = family ?? localStorage.getItem(OWN);
+    const shared = family !== null;
+    if (!saved) return { records: [], memberId: null, shared, unsent: [] };
     const { records } = readJournal(saved);
-    const memberId = (JSON.parse(saved) as { member_id?: string }).member_id;
-    return { records, memberId: members(records).find((member) => member.id === memberId)?.id ?? members(records)[0]?.id ?? null };
+    const { member_id, unsent = [] } = JSON.parse(saved) as { member_id?: string; unsent?: Change[] };
+    return { records, memberId: present(records, member_id), shared, unsent };
   } catch {
     return { note: "The saved journal could not be read. If you have a copy, load it on the badges page." };
   }
@@ -78,14 +99,85 @@ async function count(): Promise<BadgeProgress[]> {
   return badges.filter((badge) => badge.level > before.get(badge.badge_id)!);
 }
 
-function save(change: Partial<State>) {
-  set(change);
+function store() {
+  const { memberId: member_id, records, shared, unsent } = state;
   try {
-    localStorage.setItem(STORE, JSON.stringify({ member_id: state.memberId, records: state.records }));
+    localStorage.setItem(shared ? FAMILY : OWN, JSON.stringify(shared ? { member_id, records, unsent } : { member_id, records }));
   } catch {
     set({ note: "This browser would not save your journal. Keep a copy before you close the page." });
   }
+}
+
+/** Keeps something a person did, and sends it to the family's journal if this device shares it. */
+function save(change: Partial<State>) {
+  const changes = state.shared && change.records ? changesBetween(state.records, change.records) : [];
+  set({ ...change, unsent: addChanges(state.unsent, changes) });
+  store();
+  if (changes.length) void sync();
   return count();
+}
+
+/** Goes up when this device signs out, so an answer that was already on its way is ignored. */
+let departures = 0;
+
+/** Shows the journal kept on this device again, and forgets the copy of the family's. */
+function leave(note: string) {
+  departures++;
+  localStorage.removeItem(FAMILY);
+  set({ ...restore(), account: "out", awards: [], editing: null, badges: badgeProgress([]), note });
+  void count();
+}
+
+function signedOut() {
+  if (state.shared && !state.unsent.length) leave("This device was signed out of the family journal.");
+  else set({ account: "out" });
+}
+
+type Reply = { account?: State["account"]; records?: JournalRecord[]; refused?: string[] };
+
+/** Sends what is waiting, then fetches what other devices sent. Never at the same time, so an old answer cannot undo a new change. */
+async function exchange() {
+  const before = departures;
+  while (state.shared && state.unsent.length) {
+    const changes = state.unsent.slice(0, 100);
+    const { body } = await ask<Reply>("journal", "POST", { changes });
+    if (!body?.account || departures !== before) return;
+    if (body.account !== "in") return signedOut();
+    set({ unsent: dropSent(state.unsent, changes), account: "in" });
+    if (body.refused?.length) set({ note: `${body.refused.length} ${body.refused.length === 1 ? "change" : "changes"} could not be saved to the family journal.` });
+    store();
+  }
+  const { body } = await ask<Reply>("journal", "GET");
+  if (!body?.account || departures !== before) return;
+  if (body.account !== "in" || !body.records) return body.account === "out" ? signedOut() : set({ account: body.account });
+  // Signed in from another tab, or the browser lost its copy.
+  const starting = !state.shared;
+  const records = withUnsent(body.records, state.unsent, starting ? [] : state.records);
+  set({ account: "in", shared: true });
+  if (!starting && sameRecords(records, state.records)) return;
+  set({ records, memberId: present(records, state.memberId), ...(starting && { badges: badgeProgress([]) }) });
+  store();
+  void count();
+}
+
+let syncing: Promise<void> | null = null;
+let again = false;
+function sync(): Promise<void> {
+  if (syncing) { again = true; return syncing; }
+  syncing = (async () => {
+    do { again = false; await exchange(); } while (again);
+  })().finally(() => { syncing = null; });
+  return syncing;
+}
+
+/** The journal this device kept before it was signed in, if anyone has used it. */
+function own(): JournalRecord[] {
+  try {
+    const { records } = readJournal(localStorage.getItem(OWN) ?? '{"records":[]}');
+    return members(records).length ? records : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Runs an action for the current explorer, after asking who is exploring if nobody has said. */
@@ -143,17 +235,32 @@ export const journal = {
   async load(text: string) {
     try {
       const copy = readJournal(text);
-      const known = new Set(state.records.map((record) => record.id));
-      const added = copy.records.filter((record) => !known.has(record.id));
-      const records = [...state.records, ...added];
-      await save({ records, memberId: state.memberId ?? members(records)[0]?.id ?? null });
-      const finds = added.filter((record) => record.type === "sighting").length;
+      const records = joinJournals(state.records, copy.records);
+      const finds = countFinds(records) - countFinds(state.records);
+      await save({ records, memberId: present(records, state.memberId) });
       set({ note: `Loaded ${finds} new find${finds === 1 ? "" : "s"}.${copy.skipped ? ` ${copy.skipped} entries could not be read.` : ""}` });
     } catch {
       set({ note: "That file is not a copy of a park journal." });
     }
   },
   say(note: string) { set({ note }); },
+
+  showAccount(signing: boolean) { set({ signing }); },
+  /** After an adult signs in on this device. False if the family's journal could not be fetched. */
+  async join() {
+    await sync();
+    return state.shared && state.account === "in";
+  },
+  own,
+  waiting: () => state.unsent.length,
+  /** Moves what this device kept before into the family's journal. */
+  bring() {
+    const records = joinJournals(state.records, own());
+    void save({ records, memberId: present(records, state.memberId) });
+    localStorage.removeItem(OWN);
+  },
+  sync,
+  leave: () => leave("This device is signed out."),
 };
 
 // Last, because it uses everything above.
@@ -161,7 +268,17 @@ if (typeof window !== "undefined") {
   state = { ...EMPTY, ...restore() };
   void count();
   // Another tab may have saved something.
-  addEventListener("storage", (event) => { if (event.key === STORE) { set(restore()); void count(); } });
+  addEventListener("storage", (event) => { 
+    if (event.key !== OWN && event.key !== FAMILY) return;
+    if (event.key === FAMILY && event.newValue === null) departures++;
+    set(restore());
+    void count();
+  });
+  const refresh = () => { if (document.visibilityState === "visible" && state.account !== "off") void sync(); };
+  refresh();
+  document.addEventListener("visibilitychange", refresh);
+  addEventListener("online", refresh);
+  setInterval(() => { if (state.shared) refresh(); }, 2 * 60_000);
 }
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };

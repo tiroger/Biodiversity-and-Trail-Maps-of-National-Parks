@@ -9,6 +9,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Account, AccountLink } from "@/components/Account";
 import { Awards } from "@/components/BadgeDialog";
 import { Explorers } from "@/components/Explorers";
 import { PhotoViewer } from "@/components/PhotoViewer";
@@ -28,11 +29,14 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Link href="/" className="brand">Park Journal</Link>
           <nav aria-label="Site"><Link href="/">Parks</Link><Link href="/life/yell">Tree of life</Link><Link href="/badges">Badges</Link></nav>
           <Explorers />
+          <AccountLink when="out" />
         </header>
         <main id="main">{children}</main>
         <footer className="site">
+          <AccountLink when="in" />
           <p>A family project. Not run by the National Park Service. Park facts and photos: National Park Service. Species photos: Wikimedia Commons, credited beside each one. Always check with the park before you travel.</p>
         </footer>
+        <Account />
         <PhotoViewer />
         <Awards />
       </body>

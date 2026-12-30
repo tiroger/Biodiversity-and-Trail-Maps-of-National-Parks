@@ -6,6 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./journal": "./src/family/journal.ts",
+    "./sync": "./src/family/sync.ts",
+    "./records": "./src/family/records.ts",
     "./vocab": "./src/vocab.ts",
     "./site": "./src/facts/site.ts",
     "./life": "./src/facts/life.ts",

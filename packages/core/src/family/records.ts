@@ -148,6 +148,10 @@ export const FamilyRecord = z.discriminatedUnion("type", [
   Trip, PackingItem, WishlistItem, BadgeAward, AiDraft,
 ]);
 export type FamilyRecord = z.infer<typeof FamilyRecord>;
+/** The records a browser keeps a copy of. The home position and Claude's drafts are not among them. */
+export const SharedRecord = z.discriminatedUnion("type", [Member, Visit, Sighting, WishlistItem]);
+export const SHARED_TYPES = ["member", "visit", "sighting", "wishlist_item"] as const;
+
 export type RecordOf<T extends FamilyRecord["type"]> = Extract<FamilyRecord, { type: T }>;
 
 /**

@@ -39,7 +39,7 @@ function ExplorerDialog({ member, members }: { member: Member | null; members: M
   };
   return (
     <dialog ref={dialog} aria-labelledby="explorer-title" onClose={() => journal.edit(null)} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
-      <form id="explorer-form" onSubmit={(event) => {
+      <form className="stack" onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         if (aloud && !member?.read_aloud) say("I will read to you.");

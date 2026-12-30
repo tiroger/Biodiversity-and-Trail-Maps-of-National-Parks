@@ -21,7 +21,8 @@
 .tools { display: grid; gap: .625rem; }
 .tools .big { font-size: 1.75rem; }
 .tools .big:disabled { opacity: .6; }
-.tools input { width: 100%; }
+.tools form { display: flex; gap: .625rem; }
+.tools input { flex: 1; min-width: 0; }
 
 .rows { display: grid; }
 .rows button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.75rem; padding: .3rem .5rem; background: none; border: 0; border-radius: .375rem; text-align: left; cursor: pointer; }
