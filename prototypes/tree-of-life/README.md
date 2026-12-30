@@ -9,7 +9,7 @@ npm run prototype:tree
 
 Then open http://localhost:4173/prototypes/tree-of-life/
 
-It will move into `apps/web` when the site exists. `packages/core/src/facts/life.ts` prepares its data.
+The site in `apps/web` has replaced this page. Keep it until everyone has moved their finds: "Keep a copy" here, then "Load a copy" on the site's badges page. `packages/core/src/facts/life.ts` prepares its data.
 
 - Photos come from NPS and need the import (`npm run sync:nps`). Without it the page works and shows no photo.
 - Species photos need `npm run sync:pictures`. Each is shown with its author and licence, which the licences require.

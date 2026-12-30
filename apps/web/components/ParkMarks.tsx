@@ -1,0 +1,42 @@
+"use client";
+
+import { useState } from "react";
+
+import { dayName, today } from "@/lib/format";
+import { journal, useJournal } from "@/lib/journal";
+
+/** Been there, and want to go. */
+export function ParkMarks({ parkId }: { parkId: string }) {
+  const { person, visits, sightings, marks } = useJournal();
+  const [asking, setAsking] = useState(false);
+  const [on, setOn] = useState("");
+  const here = visits.filter((visit) => visit.park_id === parkId).sort((a, b) => (a.start_on < b.start_on ? 1 : -1));
+  const wanted = marks.want.has(parkId);
+  return (
+    <div className="marks">
+      <div className="actions">
+        <button type="button" className="sun" aria-expanded={asking} onClick={() => { setOn(today()); setAsking(!asking); }}>{here.length ? "Add another visit" : "I have been here"}</button>
+        <button type="button" className="outline" aria-pressed={wanted} onClick={() => journal.wish(parkId)}>{wanted ? "On my wishlist" : "I want to go"}</button>
+      </div>
+      {asking && (
+        <form className="when" onSubmit={(event) => { event.preventDefault(); journal.visited(parkId, on); setAsking(false); }}>
+          <label>When? <input type="date" required max={today()} value={on} onChange={(event) => setOn(event.currentTarget.value)} /></label>
+          <button className="quiet" type="submit">Save visit</button>
+        </form>
+      )}
+      {here.length > 0 && (
+        <ul className="visits">
+          {here.map((visit) => {
+            const finds = sightings.filter((sighting) => sighting.visit_id === visit.id).length;
+            return (
+              <li key={visit.id}>
+                <span>{person?.nickname} was here on {dayName(visit.start_on)}{visit.end_on !== visit.start_on && ` to ${dayName(visit.end_on)}`}{finds > 0 && `, with ${finds} find${finds === 1 ? "" : "s"}`}</span>
+                {!finds && <button className="quiet" type="button" onClick={() => journal.forgetVisit(visit)}>Remove</button>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,54 @@
+.park { display: grid; gap: 3.5rem; }
+.park > header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; align-items: center; }
+.park > header .soft { margin-top: .9rem; }
+.park > * { min-width: 0; }
+.park p { overflow-wrap: anywhere; }
+.shape svg { display: block; width: 100%; max-height: 30rem; }
+.shape .edge { fill: none; stroke: var(--sun); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.shape .edge.full { fill: var(--ground-raised); }
+.whole img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .5rem; }
+.shape figcaption, .whole figcaption { text-align: center; margin-top: .5rem; }
+
+.alerts { background: var(--ground-raised); border-left: 6px solid var(--sun); padding: 1.5rem; }
+.alerts h2 { font-size: 2.25rem; margin-bottom: .75rem; }
+.alerts ul { display: grid; gap: 1rem; max-width: 80ch; }
+.alerts li p { overflow-wrap: anywhere; }
+
+.plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.5rem 2.5rem; margin: 1.25rem 0 1rem; }
+.plan dt { font: 400 1.5rem/1.2 var(--poster); }
+.plan dd { margin: 0; }
+.plan li + li { margin-top: .4rem; }
+
+.park-map { height: min(32rem, 70vh); margin: 1.25rem 0; border-radius: .5rem; overflow: hidden; background: var(--ground-raised); color: #12302f; }
+/* MapLibre moves the button itself, so only the drawing inside it may be turned. */
+.camp-pin { width: 2rem; height: 2.25rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.camp-pin::before { content: ""; display: block; width: 1.6rem; height: 1.6rem; margin: 0 auto .3rem; border: 3px solid #fff; border-radius: 50% 50% 50% 0; background: #b3261e; box-shadow: 0 1px 4px rgb(0 0 0 / .5); transform: rotate(-45deg); }
+.maplibregl-popup-content { font: 700 1rem/1.3 var(--text); padding: .6rem .9rem; }
+
+.camps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 2rem 2.5rem; margin-top: 1.5rem; }
+.camps li { min-width: 0; }
+.camps p { overflow-wrap: anywhere; }
+.facts { color: var(--ink-soft); }
+.months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin: .6rem 0 .5rem; max-width: 24rem; }
+.months li { display: grid; place-items: center; height: 2rem; font-size: .875rem; font-weight: 700; border-radius: .2rem; }
+.months .open, .block.open { background: var(--sun); color: #2b2300; }
+.months .part, .block.part { background: linear-gradient(135deg, var(--sun) 50%, var(--ground-raised) 50%); color: var(--ink); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.months .closed, .block.closed { background: var(--ground-raised); color: var(--ink-soft); }
+.months .unknown, .block.unknown { border: 1px dashed var(--ink-soft); color: var(--ink-soft); }
+.months-key { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin-top: .75rem; }
+.months-key > span { display: inline-flex; align-items: center; gap: .45rem; }
+.block { width: 1.2rem; height: 1.2rem; border-radius: .2rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.25rem 0 1rem; }
+.chips .quiet { border-radius: 2rem; }
+.things { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1.75rem 2.5rem; margin: 1.25rem 0 1.5rem; }
+.wildlife { display: flex; flex-wrap: wrap; gap: 1.25rem 2.25rem; margin: 1.25rem 0 1.5rem; }
+.wildlife li { display: flex; align-items: center; gap: .6rem; }
+.wildlife svg { width: 2.5rem; color: var(--c); --hole: var(--ground); }
+.wildlife strong { font: 900 1.875rem/1 var(--poster); }
+.photos { columns: 3 18rem; column-gap: 1.25rem; margin-top: 1.25rem; }
+.photos li { break-inside: avoid; margin-bottom: 1.5rem; }
+.photos img { width: 100%; border-radius: .5rem; }
+.photos figcaption { margin-top: .4rem; line-height: 1.35; }
+.about { max-width: 70ch; margin-top: 1rem; font-size: 1.125rem; }
+@media (max-width: 60rem) { .park > header { grid-template-columns: minmax(0, 1fr); } .park { gap: 2.75rem; } }

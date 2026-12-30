@@ -1,0 +1,39 @@
+{
+  "name": "web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "sync:maplibre-worker": "node scripts/sync-maplibre.mjs",
+    "predev": "npm run sync:maplibre-worker",
+    "dev": "next dev",
+    "prebuild": "npm run sync:maplibre-worker",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@fontsource/londrina-solid": "^6.0.0",
+    "@parks/core": "*",
+    "d3": "^7.9.2",
+    "maplibre-gl": "^6.23.1",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "topojson-client": "^3.1.0",
+    "us-atlas": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/d3": "^7.4.3",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/topojson-client": "^3.1.5",
+    "eslint": "^9",
+    "eslint-config-next": "^16.5.3",
+    "typescript": "^5.9.0"
+  }
+}

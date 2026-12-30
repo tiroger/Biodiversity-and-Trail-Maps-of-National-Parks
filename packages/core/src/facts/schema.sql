@@ -73,6 +73,12 @@ CREATE TABLE park_image (
   PRIMARY KEY (park_id, position)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE park_boundary (
+  park_id   TEXT PRIMARY KEY REFERENCES park,
+  outline   TEXT NOT NULL,                          -- GeoJSON MultiPolygon, simplified
+  source_id TEXT NOT NULL REFERENCES source
+) STRICT;
+
 CREATE TABLE park_month (
   park_id   TEXT NOT NULL REFERENCES park,
   month     INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),

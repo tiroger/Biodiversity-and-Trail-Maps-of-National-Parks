@@ -4,11 +4,17 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./journal": "./src/family/journal.ts",
+    "./vocab": "./src/vocab.ts",
+    "./site": "./src/facts/site.ts",
+    "./life": "./src/facts/life.ts",
+    "./open": "./src/facts/open.ts"
   },
   "scripts": {
     "sync:nps": "node --env-file-if-exists=../../.env src/facts/sync-nps.ts",
     "sync:pictures": "node src/facts/build.ts && node src/facts/sync-pictures.ts",
+    "sync:boundaries": "node src/facts/sync-boundaries.ts",
     "build:facts": "node src/facts/build.ts",
     "build:life": "node src/facts/export-life.ts",
     "test": "vitest run",
@@ -20,7 +26,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "typescript": "^7.1.2",
+    "typescript": "^5.9.0",
     "vitest": "^5.1.2"
   }
 }

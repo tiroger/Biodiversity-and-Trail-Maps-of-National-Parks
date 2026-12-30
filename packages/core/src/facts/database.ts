@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { parse } from "csv-parse/sync";
 
+import type { BoundarySnapshot } from "./boundaries.ts";
 import type { NpsSnapshot } from "./nps.ts";
 import { durationMinutes, isKingsCanyon, openMonths, siteCount, toProfile, yesNo } from "./nps.ts";
 import type { PictureSnapshot } from "./pictures.ts";
@@ -40,12 +41,10 @@ export type BuildReport = {
   mergedDuplicates: number;
 };
 
-export function openFacts(path: string): DatabaseSync {
-  return new DatabaseSync(path, { readOnly: true });
-}
+export { openFacts } from "./open.ts";
 
 /** Builds the whole facts database, or throws and leaves nothing usable behind. */
-export function buildFacts(path: string, nps?: NpsSnapshot, pictures?: PictureSnapshot): BuildReport {
+export function buildFacts(path: string, nps?: NpsSnapshot, pictures?: PictureSnapshot, boundaries?: BoundarySnapshot): BuildReport {
   const db = new DatabaseSync(path);
   try {
     db.exec(readFileSync(PATHS.schema, "utf8"));
@@ -58,6 +57,7 @@ export function buildFacts(path: string, nps?: NpsSnapshot, pictures?: PictureSn
       addAlerts(db, nps.alerts);
       addThingsToDo(db, nps.thingstodo);
     }
+    if (boundaries) addBoundaries(db, boundaries);
     const counts = addSpecies(db);
     if (pictures) addPictures(db, pictures);
     db.exec("COMMIT");
@@ -77,6 +77,12 @@ function addSources(db: DatabaseSync, npsFetchedOn: string | undefined): void {
   if (npsFetchedOn) insert.run("nps-api", "National Park Service", "https://www.nps.gov/subjects/developer/", npsFetchedOn, null);
 }
 
+function addBoundaries(db: DatabaseSync, { fetched_on, outlines }: BoundarySnapshot): void {
+  db.prepare("INSERT INTO source VALUES ('nps-boundaries', 'NPS Land Resources Division', 'https://public-nps.opendata.arcgis.com/', ?, 'Simplified. Not for legal or navigation use.')").run(fetched_on);
+  const insert = db.prepare("INSERT INTO park_boundary VALUES (?, ?, 'nps-boundaries')");
+  for (const [parkId, outline] of Object.entries(outlines)) insert.run(parkId, JSON.stringify(outline));
+}
+
 function addPictures(db: DatabaseSync, snapshot: PictureSnapshot): void {
   db.prepare("INSERT INTO source VALUES ('wikimedia', 'Wikimedia Commons, found through Wikidata', 'https://commons.wikimedia.org/', ?, 'Each photo has its own author and licence.')").run(snapshot.fetched_on);
   const byName = new Map(snapshot.pictures.filter((picture) => !UNSUITABLE.has(picture.scientific_name)).map((picture) => [picture.scientific_name, picture]));
@@ -94,6 +100,10 @@ function readCsv(path: URL): Record<string, string>[] {
 /** The codes to ask the NPS API for: 63 records for the 64 parks. */
 export function npsApiCodes(): string[] {
   return [...new Set(readCsv(PATHS.parks).map((row) => row.nps_api_code!))];
+}
+
+export function parkSizes(): { park_id: string; acres: number }[] {
+  return readCsv(PATHS.parks).map((row) => ({ park_id: row.park_id!, acres: Number(row.acres) }));
 }
 
 function addParks(db: DatabaseSync): void {

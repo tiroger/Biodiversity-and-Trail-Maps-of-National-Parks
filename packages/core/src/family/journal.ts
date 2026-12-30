@@ -7,7 +7,8 @@ import type { RecordOf } from "./records.ts";
 type Member = RecordOf<"member">;
 type Visit = RecordOf<"visit">;
 type Sighting = RecordOf<"sighting">;
-export type JournalRecord = Member | Visit | Sighting;
+type Wish = RecordOf<"wishlist_item">;
+export type JournalRecord = Member | Visit | Sighting | Wish;
 
 /** What the badge rules need to know about one sighting. */
 export type Find = {
@@ -150,17 +151,64 @@ export function addSighting(
       ...joined, start_on: on < joined.start_on ? on : joined.start_on, end_on: on > joined.end_on ? on : joined.end_on,
       member_ids: [...new Set([...joined.member_ids, member_id])],
     }
-    : { type: "visit", id: newId(), park_id, start_on: on, end_on: on, member_ids: [member_id], trip_id: null };
+    : { type: "visit", id: newId(), park_id, start_on: on, end_on: on, member_ids: [member_id], trip_id: null, started_by: "find" };
   const sighting: Sighting = { type: "sighting", id: newId(), visit_id: visit.id, park_id, on, member_ids: [member_id], species_id, label };
   return [...records.filter((record) => record !== joined), visit, sighting];
 }
 
-/** Removes a sighting, and its visit too if nothing else happened on it. */
+/** Removes a sighting, and its visit too if finds were the only sign of it. */
 export function removeSighting(records: JournalRecord[], sightingId: string): JournalRecord[] {
   const gone = records.find((record) => record.type === "sighting" && record.id === sightingId) as Sighting | undefined;
   const left = records.filter((record) => record !== gone);
   if (!gone || left.some((record) => record.type === "sighting" && record.visit_id === gone.visit_id)) return left;
-  return left.filter((record) => !(record.type === "visit" && record.id === gone.visit_id));
+  return left.filter((record) => !(record.type === "visit" && record.id === gone.visit_id && record.started_by === "find"));
+}
+
+/** Parks one person has been to, and parks on their wishlist. */
+export function parkMarks(records: JournalRecord[], memberId: string | null): { been: Set<string>; want: Set<string> } {
+  const been = new Set<string>();
+  const want = new Set<string>();
+  for (const record of records) {
+    if (record.type === "visit" && record.member_ids.includes(memberId!)) been.add(record.park_id);
+    if (record.type === "wishlist_item" && record.member_id === memberId) want.add(record.park_id);
+  }
+  return { been, want };
+}
+
+/** Records a visit a person says they made. Finds made around the same day join it. */
+export function addVisit(records: JournalRecord[], visit: { member_id: string; park_id: string; on: string }, newId: () => string): JournalRecord[] {
+  const { member_id, park_id, on } = visit;
+  const joined = records.find((record): record is Visit => record.type === "visit" && record.park_id === park_id && on >= nextDay(record.start_on, -1) && on <= nextDay(record.end_on, 1));
+  if (!joined) return [...records, { type: "visit", id: newId(), park_id, start_on: on, end_on: on, member_ids: [member_id], trip_id: null, started_by: "person" }];
+  return records.map((record) => (record !== joined ? record : {
+    ...joined, start_on: on < joined.start_on ? on : joined.start_on, end_on: on > joined.end_on ? on : joined.end_on,
+    member_ids: [...new Set([...joined.member_ids, member_id])], started_by: "person" as const,
+  }));
+}
+
+/** Takes one person off a visit. Refuses while they have finds there, because a find needs its visit. */
+export function removeVisit(records: JournalRecord[], visitId: string, memberId: string): JournalRecord[] {
+  if (records.some((record) => record.type === "sighting" && record.visit_id === visitId && record.member_ids.includes(memberId))) return records;
+  return records.flatMap((record) => {
+    if (record.type !== "visit" || record.id !== visitId) return [record];
+    const member_ids = record.member_ids.filter((id) => id !== memberId);
+    return member_ids.length ? [{ ...record, member_ids }] : [];
+  });
+}
+
+export function toggleWish(records: JournalRecord[], wish: { member_id: string; park_id: string }, newId: () => string): JournalRecord[] {
+  const left = records.filter((record) => !(record.type === "wishlist_item" && record.member_id === wish.member_id && record.park_id === wish.park_id));
+  return left.length < records.length ? left : [...records, { type: "wishlist_item", id: newId(), ...wish, note: null }];
+}
+
+/** Removes one person and everything that is theirs alone. */
+export function removeMember(records: JournalRecord[], memberId: string): JournalRecord[] {
+  return records.flatMap((record): JournalRecord[] => {
+    if (record.type === "member") return record.id === memberId ? [] : [record];
+    if (record.type === "wishlist_item") return record.member_id === memberId ? [] : [record];
+    const member_ids = record.member_ids.filter((id) => id !== memberId);
+    return member_ids.length ? [{ ...record, member_ids }] : [];
+  });
 }
 
 const isDay = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
@@ -170,7 +218,9 @@ const isIds = (value: unknown) => Array.isArray(value) && value.length > 0 && va
 function readable(record: any): record is JournalRecord {
   if (!isText(record?.id, 80)) return false;
   if (record.type === "member") return isText(record.nickname, 40) && isText(record.age_band, 20) && isText(record.picture, 20) && typeof record.read_aloud === "boolean";
-  if (!isText(record.park_id, 80) || !isIds(record.member_ids)) return false;
+  if (!isText(record.park_id, 80)) return false;
+  if (record.type === "wishlist_item") return isText(record.member_id, 80);
+  if (!isIds(record.member_ids)) return false;
   if (record.type === "visit") return isDay(record.start_on) && isDay(record.end_on) && record.start_on <= record.end_on;
   return record.type === "sighting" && isDay(record.on) && isText(record.visit_id, 80) && isText(record.species_id, 80) && isText(record.label, 200);
 }
@@ -179,6 +229,8 @@ function readable(record: any): record is JournalRecord {
 export function readJournal(text: string): { records: JournalRecord[]; skipped: number } {
   const saved = JSON.parse(text) as { records?: unknown };
   if (!Array.isArray(saved?.records)) throw new Error("Not a park journal");
-  const records = saved.records.filter(readable);
+  const records = saved.records.filter(readable)
+    // The first version of the page did not say what started a visit; only finds could.
+    .map((record) => (record.type === "visit" ? { ...record, started_by: record.started_by ?? "find" } : record));
   return { records, skipped: saved.records.length - records.length };
 }

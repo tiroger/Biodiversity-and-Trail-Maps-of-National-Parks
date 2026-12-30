@@ -1,0 +1,82 @@
+"use client";
+
+import { AGE_BAND, type LifeGroup } from "@parks/core/vocab";
+import { useEffect, useRef, useState } from "react";
+
+import { GROUPS } from "@/lib/life-names";
+import { journal, type Member, useJournal } from "@/lib/journal";
+import { hush, say } from "@/lib/speak";
+import { Face } from "./Icon";
+
+const AGES: Record<(typeof AGE_BAND)[number], string> = { under_5: "Under 5", "5_to_7": "5 to 7", "8_to_10": "8 to 10", "11_to_13": "11 to 13", "14_to_17": "14 to 17", adult: "Grown-up" };
+
+export function Explorers() {
+  const { members, person, editing } = useJournal();
+  return (
+    <div id="explorers" role="group" aria-label="Who is exploring">
+      {members.map((member) => (
+        <button key={member.id} type="button" className="who" aria-pressed={member === person} onClick={() => { hush(); journal.choose(member.id); }}>
+          <Face picture={member.picture} />{member.nickname}
+        </button>
+      ))}
+      <button type="button" className="quiet" onClick={() => journal.edit("new")}>{members.length ? "Add another" : "Who is exploring?"}</button>
+      {person && <button type="button" className="quiet" onClick={() => journal.edit(person)}>Change</button>}
+      {editing && <ExplorerDialog key={editing === "new" ? "new" : editing.id} member={editing === "new" ? null : editing} members={members} />}
+    </div>
+  );
+}
+
+function ExplorerDialog({ member, members }: { member: Member | null; members: Member[] }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [aloud, setAloud] = useState(member?.read_aloud ?? false);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  const free = GROUPS.find((group) => !members.some((entry) => entry.picture === group.id)) ?? GROUPS[0]!;
+  const check = (field: HTMLInputElement) => {
+    const name = field.value.trim().toLowerCase();
+    const taken = members.some((entry) => entry !== member && entry.nickname.toLowerCase() === name);
+    field.setCustomValidity(!name ? "Type a nickname." : taken ? "Someone already has that nickname." : "");
+  };
+  return (
+    <dialog ref={dialog} aria-labelledby="explorer-title" onClose={() => journal.edit(null)} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
+      <form id="explorer-form" onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        if (aloud && !member?.read_aloud) say("I will read to you.");
+        journal.keep({
+          id: member?.id ?? crypto.randomUUID(), nickname: String(data.get("nickname")).trim(), age_band: data.get("age_band") as Member["age_band"],
+          picture: data.get("picture") as LifeGroup, read_aloud: aloud,
+        });
+      }}>
+        <h2 id="explorer-title">{member ? `Change ${member.nickname}` : "Who is exploring?"}</h2>
+        <label className="field">Nickname
+          <input name="nickname" required maxLength={40} autoComplete="off" defaultValue={member?.nickname} onChange={(event) => check(event.currentTarget)} />
+        </label>
+        <fieldset>
+          <legend>Picture</legend>
+          <div id="pictures">
+            {GROUPS.map((group) => (
+              <label key={group.id} title={group.name}>
+                <input type="radio" name="picture" value={group.id} aria-label={group.name} defaultChecked={group.id === (member?.picture ?? free.id)} />
+                <Face picture={group.id} />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="field">Age
+          <select name="age_band" required defaultValue={member?.age_band ?? ""} onChange={(event) => setAloud(["under_5", "5_to_7"].includes(event.currentTarget.value))}>
+            <option value="" disabled>Choose one</option>
+            {AGE_BAND.map((band) => <option key={band} value={band}>{AGES[band]}</option>)}
+          </select>
+        </label>
+        <label className="check"><input type="checkbox" checked={aloud} onChange={(event) => setAloud(event.currentTarget.checked)} /> Read everything aloud</label>
+        <div className="actions">
+          <button className="sun" type="submit">Save</button>
+          <button className="quiet" type="button" onClick={() => dialog.current?.close()}>Cancel</button>
+          {member && <button className="quiet" type="button" onClick={() => {
+            if (confirm(`Remove ${member.nickname}, with their finds, visits and wishes? This cannot be undone.`)) journal.remove(member.id);
+          }}>Remove</button>}
+        </div>
+      </form>
+    </dialog>
+  );
+}

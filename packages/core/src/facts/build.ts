@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import type { BoundarySnapshot } from "./boundaries.ts";
 import { buildFacts } from "./database.ts";
 import type { NpsSnapshot } from "./nps.ts";
 import type { PictureSnapshot } from "./pictures.ts";
@@ -18,7 +19,7 @@ rmSync(draft, { force: true });
 
 const nps = read<NpsSnapshot>("nps.json");
 const pictures = read<PictureSnapshot>("pictures.json");
-const report = buildFacts(draft, nps, pictures);
+const report = buildFacts(draft, nps, pictures, read<BoundarySnapshot>("boundaries.json"));
 renameSync(draft, target);
 console.table(report);
 console.log(nps ? `NPS data is from ${nps.fetched_on}.` : "No NPS download yet: run npm run sync:nps to add descriptions, photos, fees and campgrounds.");

@@ -39,7 +39,7 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 - `src/family/journal.ts` holds the rules. It also runs in the browser, so it imports only types.
 - **Badges are worked out from sightings, not stored by the page.** Undoing a mistaken sighting undoes its badge. `badge_award` records are for the site, to keep the date an award was first shown.
 - One living thing counts once, whatever scientific name each park uses.
-- Every sighting belongs to a visit. Finds in one park on neighbouring days join one visit.
+- Every sighting belongs to a visit. Finds in one park on neighbouring days join one visit. `started_by` says whether a person recorded the visit or a find did; only a visit that a find started is removed with its last find.
 
 ## National Park Service data
 
@@ -47,6 +47,7 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 - **Timed entry says where it applies.** `some_places` is a road, a cave or a tram, not the park gate.
 - **Sequoia and Kings Canyon share one NPS code.** Campgrounds are split by latitude, checked against the official boundaries. Descriptions, fees, photos and alerts are the same for both.
 - **`nps_photo = 0` marks a photo by an outside photographer, or one with no credit.** Check permission before publishing it. Always show the credit.
+- **Outlines are in `park_boundary`**, simplified to suit each park's size. They are for drawing, not for deciding whether a place is inside a park.
 - **Alerts age quickly.** Run the sync at least daily once the site is live.
 
 ## Commands
@@ -55,6 +56,7 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 npm install
 npm run sync:nps      # downloads NPS data to data/build/nps.json; needs NPS_API_KEY in .env
 npm run sync:pictures # finds species photos; about 15 minutes the first time, and it can be stopped and resumed
+npm run sync:boundaries # park outlines from the NPS Land Resources Division; a few seconds
 npm run build:facts   # builds the park facts, with whichever downloads are there
 npm test
 npm run typecheck

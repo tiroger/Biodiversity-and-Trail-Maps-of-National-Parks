@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { pictureNames, suitable, thumbnail, toPicture } from "../src/facts/pictures.ts";
 import type { Find, JournalRecord } from "../src/family/journal.ts";
-import { addSighting, badgeProgress, nextBadge, readJournal, removeSighting } from "../src/family/journal.ts";
+import { addSighting, addVisit, badgeProgress, nextBadge, parkMarks, readJournal, removeMember, removeSighting, removeVisit, toggleWish } from "../src/family/journal.ts";
 import { FamilyRecord } from "../src/family/records.ts";
 
 const find = (kind: string, more: Partial<Find> = {}): Find =>
@@ -74,10 +74,48 @@ describe("sightings", () => {
   });
 });
 
+describe("visits and wishes", () => {
+  let n = 0;
+  const newId = () => `v-${++n}`;
+  const bison = { member_id: "m3", park_id: "yell", species_id: "bison-bison", label: "Bison", on: "2027-06-02" };
+  const visit = { member_id: "m3", park_id: "yell", on: "2027-06-01" };
+
+  it("keeps a visit a person added when its finds are taken back", () => {
+    for (const records of [addSighting(addVisit([], visit, newId), bison, newId), addVisit(addSighting([], bison, newId), visit, newId)]) {
+      expect(records.map((record) => FamilyRecord.parse(record))).toEqual(records);
+      const left = removeSighting(records, records.find((record) => record.type === "sighting")!.id);
+      expect(left).toMatchObject([{ type: "visit", start_on: "2027-06-01", end_on: "2027-06-02", started_by: "person" }]);
+    }
+  });
+  it("does not remove a visit that has finds", () => {
+    const records = addSighting([], bison, newId);
+    const { id } = records.find((record) => record.type === "visit")!;
+    expect(removeVisit(records, id, "m3")).toBe(records);
+    const shared = addVisit(addVisit([], visit, newId), { ...visit, member_id: "m4" }, newId);
+    expect(removeVisit(shared, shared[0]!.id, "m3")).toMatchObject([{ member_ids: ["m4"] }]);
+  });
+  it("marks parks for one person", () => {
+    let records = toggleWish(addVisit([], visit, newId), { member_id: "m3", park_id: "zion" }, newId);
+    expect(records.map((record) => FamilyRecord.parse(record))).toEqual(records);
+    expect(parkMarks(records, "m3")).toEqual({ been: new Set(["yell"]), want: new Set(["zion"]) });
+    expect(parkMarks(records, "m4").been.size).toBe(0);
+    records = toggleWish(records, { member_id: "m3", park_id: "zion" }, newId);
+    expect(parkMarks(records, "m3").want.size).toBe(0);
+  });
+  it("removes a person without touching anyone else", () => {
+    const records = addSighting(addSighting([], bison, newId), { ...bison, member_id: "m4" }, newId);
+    const left = removeMember(records, "m3");
+    expect(left.every((record) => !("member_ids" in record) || record.member_ids.join() === "m4")).toBe(true);
+    expect(left.filter((record) => record.type === "sighting")).toHaveLength(1);
+  });
+});
+
 describe("saved copies", () => {
   it("reads back what was saved and leaves out damaged entries", () => {
     const records = addSighting([], { member_id: "m3", park_id: "yell", species_id: "bison-bison", label: "Bison", on: "2027-06-02" }, () => crypto.randomUUID());
     expect(readJournal(JSON.stringify({ records }))).toEqual({ records, skipped: 0 });
+    const old = records.map(({ ...record }) => { if (record.type === "visit") delete (record as Partial<typeof record>).started_by; return record; });
+    expect(readJournal(JSON.stringify({ records: old })).records).toEqual(records);
     const damaged = [{ ...records[1], on: "yesterday" }, { type: "trip", id: "t1" }, null];
     expect(readJournal(JSON.stringify({ records: [...records, ...damaged] }))).toEqual({ records, skipped: 3 });
     expect(() => readJournal("[]")).toThrow("Not a park journal");

@@ -39,6 +39,8 @@ export const Visit = z.object({
   end_on: day,
   member_ids: memberIds,
   trip_id: id.nullable(),
+  /** A visit started by a find goes when its last find is taken back. One a person added stays. */
+  started_by: z.enum(["person", "find"]),
 }).refine((visit) => visit.end_on >= visit.start_on, "A visit cannot end before it starts");
 
 const duringVisit = { visit_id: id, park_id: id, on: day, member_ids: memberIds };

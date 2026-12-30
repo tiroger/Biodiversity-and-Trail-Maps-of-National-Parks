@@ -1,0 +1,9 @@
+.badge-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 2rem .75rem; margin-top: 2.5rem; }
+.badge-list button { display: grid; justify-items: center; width: 100%; padding: .5rem 0; background: none; border: 0; border-radius: .5rem; cursor: pointer; text-align: center; }
+.badge-list button:hover { background: var(--ground-raised); }
+.badge-list svg { width: 9rem; max-width: 100%; margin-bottom: .4rem; }
+.badge-list strong { font: 400 1.5rem/1.1 var(--poster); }
+.badge-list span { color: var(--ink-soft); }
+.copies { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; margin-top: 3rem; color: var(--ink-soft); }
+.copies .quiet { color: var(--ink); }
+main > .sun { margin-top: 1.25rem; }

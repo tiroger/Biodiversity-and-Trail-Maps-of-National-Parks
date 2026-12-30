@@ -1,0 +1,5 @@
+.next/
+next-env.d.ts
+*.tsbuildinfo
+# Copied from node_modules by scripts/sync-maplibre.mjs
+public/maplibre-gl-*.mjs
