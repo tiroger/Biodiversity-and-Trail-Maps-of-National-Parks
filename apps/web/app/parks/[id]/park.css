@@ -47,9 +47,9 @@
 .wildlife li { display: flex; align-items: center; gap: .6rem; }
 .wildlife svg { width: 2.5rem; color: var(--c); --hole: var(--ground); }
 .wildlife strong { font: 900 1.875rem/1 var(--poster); }
-.photos { columns: 3 18rem; column-gap: 1.25rem; margin-top: 1.25rem; }
-.photos li { break-inside: avoid; margin-bottom: 1.5rem; }
-.photos img { width: 100%; border-radius: .5rem; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.75rem 1.25rem; margin-top: 1.25rem; }
+/* One shape keeps the rows level. The full-screen viewer shows the whole photo. */
+.photos img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: .5rem; background: var(--ground-raised); }
 .photos figcaption { margin-top: .4rem; line-height: 1.35; }
 .about { max-width: 70ch; margin-top: 1rem; font-size: 1.125rem; }
 @media (max-width: 60rem) { .park > header { grid-template-columns: minmax(0, 1fr); } .park { gap: 2.75rem; } }
