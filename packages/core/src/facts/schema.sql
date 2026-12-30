@@ -1,0 +1,157 @@
+-- Park facts: public, read-only at runtime, rebuilt from source by build.ts.
+-- Family data never goes in this file; it lives in DynamoDB (src/family).
+--
+-- Every fact row names its source and when it was fetched, so an answer can
+-- say where a fact came from and how old it is.
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE source (
+  source_id  TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  url        TEXT NOT NULL,
+  fetched_on TEXT NOT NULL,
+  note       TEXT
+) STRICT;
+
+CREATE TABLE park (
+  park_id              TEXT PRIMARY KEY,            -- lower-case NPS unit code; the ID used everywhere
+  nps_api_code         TEXT NOT NULL,               -- differs for Sequoia and Kings Canyon, which share "seki"
+  name                 TEXT NOT NULL UNIQUE,
+  latitude             REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+  longitude            REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+  acres                INTEGER NOT NULL CHECK (acres > 0),
+  established_on       TEXT NOT NULL,
+  source_id            TEXT NOT NULL REFERENCES source
+) STRICT;
+
+CREATE TABLE park_state (
+  park_id TEXT NOT NULL REFERENCES park,
+  state   TEXT NOT NULL CHECK (length(state) = 2),
+  PRIMARY KEY (park_id, state)
+) STRICT, WITHOUT ROWID;
+
+-- What NPS says about a park. Absent until the NPS import has run.
+CREATE TABLE park_profile (
+  park_id              TEXT PRIMARY KEY REFERENCES park,
+  summary              TEXT NOT NULL,               -- one or two sentences; what Claude reads first
+  description          TEXT NOT NULL,
+  weather              TEXT,
+  url                  TEXT NOT NULL,
+  vehicle_fee_usd      REAL,                        -- NULL means NPS lists no private-vehicle fee, not "free"
+  reservation_required TEXT NOT NULL CHECK (reservation_required IN ('yes','no','unknown')),
+  reservation_note     TEXT,
+  source_id            TEXT NOT NULL REFERENCES source
+) STRICT;
+
+CREATE TABLE park_fee (
+  park_id     TEXT NOT NULL REFERENCES park,
+  position    INTEGER NOT NULL,
+  title       TEXT NOT NULL,
+  amount_usd  REAL NOT NULL CHECK (amount_usd >= 0),
+  description TEXT,
+  source_id   TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (park_id, position)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE park_activity (
+  park_id   TEXT NOT NULL REFERENCES park,
+  activity  TEXT NOT NULL,
+  source_id TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (park_id, activity)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE park_image (
+  park_id   TEXT NOT NULL REFERENCES park,
+  position  INTEGER NOT NULL,
+  url       TEXT NOT NULL,
+  title     TEXT,
+  alt_text  TEXT NOT NULL,
+  caption   TEXT,
+  credit    TEXT NOT NULL,                          -- always shown with the image
+  source_id TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (park_id, position)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE park_month (
+  park_id   TEXT NOT NULL REFERENCES park,
+  month     INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  rating    TEXT NOT NULL CHECK (rating IN ('best','good','poor','unknown')),
+  reason    TEXT,
+  source_id TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (park_id, month)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE campground (
+  campground_id        TEXT PRIMARY KEY,
+  park_id              TEXT NOT NULL REFERENCES park,
+  name                 TEXT NOT NULL,
+  sites_total          INTEGER,
+  reservation_required TEXT NOT NULL CHECK (reservation_required IN ('yes','no','unknown')),
+  reservation_url      TEXT,
+  potable_water        TEXT NOT NULL CHECK (potable_water IN ('yes','no','unknown')),
+  showers              TEXT NOT NULL CHECK (showers IN ('yes','no','unknown')),
+  source_id            TEXT NOT NULL REFERENCES source
+) STRICT;
+CREATE INDEX campground_park ON campground (park_id);
+
+CREATE TABLE campground_month (
+  campground_id TEXT NOT NULL REFERENCES campground,
+  month         INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  status        TEXT NOT NULL CHECK (status IN ('open','closed','unknown')),
+  PRIMARY KEY (campground_id, month)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE trail (
+  trail_id          TEXT PRIMARY KEY,
+  park_id           TEXT NOT NULL REFERENCES park,
+  name              TEXT NOT NULL,
+  distance_miles    REAL CHECK (distance_miles > 0),
+  elevation_gain_ft INTEGER,
+  difficulty        TEXT NOT NULL CHECK (difficulty IN ('easy','moderate','hard','unknown')),
+  kid_friendly      TEXT NOT NULL CHECK (kid_friendly IN ('yes','no','unknown')),
+  source_id         TEXT NOT NULL REFERENCES source
+) STRICT;
+CREATE INDEX trail_park ON trail (park_id);
+
+CREATE TABLE alert (
+  alert_id    TEXT PRIMARY KEY,
+  park_id     TEXT NOT NULL REFERENCES park,
+  category    TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  description TEXT NOT NULL,
+  url         TEXT,
+  posted_on   TEXT,
+  source_id   TEXT NOT NULL REFERENCES source
+) STRICT;
+CREATE INDEX alert_park ON alert (park_id);
+
+CREATE TABLE species (
+  species_id      TEXT PRIMARY KEY,                 -- slug of the scientific name
+  scientific_name TEXT NOT NULL,
+  common_name     TEXT,                             -- the name most parks use
+  category        TEXT NOT NULL,
+  order_name      TEXT,
+  family_name     TEXT
+) STRICT;
+
+CREATE TABLE species_name (
+  species_id TEXT NOT NULL REFERENCES species,
+  name       TEXT NOT NULL,
+  PRIMARY KEY (species_id, name)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE park_species (
+  park_id      TEXT NOT NULL REFERENCES park,
+  species_id   TEXT NOT NULL REFERENCES species,
+  presence     TEXT NOT NULL CHECK (presence IN ('present','unconfirmed','historical','absent','false_report','unknown')),
+  nativeness   TEXT NOT NULL CHECK (nativeness IN ('native','not_native','unknown')),
+  abundance    TEXT NOT NULL CHECK (abundance IN ('abundant','common','uncommon','occasional','rare','unknown')),
+  conservation TEXT NOT NULL,
+  seasonality  TEXT,
+  shared_list  INTEGER NOT NULL CHECK (shared_list IN (0, 1)), -- 1: the source lists two parks together
+  source_id    TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (park_id, species_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX park_species_species ON park_species (species_id, presence);
+
+CREATE VIRTUAL TABLE species_search USING fts5(species_id UNINDEXED, names, tokenize = 'porter unicode61');

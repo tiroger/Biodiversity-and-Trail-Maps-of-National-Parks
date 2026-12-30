@@ -1,0 +1,173 @@
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+
+import { parse } from "csv-parse/sync";
+
+import type { NpsPark } from "./nps.ts";
+import { toProfile } from "./nps.ts";
+import type { SpeciesRow } from "./species.ts";
+import { mostCommon, parseSpecies, speciesId, strongerRecord } from "./species.ts";
+
+const root = new URL("../../../../", import.meta.url);
+const PATHS = {
+  schema: new URL("schema.sql", import.meta.url),
+  parks: new URL("data/source/parks.csv", root),
+  legacyParks: new URL("resources/parks.csv", root),
+  species: new URL("resources/species.csv", root),
+};
+
+export const PARK_COUNT = 64;
+/** Parks added since the species list was compiled, so it says nothing about them. */
+export const PARKS_WITHOUT_SPECIES = ["chir", "indu", "jeff", "neri", "npsa", "viis", "whsa"];
+
+export type BuildReport = {
+  parks: number;
+  profiles: number;
+  species: number;
+  parkSpecies: number;
+  present: number;
+  sourceRows: number;
+  repairedRows: number;
+  mergedDuplicates: number;
+};
+
+export function openFacts(path: string): DatabaseSync {
+  return new DatabaseSync(path, { readOnly: true });
+}
+
+/** Builds the whole facts database, or throws and leaves nothing usable behind. */
+export function buildFacts(path: string, options: { npsParks?: NpsPark[]; npsFetchedOn?: string } = {}): BuildReport {
+  const db = new DatabaseSync(path);
+  try {
+    db.exec(readFileSync(PATHS.schema, "utf8"));
+    db.exec("BEGIN");
+    addSources(db, options.npsFetchedOn);
+    addParks(db);
+    if (options.npsParks) addProfiles(db, options.npsParks);
+    const counts = addSpecies(db);
+    db.exec("COMMIT");
+    const report = { ...totals(db), ...counts };
+    verify(db, report);
+    db.exec("VACUUM");
+    return report;
+  } finally {
+    db.close();
+  }
+}
+
+function addSources(db: DatabaseSync, npsFetchedOn: string | undefined): void {
+  const insert = db.prepare("INSERT INTO source VALUES (?, ?, ?, ?, ?)");
+  insert.run("park-list", "NPS boundary data and Wikipedia's list of national parks", "https://en.wikipedia.org/wiki/List_of_national_parks_of_the_United_States", "2026-12-30", "See data/source/README.md.");
+  insert.run("species-2019", "Species list compiled by the original project team", "https://github.com/Joe-ZhuoZhuo/Biodiversity-and-Trail-Maps-of-National-Parks", "2019-08-19", "A 2019 snapshot covering 57 parks.");
+  if (npsFetchedOn) insert.run("nps-api", "National Park Service", "https://www.nps.gov/subjects/developer/", npsFetchedOn, null);
+}
+
+function readCsv(path: URL): Record<string, string>[] {
+  return parse(readFileSync(path, "utf8"), { columns: true }) as Record<string, string>[];
+}
+
+/** The codes to ask the NPS API for: 63 records for the 64 parks. */
+export function npsApiCodes(): string[] {
+  return [...new Set(readCsv(PATHS.parks).map((row) => row.nps_api_code!))];
+}
+
+function addParks(db: DatabaseSync): void {
+  const park = db.prepare("INSERT INTO park VALUES (?, ?, ?, ?, ?, ?, ?, 'park-list')");
+  const state = db.prepare("INSERT INTO park_state VALUES (?, ?)");
+  for (const row of readCsv(PATHS.parks)) {
+    park.run(row.park_id!, row.nps_api_code!, row.name!, Number(row.latitude), Number(row.longitude), Number(row.acres), row.established_on!);
+    for (const code of row.states!.split("|")) state.run(row.park_id!, code);
+  }
+}
+
+/** Sequoia and Kings Canyon share one NPS record, so both parks receive it. */
+function addProfiles(db: DatabaseSync, records: NpsPark[]): void {
+  const parkIds = db.prepare("SELECT park_id FROM park WHERE nps_api_code = ?");
+  const profile = db.prepare("INSERT INTO park_profile VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'nps-api')");
+  const fee = db.prepare("INSERT INTO park_fee VALUES (?, ?, ?, ?, ?, 'nps-api')");
+  const activity = db.prepare("INSERT INTO park_activity VALUES (?, ?, 'nps-api')");
+  const image = db.prepare("INSERT INTO park_image VALUES (?, ?, ?, ?, ?, ?, ?, 'nps-api')");
+  for (const record of records) {
+    const p = toProfile(record);
+    const ids = parkIds.all(p.npsApiCode) as { park_id: string }[];
+    if (!ids.length) throw new Error(`NPS record "${p.npsApiCode}" matches no park`);
+    for (const { park_id } of ids) {
+      profile.run(park_id, p.summary, p.description, p.weather, p.url, p.vehicleFeeUsd, p.reservationRequired, p.reservationNote);
+      p.fees.forEach((f, i) => fee.run(park_id, i, f.title, f.amountUsd, f.description));
+      p.activities.forEach((name) => activity.run(park_id, name));
+      p.images.forEach((img, i) => image.run(park_id, i, img.url, img.title, img.altText, img.caption, img.credit));
+    }
+  }
+}
+
+function addSpecies(db: DatabaseSync) {
+  const parkIdsByName = legacyParkIds(db);
+  const { rows, repaired } = parseSpecies(readFileSync(PATHS.species, "utf8"));
+
+  const bySpecies = Map.groupBy(rows, (row) => speciesId(row.scientificName));
+  const insertSpecies = db.prepare("INSERT INTO species VALUES (?, ?, ?, ?, ?, ?)");
+  const insertName = db.prepare("INSERT OR IGNORE INTO species_name VALUES (?, ?)");
+  const insertSearch = db.prepare("INSERT INTO species_search VALUES (?, ?)");
+  for (const [id, group] of bySpecies) {
+    const scientific = mostCommon(group.map((row) => row.scientificName))!;
+    const names = group.flatMap((row) => row.commonNames);
+    insertSpecies.run(
+      id, scientific, mostCommon(names), mostCommon(group.map((row) => row.category))!,
+      mostCommon(group.flatMap((row) => row.order ?? [])), mostCommon(group.flatMap((row) => row.family ?? [])),
+    );
+    const distinct = [...new Set(names)];
+    for (const name of distinct) insertName.run(id, name);
+    insertSearch.run(id, [scientific, ...distinct].join(" | "));
+  }
+
+  const strongest = new Map<string, SpeciesRow>();
+  for (const row of rows) {
+    const key = `${row.parkName}\n${speciesId(row.scientificName)}`;
+    const existing = strongest.get(key);
+    strongest.set(key, existing ? strongerRecord(existing, row) : row);
+  }
+  const insertPark = db.prepare("INSERT INTO park_species VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'species-2019')");
+  for (const row of strongest.values()) {
+    const ids = parkIdsByName.get(row.parkName);
+    if (!ids) throw new Error(`Species list names an unknown park: ${row.parkName}`);
+    for (const id of ids) {
+      insertPark.run(id, speciesId(row.scientificName), row.presence, row.nativeness, row.abundance, row.conservation, row.seasonality, ids.length > 1 ? 1 : 0);
+    }
+  }
+  return { sourceRows: rows.length, repairedRows: repaired, mergedDuplicates: rows.length - strongest.size };
+}
+
+/** The species list uses 2019 park names; the 2019 park file ties those to codes. */
+function legacyParkIds(db: DatabaseSync): Map<string, string[]> {
+  const byCode = db.prepare("SELECT park_id FROM park WHERE nps_api_code = ?");
+  return new Map(readCsv(PATHS.legacyParks).map((row) => {
+    const ids = (byCode.all(row["Park Code"]!.toLowerCase()) as { park_id: string }[]).map((r) => r.park_id);
+    if (!ids.length) throw new Error(`Unknown 2019 park code ${row["Park Code"]}`);
+    return [row["Park Name"]!, ids];
+  }));
+}
+
+function count(db: DatabaseSync, sql: string): number {
+  return (db.prepare(sql).get() as { n: number }).n;
+}
+
+function totals(db: DatabaseSync) {
+  return {
+    parks: count(db, "SELECT count(*) n FROM park"),
+    profiles: count(db, "SELECT count(*) n FROM park_profile"),
+    species: count(db, "SELECT count(*) n FROM species"),
+    parkSpecies: count(db, "SELECT count(*) n FROM park_species"),
+    present: count(db, "SELECT count(*) n FROM park_species WHERE presence = 'present'"),
+  };
+}
+
+function verify(db: DatabaseSync, report: BuildReport): void {
+  const problems: string[] = [];
+  if (report.parks !== PARK_COUNT) problems.push(`expected ${PARK_COUNT} parks, found ${report.parks}`);
+  const noState = count(db, "SELECT count(*) n FROM park WHERE park_id NOT IN (SELECT park_id FROM park_state)");
+  if (noState) problems.push(`${noState} parks have no state`);
+  const without = (db.prepare("SELECT park_id FROM park WHERE park_id NOT IN (SELECT park_id FROM park_species) ORDER BY park_id").all() as { park_id: string }[]).map((r) => r.park_id);
+  if (without.join() !== PARKS_WITHOUT_SPECIES.join()) problems.push(`parks without species: ${without.join(", ")}`);
+  if (db.prepare("PRAGMA foreign_key_check").all().length) problems.push("broken foreign keys");
+  if (problems.length) throw new Error(`Facts build failed checks: ${problems.join("; ")}`);
+}

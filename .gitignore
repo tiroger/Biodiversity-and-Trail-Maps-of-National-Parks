@@ -125,3 +125,16 @@ dmypy.json
 
 # Mac-specific files
 .DS_Store
+# Node
+node_modules/
+
+# Generated park facts database (npm run build:facts)
+data/build/
+
+# Secrets and Terraform state
+.env
+.env.*
+!.env.example
+*.tfstate
+*.tfstate.*
+*.tfplan
