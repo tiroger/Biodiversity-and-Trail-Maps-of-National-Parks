@@ -18,6 +18,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function LifePage({ params }: Props) {
   const { land, place } = landMap(320, 200, 4);
-  const parks = treeParks().map((park) => ({ id: park.id, name: park.name, species: park.species, photos: park.photos, ...place(park) }));
+  const parks = treeParks().map((park) => ({ id: park.id, name: park.name, species: park.species, photos: park.photos, color: park.color, ...place(park) }));
   return <LifeExplorer parks={parks} first={(await params).id} land={land} listsFrom={listsFrom()} />;
 }

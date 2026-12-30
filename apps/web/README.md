@@ -30,6 +30,7 @@ To put it on AWS, see `infrastructure/terraform/README.md`.
 | Notices, such as closures | Asked for at most once an hour, when someone opens a park (`app/live/notices.json`) | A Lambda function writes the same file every hour |
 | Fees, campgrounds, things to do, photos, outlines | `scripts/home.ts` downloads them once a day, builds the site again and changes over | CodeBuild runs `scripts/publish.ts` every night |
 | Species lists | The daily download also fetches these once a week | The nightly build does the same |
+| Each park's colour | Worked out from its main photo after every download. A new photo that cannot be read leaves its park in the site's usual blue | The nightly build does the same |
 | Species photos | By hand: `npm run sync:pictures`, then look at the new ones | Same, then `npm run deploy` |
 
 - A download that is incomplete, or has lost half of something, is refused. The last good version stays, and the page shows its date.
@@ -62,4 +63,13 @@ A grown-up signs in once on each device with a code. Children have profiles in t
 - The park maps are from Mapbox and need a public `pk.` token in the root `.env` when the site is built: `MAPBOX_TOKEN` at home, and `MAPBOX_TOKEN_LIVE`, limited to the live site's address, for AWS. Without it the pages work and show no map.
 - **Movement uses the browser and React, with no animation library.** A park's photo travels between pages with React's `<ViewTransition>`: both ends share the name `park-photo-<id>`, and only one element on a page may have it. The browser's own Back button does not animate. `lib/grow.ts` moves a photo within a page. Everything stands still for people who ask their device for less motion.
 - **Any photo can open full screen**: wrap it in `PhotoButton` (`components/PhotoViewer.tsx`). Give each photo its credit.
-- On screens up to 60rem wide the chosen park is a sheet over the map (`components/ChosenPark.tsx`). That width is in the file and in `app/home.css`; change both together.
+- On screens up to 64rem wide the chosen park is a sheet over the map (`components/ChosenPark.tsx`). That width is in the file and in `app/home.css`; change both together.
+
+## How it looks
+
+- **Photos fill the screen edge to edge**: no rounded corners, no cards, no gaps between photos.
+- **Each page takes its colours from its park's photo.** `<Tone>` sets `--hue` and `--tone`, and `app/globals.css` works out every other colour from those two. Yellow and pink are kept for the journal: been, seen and wishlist.
+- `components/Wall.tsx` lays photos out so that every row is full, for any number of them (`lib/wall.ts`). `components/ParkHero.tsx` closes the first photo in to the park's real shape as the page scrolls (`lib/closing-in.ts`).
+- Move and grow things that have their own place with `translate` and `scale`, not `transform`, or growing one also pushes it aside.
+- Words on photos need the shading behind them that is there now. White Sands and Mammoth Cave have the brightest photos, so check those two after a change.
+- Timings are in `app/motion.css`. Several movements there are adapted from [transitions.dev](https://github.com/Jakubantalik/transitions.dev) by Jakub Antalik, whose licence allows use in a finished site but not passing the collection on.

@@ -36,11 +36,13 @@ export function Notices({ code, notices: built, checkedOn, site }: Props) {
   };
   const checked = live ? momentName(live.checkedAt) : checkedOn && `on ${dayName(checkedOn)}`;
   return (
-    <section className="alerts" aria-labelledby="alerts">
+    <section className="alerts band" aria-labelledby="alerts">
       <h2 id="alerts">Before you go</h2>
+      <div>
       {notices.length ? <ul>{notices.slice(0, FIRST).map(item)}</ul> : <p>This park has no notices right now.</p>}
-      {notices.length > FIRST && <details><summary>{notices.length - FIRST} more notices</summary><ul>{notices.slice(FIRST).map(item)}</ul></details>}
+      {notices.length > FIRST && <details><summary>{notices.length - FIRST} more notice{notices.length - FIRST === 1 ? "" : "s"}</summary><ul>{notices.slice(FIRST).map(item)}</ul></details>}
       <p className="soft">{checked && `Checked ${checked}. `}{site && <a href={site} target="_blank" rel="noreferrer">See the park&rsquo;s own page</a>}</p>
+      </div>
     </section>
   );
 }

@@ -5,11 +5,10 @@ import { orderName, titleOf } from "./life-names";
 import type { Leaf, Tree, TreeNode } from "./tree-layout";
 import { arrange } from "./tree-layout";
 
-const INK = "#f2f6ea";
-const GROUND = "#0f3536";
+const INK = "#f7fafc";
 const SUN = "#ffd34e";
-const POSTER = '"Londrina Solid", sans-serif';
-const TEXT = '"Atkinson Hyperlegible", sans-serif';
+const POSTER = '"Archivo Variable", sans-serif';
+const TEXT = '"Atkinson Hyperlegible Next Variable", sans-serif';
 const clip = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text);
 
 export type View = { focus: string | null; pinned: Leaf | null; lit: ((species: LifeSpecies) => boolean) | null; found: Set<string> };
@@ -21,6 +20,8 @@ export class TreeView {
   private tree: Tree | null = null;
   private view: View = { focus: null, pinned: null, lit: null, found: new Set() };
   private hovered: Leaf | null = null;
+  /** The page's own colour, which changes from park to park. */
+  private ground = "#14202c";
   private growth = 1;
   private timer: d3.Timer | null = null;
   private finder: d3.Delaunay<Leaf> | null = null;
@@ -97,13 +98,47 @@ export class TreeView {
     return this.view.focus ? half - 165 : Math.min(half - 66, w / 2 - 128);
   }
 
+  /** The names around an open branch: every leaf if there is room, or else its larger parts. */
+  private names(r: number): { node: TreeNode; text: string; gap: number; font: string }[] {
+    const g = this.tree!.root.children.find((n) => n.key === this.view.focus);
+    if (!g) return [];
+    if (g.leafRoom >= 11) return g.children.flatMap((o) => o.children).flatMap((f) => f.children).map((node) => ({ node, text: clip(titleOf(node.species!), 24), gap: 12, font: `400 13px ${TEXT}` }));
+    let last = -Infinity;
+    return g.children.flatMap((node) => {
+      if (node.target.a - last < 17 / r) return [];
+      last = node.target.a;
+      return [{ node, text: clip(orderName(node.order), 27), gap: 14, font: `400 15px ${TEXT}` }];
+    });
+  }
+
+  /** The largest circle whose names still fit on the canvas. */
+  private roomiest(r: number) {
+    const { w, h } = this.size;
+    let most = Math.min(w, h) / 2 - 14;
+    for (const { node, text, gap, font } of this.names(r)) {
+      this.ctx.font = font;
+      const long = this.ctx.measureText(text).width + gap + 6;
+      const [across, down] = [Math.abs(Math.cos(node.target.a)), Math.abs(Math.sin(node.target.a))];
+      // Half a line of text sticks out to the side.
+      most = Math.min(most, (w / 2 - 9 * down) / Math.max(across, 0.01) - long, (h / 2 - 9 * across) / Math.max(down, 0.01) - long);
+    }
+    return Math.max(r, most);
+  }
+
   private move(grow: boolean) {
     this.timer?.stop();
     this.finder = null;
     const tree = this.tree!;
     const r0 = this.size.r;
-    const r1 = this.radius();
+    let r1 = this.radius();
     arrange(tree, this.view.focus, r1);
+    if (this.view.focus && this.size.w >= 520) {
+      r1 = this.roomiest(r1);
+      arrange(tree, this.view.focus, r1);
+      // A bigger circle can have room for more names, so it is measured again.
+      const fits = this.roomiest(this.radius());
+      if (fits < r1) arrange(tree, this.view.focus, (r1 = fits));
+    }
     const starts = tree.nodes.map((n) => (grow || !n.now ? n.target : n.now));
     const step = (t: number) => {
       const e = d3.easeCubicInOut(t);
@@ -197,6 +232,7 @@ export class TreeView {
     if (!tree?.root.now) return;
     const { focus, lit, pinned, found } = this.view;
     this.place(tree.root);
+    if (!this.timer) this.ground = getComputedStyle(this.canvas).getPropertyValue("--ground") || this.ground;
     ctx.clearRect(0, 0, this.size.w, this.size.h);
     ctx.lineCap = "round";
     const active = this.hovered ?? pinned;
@@ -237,7 +273,7 @@ export class TreeView {
       }
     }
     ctx.globalAlpha = 1;
-    if (found.size) for (const leaf of tree.leaves) if (found.has(leaf.species.id)) this.dot(leaf, 5.5 * this.stagger(4), SUN, GROUND);
+    if (found.size) for (const leaf of tree.leaves) if (found.has(leaf.species.id)) this.dot(leaf, 5.5 * this.stagger(4), SUN, this.ground);
     if (active) this.lineage(active, found.has(active.species.id));
     if (this.burst) this.petals(this.burst);
     if (this.growth === 1 && !this.timer) this.labels(active);
@@ -277,7 +313,7 @@ export class TreeView {
   /** Lights the path from the middle of the tree out to one leaf. */
   private lineage(leaf: Leaf, found: boolean) {
     const { ctx } = this;
-    for (const [color, extra] of [[GROUND, 5], [INK, 0]] as const) {
+    for (const [color, extra] of [[this.ground, 5], [INK, 0]] as const) {
       ctx.strokeStyle = color;
       for (let n: TreeNode = leaf; n.parent; n = n.parent) {
         ctx.lineWidth = 6.5 - n.depth * 1.1 + extra;
@@ -316,27 +352,18 @@ export class TreeView {
         const side = Math.cos(a);
         ctx.textAlign = side > 0.25 ? "left" : side < -0.25 ? "right" : "center";
         const lift = Math.abs(side) <= 0.25 ? Math.sign(Math.sin(a)) * 8 : 0;
-        ctx.font = `400 24px ${POSTER}`;
+        ctx.font = `700 19px ${POSTER}`;
         ctx.fillStyle = INK;
         const words = branch.group.name.split(" and ");
         const lines = words.length > 1 ? [`${words[0]} and`, words[1]!] : words;
-        const top = y + lift - (Math.sin(a) < -0.9 ? (lines.length - 1) * 23 : ((lines.length - 1) * 23) / 2);
-        lines.forEach((line, i) => ctx.fillText(line, x, top + i * 23));
+        const top = y + lift - (Math.sin(a) < -0.9 ? (lines.length - 1) * 21 : ((lines.length - 1) * 21) / 2);
+        lines.forEach((line, i) => ctx.fillText(line, x, top + i * 21));
       }
       return;
     }
-    if (g.leafRoom >= 11) {
-      for (const o of g.children) for (const f of o.children) for (const leaf of f.children) {
-        const on = leaf === active;
-        this.outward(clip(titleOf(leaf.species!), 24), leaf.at.a, 1 + 12 / size.r, `${on ? 700 : 400} 13px ${TEXT}`, on ? SUN : INK);
-      }
-      return;
-    }
-    let last = -Infinity;
-    for (const o of g.children) {
-      if (o.at.a - last < 17 / size.r) continue;
-      last = o.at.a;
-      this.outward(clip(orderName(o.order), 27), o.at.a, 1 + 14 / size.r, `400 15px ${TEXT}`, INK);
+    for (const { node, text, gap, font } of this.names(size.r)) {
+      const on = node === active;
+      this.outward(text, node.at.a, 1 + gap / size.r, on ? font.replace("400", "700") : font, on ? SUN : INK);
     }
   }
 }

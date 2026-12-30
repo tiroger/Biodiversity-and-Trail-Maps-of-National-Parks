@@ -43,7 +43,7 @@ function Viewer({ shots, first, from, onClose }: Opened & { onClose: () => void 
     const picture = from instanceof HTMLImageElement ? from : null;
     const start = from.getBoundingClientRect();
     const ratio = picture?.naturalWidth ? picture.naturalWidth / picture.naturalHeight : start.width / start.height;
-    grow({ box: start, radius: "8px" }, { box: fitInside(slide.getBoundingClientRect(), ratio), radius: "0px" }, [shots[first]!.small], slide.firstElementChild as HTMLElement, dialog.current!);
+    grow(start, fitInside(slide.getBoundingClientRect(), ratio), [shots[first]!.small], slide.firstElementChild as HTMLElement, dialog.current!);
   }, [shots, first, from]);
 
   const aloud = person?.read_aloud;
@@ -65,10 +65,10 @@ function Viewer({ shots, first, from, onClose }: Opened & { onClose: () => void 
       }}>
         {shots.map((entry, i) => <li key={entry.large} aria-hidden={i !== at}>{Math.abs(i - at) < 2 && <Slide shot={entry} />}</li>)}
       </ol>
-      <button type="button" className="round close" aria-label="Close" onClick={() => dialog.current!.close()}><Arrow path="M7 7L17 17M17 7L7 17" /></button>
+      <button type="button" className="arrow close" aria-label="Close" onClick={() => dialog.current!.close()}><Arrow path="M7 7L17 17M17 7L7 17" /></button>
       {shots.length > 1 && <>
-        <button type="button" className="round before" aria-label="Photo before" disabled={at === 0} onClick={() => go(-1)}><Arrow path="M15 5L8 12L15 19" /></button>
-        <button type="button" className="round after" aria-label="Next photo" disabled={at === shots.length - 1} onClick={() => go(1)}><Arrow path="M9 5L16 12L9 19" /></button>
+        <button type="button" className="arrow before" aria-label="Photo before" disabled={at === 0} onClick={() => go(-1)}><Arrow path="M15 5L8 12L15 19" /></button>
+        <button type="button" className="arrow after" aria-label="Next photo" disabled={at === shots.length - 1} onClick={() => go(1)}><Arrow path="M9 5L16 12L9 19" /></button>
       </>}
       <div className="caption">
         <p aria-live="polite">{shot.caption}</p>

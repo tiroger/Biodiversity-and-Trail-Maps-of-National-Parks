@@ -42,6 +42,8 @@ export const parkPhoto = (url: string, width: number, square = false) =>
   /^https:\/\/thumb\.wikimedia\.org\//.test(url)
     ? url.replace(/\/\d+px-/, `/${WIKIMEDIA_WIDTHS.find((size) => size >= width) ?? 1280}px-`)
     : `${url}?width=${width}${square ? `&height=${width}&mode=crop` : ""}&quality=80`;
+/** The same photo at several widths, for the browser to choose from. */
+export const parkPhotos = (url: string) => [480, 800, 1200, 1800].map((width) => `${parkPhoto(url, width)} ${/wikimedia/.test(url) ? { 480: 500, 800: 960, 1200: 1280, 1800: 1280 }[width] : width}w`).filter((entry, i, all) => all.indexOf(entry) === i).join(", ");
 export const photoCredit = (credit: string) => `Photo: ${credit.replace(/^NPS Photo( by )?/i, (_, by) => (by ? "NPS / " : "NPS"))}`;
 
 /** One park photo for the full-screen viewer. */

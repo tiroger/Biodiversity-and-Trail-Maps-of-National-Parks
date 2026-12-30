@@ -36,15 +36,15 @@ export function ParkMap({ name, outline, box, camps, centre }: Props) {
         maxPitch: 75, cooperativeGestures: true,
       });
       map.current = made;
-      made.addControl(new mapbox.NavigationControl({ visualizePitch: true }), "top-right");
-      made.addControl(new mapbox.FullscreenControl(), "top-right");
+      made.addControl(new mapbox.NavigationControl({ visualizePitch: true }), "bottom-right");
+      made.addControl(new mapbox.FullscreenControl(), "bottom-right");
       // Runs again after each change of style, which clears whatever was added.
       made.on("style.load", () => {
         made.addSource("heights", { type: "raster-dem", url: "mapbox://mapbox.mapbox-terrain-dem-v1", tileSize: 512, maxzoom: 14 });
         made.setTerrain({ source: "heights", exaggeration: 1.4 });
         if (!outline) return;
         made.addSource("park", { type: "geojson", data: { type: "Feature", properties: {}, geometry: outline } });
-        made.addLayer({ id: "park-edge", type: "line", source: "park", layout: { "line-join": "round" }, paint: { "line-color": "#0f3536", "line-width": 7 } });
+        made.addLayer({ id: "park-edge", type: "line", source: "park", layout: { "line-join": "round" }, paint: { "line-color": "#10202a", "line-width": 7 } });
         made.addLayer({ id: "park-line", type: "line", source: "park", layout: { "line-join": "round" }, paint: { "line-color": "#ffd34e", "line-width": 3 } });
       });
       for (const camp of camps) {
@@ -77,13 +77,13 @@ export function ParkMap({ name, outline, box, camps, centre }: Props) {
   }
   if (failed) return null;
   return (
-    <>
+    <div className="map-frame">
       <div className="map-choices" role="group" aria-label="Map style">
         <button type="button" className="quiet" aria-pressed={style === "trails"} onClick={() => choose("trails")}>Trails</button>
         <button type="button" className="quiet" aria-pressed={style === "satellite"} onClick={() => choose("satellite")}>Satellite</button>
         <button type="button" className="quiet" aria-pressed={!flat} onClick={tilt}>3D</button>
       </div>
       <div ref={holder} className="park-map" role="region" aria-label={`Map of ${name}${camps.length ? " with its campgrounds" : ""}`} />
-    </>
+    </div>
   );
 }

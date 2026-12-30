@@ -14,8 +14,10 @@ import { growTree, type Leaf, type Tree } from "@/lib/tree-layout";
 import { TreeView } from "@/lib/tree-view";
 import { Icon, tint } from "./Icon";
 import { PhotoButton, type Shot } from "./PhotoViewer";
+import { Tick } from "./Tick";
+import { type SiteColor, Tone } from "./Tone";
 
-export type TreePark = { id: string; name: string; species: number; photos: { url: string; alt: string; credit: string }[]; x: number; y: number };
+export type TreePark = { id: string; name: string; species: number; photos: { url: string; alt: string; credit: string }[]; color: SiteColor | null; x: number; y: number };
 type Light = "protect" | "found" | "only";
 const LIGHTS: { id: Light; name: string }[] = [{ id: "protect", name: "Needs protection" }, { id: "found", name: "Found by you" }, { id: "only", name: "On no other park's list" }];
 
@@ -54,7 +56,7 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
 
   useEffect(() => {
     let current = true;
-    Promise.all([speciesIn(parkId), document.fonts.load('400 24px "Londrina Solid"'), document.fonts.load('400 13px "Atkinson Hyperlegible"')]).then(([species]) => {
+    Promise.all([speciesIn(parkId), document.fonts.load('700 19px "Archivo Variable"'), document.fonts.load('400 13px "Atkinson Hyperlegible Next Variable"')]).then(([species]) => {
       if (!current) return;
       const next = growTree(species);
       const same = follow.current && next.leaves.find((leaf) => kindOf(leaf.species) === kindOf(follow.current!));
@@ -82,7 +84,7 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
     setFocus(leaf.group.id);
     choose.current(leaf);
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    requestAnimationFrame(() => (matchMedia("(max-width: 60rem)").matches ? card : stage).current?.scrollIntoView({ behavior: calm ? "auto" : "smooth" }));
+    requestAnimationFrame(() => (matchMedia("(max-width: 64rem)").matches ? card : stage).current?.scrollIntoView({ behavior: calm ? "auto" : "smooth" }));
   }
   function open(group: string | null) {
     setFocus(group);
@@ -103,6 +105,11 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
     const leaf = tree.leaves.find((n) => names(n).includes(text)) ?? tree.leaves.find((n) => names(n).some((name) => name.includes(text)));
     field.setCustomValidity(leaf ? "" : `Nothing called "${field.value}" is on this park's list.`);
     field.reportValidity();
+    if (!leaf) {
+      field.classList.remove("shake");
+      void field.offsetWidth; // Lets it shake again.
+      field.classList.add("shake");
+    }
     if (leaf) { field.value = ""; show(leaf); }
   }
   function saw(leaf: Leaf) { journal.saw(leaf.species, parkId, () => view.current?.celebrate(leaf.species.id)); }
@@ -110,18 +117,18 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
   const picture = park.photos[0];
   const count = (id: string) => tree?.root.children.find((n) => n.key === id)?.leaves ?? 0;
   return (
-    <>
+    <div className="life">
+      <Tone color={park.color} />
       <header className="life-head">
         <label className="park-name">
           <span className="visually-hidden">National park</span>
-          <span className="poster" aria-hidden="true">{shortName(park.name)}</span>
+          <span key={park.id} className="title rise" aria-hidden="true">{shortName(park.name)}</span>
           <select value={parkId} onChange={(event) => go(event.currentTarget.value)}>{parks.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select>
         </label>
-        <p className="lead">{failed ? "This park's list did not load. Check your connection and choose it again." : `${park.species.toLocaleString("en-US")} kinds of living things are on this park's list. Every leaf is one of them.`}</p>
+        <p className="lead">{failed ? "This park's list did not load. Check your connection and choose it again." : <><strong key={park.id} className="number">{park.species.toLocaleString("en-US")}</strong> kinds of living things are on this park&rsquo;s list. Every leaf is one of them.</>}</p>
         <Link href={`/parks/${parkId}`}>Plan a trip to {shortName(park.name)}</Link>
       </header>
 
-      <div className="life">
         <figure className="stage" ref={stage}>
           <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Tree of life for ${shortName(park.name)}`} aria-describedby="tree-help" />
           <div ref={tip} className="tip" hidden />
@@ -134,7 +141,7 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
               <ViewTransition name={`park-photo-${parkId}`} share="travel" default="none">
                 <PhotoButton shots={park.photos.map(parkShot)} first={0}><img key={picture.url} src={parkPhoto(picture.url, 800)} alt={picture.alt} /></PhotoButton>
               </ViewTransition>
-              <figcaption>{picture.alt} <small className="credit">{photoCredit(picture.credit)}</small></figcaption>
+              <figcaption className="credit">{photoCredit(picture.credit)}</figcaption>
             </figure>
           )}
           <div className="tools">
@@ -151,17 +158,17 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
               nickname={person?.nickname ?? ""} onSaw={() => saw(pinned)} onFollow={(id) => go(id, pinned.species)} />
           )}
           <nav className="rows" aria-label="Branches">
-            <button type="button" aria-pressed={!focus} style={tint("#f2f6ea")} onClick={() => open(null)}><span className="swatch" />Whole tree<span className="count">{park.species.toLocaleString("en-US")}</span></button>
+            <button type="button" aria-pressed={!focus} style={tint("#f2f6ea")} onClick={() => open(null)}><span className="swatch" /><span>Whole tree</span><span className="count">{park.species.toLocaleString("en-US")}</span></button>
             {GROUPS.map((group) => (
               <button key={group.id} type="button" disabled={!count(group.id)} aria-pressed={focus === group.id} style={tint(group.color)} onClick={() => open(focus === group.id ? null : group.id)}>
-                <span className="swatch" />{group.name}<span className="count">{count(group.id) ? count(group.id).toLocaleString("en-US") : tree ? "none listed" : ""}</span>
+                <span className="swatch" /><span>{group.name}</span><span className="count">{count(group.id) ? count(group.id).toLocaleString("en-US") : tree ? "none listed" : ""}</span>
               </button>
             ))}
           </nav>
           <div className="rows lights" role="group" aria-label="Light up leaves">
             {LIGHTS.map((entry) => {
               const n = tree ? d3.sum(tree.leaves, (leaf) => Number(lights[entry.id](leaf.species))) : 0;
-              return <button key={entry.id} type="button" disabled={!n} aria-pressed={lit === entry.id} onClick={() => setLight(light === entry.id ? null : entry.id)}><span className="ring" />{entry.name}<span className="count">{n ? n.toLocaleString("en-US") : "none"}</span></button>;
+              return <button key={entry.id} type="button" disabled={!n} aria-pressed={lit === entry.id} onClick={() => setLight(light === entry.id ? null : entry.id)}><span className="ring" /><span>{entry.name}</span><span className="count">{n ? n.toLocaleString("en-US") : "none"}</span></button>;
             })}
           </div>
         </aside>
@@ -171,8 +178,7 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
           <p>Species lists as of {dayName(listsFrom)}. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
           {tree && <WholeList key={parkId} tree={tree} />}
         </div>
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -214,12 +220,12 @@ function SpeciesCard({ ref, leaf, family: relatives, parks, here, land, seen, ni
   const order = family.parent!;
   const path: [string, number | null][] = [[leaf.group.name, null], [orderName(order.order), order.leaves], [`${family.family ?? "Unsorted"} family`, family.leaves]];
   return (
-    <section ref={ref} className="card" aria-live="polite" style={tint(leaf.group.color)}>
+    <section ref={ref} className="card reveal" aria-live="polite" style={tint(leaf.group.color)}>
       {s.picture && <div className="card-photo"><PhotoButton shots={relatives.map(speciesShot)} first={relatives.indexOf(leaf)}><Photo leaf={leaf} alt={titleOf(s)} /></PhotoButton><Credit picture={s.picture} /></div>}
       <h2>{titleOf(s)}</h2>
       <p className="latin" lang={s.common ? "la" : undefined}>{s.common ? s.scientific : "Known only by its scientific name in this list"}</p>
       <div className="actions">
-        {!seen && <button type="button" className="sun" onClick={onSaw}>I saw it!</button>}
+        {seen ? <span className="done"><Tick />Found</span> : <button type="button" className="sun" onClick={onSaw}>I saw it!</button>}
         <button type="button" className="outline" aria-pressed={reading} onClick={() => { if (reading) return hush(); say(aboutLeaf(leaf), () => setReading(false)); setReading(true); }}>{reading ? "Stop reading" : "Read it to me"}</button>
       </div>
       {seen && (
@@ -275,8 +281,8 @@ function Deck({ tree, found, onOpen, onSaw }: { tree: Tree; found: Map<string, u
           const got = found.has(leaf.species.id);
           return (
             <li key={leaf.key} className={got ? "got" : undefined} style={tint(leaf.group.color)}>
-              <button type="button" className="open" onClick={() => onOpen(leaf)}><Photo leaf={leaf} /><strong>{titleOf(leaf.species)}</strong></button>
-              <button type="button" className="sun" disabled={got} aria-label={got ? `${titleOf(leaf.species)}, found` : `I saw it: ${titleOf(leaf.species)}`} onClick={() => onSaw(leaf)}>{got ? "Found!" : "I saw it!"}</button>
+              <button type="button" className="open" onClick={() => onOpen(leaf)}><Photo leaf={leaf} /><strong className="words">{titleOf(leaf.species)}</strong></button>
+              <button type="button" className="sun" disabled={got} aria-label={got ? `${titleOf(leaf.species)}, found` : `I saw it: ${titleOf(leaf.species)}`} onClick={() => onSaw(leaf)}>{got ? <><Tick />Found</> : "I saw it!"}</button>
               <Credit picture={leaf.species.picture!} />
             </li>
           );

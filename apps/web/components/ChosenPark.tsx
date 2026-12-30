@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { type PointerEvent, useLayoutEffect, useRef, ViewTransition } from "react";
+import { type CSSProperties, type PointerEvent, useLayoutEffect, useRef, ViewTransition } from "react";
 
-import { area, photoCredit, parkPhoto, shortName, stateNames } from "@/lib/format";
+import { area, photoCredit, parkPhoto, parkPhotos, shortName, stateNames } from "@/lib/format";
 import { grow } from "@/lib/grow";
 import type { HomePark } from "./ParkExplorer";
 import { ParkMarks } from "./ParkMarks";
 
 export type Stage = "closed" | "peek" | "full";
-export type Pick = { id: string; /** The circle that was tapped, if one was. */ from: Element | null };
+export type Pick = { id: string; /** The tile that was tapped, if one was. */ from: Element | null };
 /** Matches the stylesheet: narrower than this, the panel slides up over the map. */
-export const isSheet = () => matchMedia("(max-width: 60rem)").matches;
+export const isSheet = () => matchMedia("(max-width: 64rem)").matches;
 
 type Props = { park: HomePark; pick: Pick; stage: Stage; travels: boolean; onStage: (stage: Stage) => void };
 
@@ -46,8 +46,8 @@ export function ChosenPark({ park, pick, stage, travels, onStage }: Props) {
     still(() => { put(down(stage)); place = photo.current?.getBoundingClientRect(); if (before) sheet.current!.style.setProperty("--down", before); });
     put(down(stage));
     if (pick !== flown.current && pick.from && photo.current && place) {
-      const small = pick.from.parentElement!.querySelector("image")?.getAttribute("href");
-      grow({ box: pick.from.getBoundingClientRect(), radius: "50%" }, { box: place, radius: "8px" }, [photo.current.src, ...(small ? [small] : [])], photo.current);
+      const small = pick.from.querySelector("img")?.src;
+      grow(pick.from.getBoundingClientRect(), place, [photo.current.src, ...(small ? [small] : [])], photo.current);
     }
     flown.current = pick;
   }, [stage, pick]);
@@ -106,14 +106,14 @@ export function ChosenPark({ park, pick, stage, travels, onStage }: Props) {
       {park.photo && (
         <figure>
           <ViewTransition name={travels ? `park-photo-${park.id}` : undefined} share="travel" default="none">
-            <img key={park.id} ref={photo} src={parkPhoto(park.photo.url, 800)} alt={park.photo.alt} />
+            <img key={park.id} ref={photo} src={parkPhoto(park.photo.url, 800)} srcSet={parkPhotos(park.photo.url)} sizes="(max-width: 64rem) 8rem, 60vw" alt={park.photo.alt} />
           </ViewTransition>
           <figcaption className="credit">{photoCredit(park.photo.credit)}</figcaption>
         </figure>
       )}
-      <h2>{name}</h2>
-      <p className="soft">{stateNames(park.states)}. {area(park.acres)}. A national park since {park.established_on.slice(0, 4)}.</p>
-      <p className="summary">{park.summary}</p>
+      <h2 key={`name-${park.id}`} className="rise">{name}</h2>
+      <p key={`facts-${park.id}`} className="soft rise" style={{ "--i": 1 } as CSSProperties}>{stateNames(park.states)}. {area(park.acres)}. A national park since {park.established_on.slice(0, 4)}.</p>
+      <p key={`summary-${park.id}`} className="summary rise" style={{ "--i": 2 } as CSSProperties}>{park.summary}</p>
       <Link ref={button} className="button" href={`/parks/${park.id}`}>Explore {name}</Link>
       <ParkMarks key={`marks-${park.id}`} parkId={park.id} />
     </section>

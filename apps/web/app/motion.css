@@ -1,0 +1,67 @@
+/*
+ * How things move. The timing scale and the tab marker, text reveal, number,
+ * fold-out, dialog, press, shake and tick are adapted from transitions.dev by
+ * Jakub Antalik, which is free to use and change in a finished site.
+ */
+:root {
+  --quick: 150ms;
+  --fast: 250ms;
+  --slow: 400ms;
+  --very-slow: 500ms;
+  --smooth: cubic-bezier(.22, 1, .36, 1);
+  --bounce: cubic-bezier(.34, 1.36, .64, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The page flows from one park's colours to the next. */
+  :root { transition: --ground .9s var(--smooth), --raised .9s var(--smooth), --line .9s var(--smooth), --ink-soft .9s var(--smooth), --lift .9s var(--smooth); }
+
+  /* Colours fade only under a pointer. Otherwise they already flow with the page, and a second fade would make them lag behind it. */
+  :is(.sun, .button, .outline, .quiet, .tab) { transition: scale var(--quick) var(--smooth); }
+  :is(.sun, .button, .outline, .quiet, .tab):hover { transition: scale var(--quick) var(--smooth), background-color .2s, color .2s, border-color .2s; }
+  :is(.sun, .button, .outline, .quiet):active { scale: .97; transition-duration: 80ms; }
+
+  .reveal > * { animation: reveal var(--very-slow) var(--smooth) calc(var(--i, 0) * 40ms) backwards; }
+  .reveal > :nth-child(2) { --i: 1; }
+  .reveal > :nth-child(3) { --i: 2; }
+  .reveal > :nth-child(n + 4) { --i: 3; }
+  .rise { animation: reveal var(--very-slow) var(--smooth) calc(var(--i, 0) * 40ms) backwards; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(12px); filter: blur(3px); } }
+
+  .number { display: inline-block; animation: number 455ms var(--smooth) backwards; }
+  @keyframes number { from { opacity: 0; transform: translateY(.3em); filter: blur(.042em); } }
+
+  details::details-content { height: 0; opacity: 0; overflow: clip; transition: height var(--fast) var(--smooth), opacity var(--fast) var(--smooth), content-visibility var(--fast) allow-discrete; }
+  details[open]::details-content { height: auto; opacity: 1; }
+
+  dialog:not(#photo-viewer) { opacity: 0; transform: scale(.96); transition: opacity var(--quick) var(--smooth), transform var(--quick) var(--smooth), display var(--quick) allow-discrete, overlay var(--quick) allow-discrete; }
+  dialog[open]:not(#photo-viewer) { opacity: 1; transform: none; transition-duration: var(--fast); }
+  @starting-style { dialog[open]:not(#photo-viewer) { opacity: 0; transform: scale(.96); } }
+  dialog::backdrop { animation: dim var(--fast) var(--smooth); }
+  @keyframes dim { from { opacity: 0; } }
+
+  .shake { animation: shake 280ms linear; }
+  @keyframes shake {
+    0%, 100% { transform: none; animation-timing-function: var(--smooth); }
+    28.57% { transform: translateX(6px); animation-timing-function: var(--smooth); }
+    57.14% { transform: translateX(-6px); animation-timing-function: var(--smooth); }
+    78.57% { transform: translateX(4px); animation-timing-function: var(--smooth); }
+  }
+
+  .tick { animation: tick var(--very-slow) var(--bounce); }
+  .tick path { stroke-dasharray: 26; animation: draw var(--very-slow) var(--smooth) 80ms backwards; }
+  @keyframes tick { from { opacity: 0; transform: rotate(80deg) translateY(12px); filter: blur(8px); } }
+  @keyframes draw { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
+}
+
+@media (prefers-reduced-motion: reduce) { .find .words strong { transition: none; } }
+
+/* A park's photo keeps its place in your mind as it moves from page to page. */
+::view-transition { pointer-events: none; }
+::view-transition-group(.travel) { animation-duration: .6s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); z-index: 1; }
+/* A small tile and a full screen have different shapes, so the photo is cropped on the way and never stretched. */
+::view-transition-old(.travel), ::view-transition-new(.travel) { width: 100%; height: 100%; object-fit: cover; animation-duration: .6s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+.flying-photo { position: fixed; z-index: 20; background: center / cover; pointer-events: none; }

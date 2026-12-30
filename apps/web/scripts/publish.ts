@@ -27,6 +27,11 @@ for (const [name, file] of [["nps", "nps.json"], ["boundaries", "boundaries.json
   }
 }
 run("npm", "run", "build:facts");
+try {
+  // Only new photos are read. Without their colours those pages use the site's usual one, so this never stops the night's run.
+  run("npm", "run", "sync:colors");
+  run("aws", "s3", "cp", "data/build/colors.json", `s3://${WORK_BUCKET}/data/colors.json`, "--only-show-errors");
+} catch { console.error("Keeping the colours from last time."); }
 run("npm", "run", "build:files", "-w", "web");
 const parks = readdirSync(path.join(site, "parks")).filter((file) => file.endsWith(".html")).length;
 if (parks < 64) throw new Error(`Only ${parks} park pages were built, so nothing was put online.`);

@@ -15,7 +15,7 @@ export const GROUPS: { id: LifeGroup; name: string; color: string }[] = [
 
 /** Everyday names for the larger orders. Any order not listed shows its scientific name. */
 export const ORDER_NAMES: Record<string, string> = {
-  Rodentia: "Rodents", Carnivora: "Cats, dogs, bears and kin", Chiroptera: "Bats", Soricomorpha: "Shrews and moles",
+  Rodentia: "Rodents", Carnivora: "Cats, dogs, bears and kin", Chiroptera: "Bats", Soricomorpha: "Shrews and moles", Eulipotyphla: "Shrews and moles",
   Artiodactyla: "Deer, bison and sheep", Cetacea: "Whales and dolphins", Lagomorpha: "Rabbits, hares and pikas",
   Perissodactyla: "Horses and kin", Didelphimorphia: "Opossums", Sirenia: "Manatees", Cingulata: "Armadillos",
   Passeriformes: "Songbirds and perching birds", Charadriiformes: "Shorebirds, gulls and auks", Anseriformes: "Ducks, geese and swans",

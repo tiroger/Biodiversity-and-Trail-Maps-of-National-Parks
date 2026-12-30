@@ -37,7 +37,7 @@ const work = output("work_bucket");
 const code = path.join(root, "apps/web/.aws/code.zip");
 run("git", "archive", "--format=zip", `--output=${code}`, "HEAD");
 run("aws", "s3", "cp", code, `s3://${work}/code.zip`, "--only-show-errors");
-run("aws", "s3", "sync", "data/build", `s3://${work}/data`, "--exclude", "*", "--include", "nps.json", "--include", "boundaries.json", "--include", "species.json", "--include", "pictures.json", "--only-show-errors");
+run("aws", "s3", "sync", "data/build", `s3://${work}/data`, "--exclude", "*", "--include", "nps.json", "--include", "boundaries.json", "--include", "species.json", "--include", "pictures.json", "--include", "colors.json", "--only-show-errors");
 
 const build = read("aws", "codebuild", "start-build", "--project-name", output("build_project"), "--query", "build.id", "--output", "text");
 console.log("AWS is building the pages. This takes a few minutes.");

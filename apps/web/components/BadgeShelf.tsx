@@ -8,6 +8,7 @@ import { journal, useJournal } from "@/lib/journal";
 import { GROUPS } from "@/lib/life-names";
 import { Badge } from "./Badge";
 import { BadgeDialog } from "./BadgeDialog";
+import { tint } from "./Icon";
 
 const amount = (badge: BadgeProgress) => (badge.next === null ? "Finished" : `${badge.have} of ${badge.next}`);
 
@@ -24,14 +25,16 @@ export function BadgeShelf() {
     journal.say("Copy saved to your downloads. It has nicknames in it, so keep it private.");
   }
   return (
-    <>
-      <h1 className="poster">{person ? `${person.nickname}'s badges` : "Badges"}</h1>
+    <div className="shelf">
+      <header>
+      <h1 className="title">{person ? `${person.nickname}'s badges` : "Badges"}</h1>
       {person ? (
         <p className="lead">{sightings.length} find{sightings.length === 1 ? "" : "s"}, and {marks.been.size} park{marks.been.size === 1 ? "" : "s"} visited. {next && `Try this next: ${next.goal[0]!.toLowerCase()}${next.goal.slice(1)}. ${next.have ? `You have ${next.have} so far.` : ""}`}</p>
-      ) : <><p className="lead">Tell us who is exploring to start collecting.</p><button type="button" className="sun" onClick={() => journal.edit("new")}>Start exploring</button></>}
+      ) : <div className="start"><p className="lead">Tell us who is exploring to start collecting.</p><button type="button" className="sun" onClick={() => journal.edit("new")}>Start exploring</button></div>}
+      </header>
       <ul className="badge-list">
         {badges.map((badge) => (
-          <li key={badge.badge_id}>
+          <li key={badge.badge_id} className={badge.level ? "won" : undefined} style={tint(GROUPS.find((group) => group.id === badge.icon)?.color ?? "#ffd34e")}>
             <button type="button" aria-label={`${badge.name}, ${badge.level ? "earned, " : ""}${amount(badge)}`} onClick={() => setChosen(badge.badge_id)}>
               <Badge badge={badge} /><strong>{badge.name}</strong><span>{amount(badge)}</span>
             </button>
@@ -50,6 +53,6 @@ export function BadgeShelf() {
         <p role="status">{note}</p>
       </div>
       {open && <BadgeDialog badge={open} onClose={() => setChosen(null)} />}
-    </>
+    </div>
   );
 }
