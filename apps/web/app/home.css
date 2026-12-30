@@ -28,14 +28,16 @@
 .key { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 3px solid var(--sun); }
 .key.want { border: 3px dashed var(--want); margin-left: 1rem; }
 
-.chosen { display: grid; gap: .75rem; justify-items: start; }
-.chosen figure { width: 100%; }
-.chosen img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: .5rem; background: var(--ground-raised); }
-.chosen .credit { margin-top: .35rem; }
-.chosen h2 { font-size: 2.75rem; }
-.chosen .marks { margin-top: .25rem; }
+.park-sheet { display: grid; gap: .75rem; justify-items: start; }
+.park-sheet figure { width: 100%; }
+.park-sheet img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: .5rem; background: var(--ground-raised); }
+.park-sheet .credit { margin-top: .35rem; }
+.park-sheet h2 { font-size: 2.75rem; }
+.park-sheet .marks { margin-top: .25rem; }
 /* One filled button here: the way into the park. */
-.chosen .marks .sun { background: none; color: inherit; font-weight: 400; }
+.park-sheet .marks .sun { background: none; color: inherit; font-weight: 400; }
+
+.park-sheet .grab, .park-sheet .close { display: none; }
 
 .find { margin-top: 3.5rem; }
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: 1.25rem 0 1rem; }
@@ -54,5 +56,28 @@
   .explore { grid-template-columns: minmax(0, 1fr); }
   .map-scroll { overflow-x: auto; margin-inline: -1rem; padding-inline: 1rem; }
   .parks-map { min-width: 46rem; }
+
+  /* The chosen park slides up over the map. --down is how far it is pushed below the screen. */
+  .park-sheet {
+    position: fixed; inset: auto 0 0; z-index: 10; max-height: 88dvh; padding: 0 1rem max(1.25rem, env(safe-area-inset-bottom));
+    grid-template: "grab grab" auto "photo name" auto "photo facts" 1fr "go go" auto "summary summary" auto "marks marks" auto "credit credit" auto / 7rem minmax(0, 1fr);
+    gap: .4rem 1rem; background: var(--ground-raised); border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -.5rem 2rem rgb(4 22 22 / .55);
+    transform: translateY(var(--down, 120%)); transition: transform .38s cubic-bezier(.25, .9, .3, 1); touch-action: none; user-select: none; overflow: hidden;
+  }
+  .park-sheet.closed { visibility: hidden; transition: transform .3s ease-in, visibility 0s .3s; }
+  .park-sheet.full { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; user-select: auto; }
+  .park-sheet.full :is(.grab, figure img, h2) { touch-action: none; }
+  .park-sheet figure { display: contents; }
+  .park-sheet img { grid-area: photo; width: 7rem; height: 7rem; aspect-ratio: 1; }
+  .park-sheet .credit { grid-area: credit; }
+  .park-sheet h2 { grid-area: name; font-size: 2.125rem; padding-right: 2.5rem; }
+  .park-sheet > .soft { grid-area: facts; line-height: 1.35; }
+  .park-sheet .summary { grid-area: summary; margin-top: .5rem; }
+  .park-sheet .button { grid-area: go; justify-self: stretch; text-align: center; margin-top: .4rem; }
+  .park-sheet .marks { grid-area: marks; }
+  .park-sheet .grab { grid-area: grab; display: block; justify-self: stretch; height: 1.75rem; border: 0; background: none; cursor: grab; }
+  .park-sheet .grab::before { content: ""; display: block; width: 3rem; height: .3rem; margin: auto; border-radius: 1rem; background: var(--ink-soft); }
+  .park-sheet .close { display: block; position: absolute; top: .5rem; right: .5rem; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 }
+@media (max-width: 60rem) and (prefers-reduced-motion: reduce) { .park-sheet, .park-sheet.closed { transition: none; } }
 @media (max-width: 30rem) { .park-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem .9rem; } .filters label, .filters label > * { width: 100%; } }

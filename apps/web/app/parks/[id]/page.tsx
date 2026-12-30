@@ -3,14 +3,16 @@ import "./park.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ViewTransition } from "react";
 
 import { Icon, tint } from "@/components/Icon";
 import { Months, MonthsKey } from "@/components/Months";
 import { ParkMap } from "@/components/ParkMap";
 import { ParkMarks } from "@/components/ParkMarks";
+import { PhotoButton } from "@/components/PhotoViewer";
 import { ThingsToDo } from "@/components/ThingsToDo";
 import { allParks, onePark } from "@/lib/facts";
-import { area, dayName, npsCredit, npsPhoto, shortName, stateNames, webLink } from "@/lib/format";
+import { area, dayName, npsCredit, npsPhoto, npsShot, shortName, stateNames, webLink } from "@/lib/format";
 import { parkShape } from "@/lib/layouts";
 import { groupOf } from "@/lib/life-names";
 
@@ -32,9 +34,18 @@ export default async function ParkPage({ params }: Props) {
   if (!park) notFound();
   const name = shortName(park.name);
   const [main, ...photos] = park.photos;
+  const shots = park.photos.map(npsShot);
   const shape = parkShape(park.outline, 560, 420);
   // A thin or scattered park would show only slivers of its photo, so that photo is shown whole.
   const frame = shape && (!main || shape.fill > THIN) ? shape : null;
+  const drawing = frame && (
+    <svg viewBox="-6 -6 572 432" role="img" aria-label={`The shape of ${name}${main ? `, filled with a photo: ${main.alt}` : ""}`}>
+      <defs><clipPath id="outline"><path d={frame.path} clipRule="evenodd" /></clipPath></defs>
+      {/* The front page has already loaded the smaller one, so it is there while the photo travels. */}
+      {main && [800, 1100].map((width) => <image key={width} href={npsPhoto(main.url, width)} width="560" height="420" preserveAspectRatio="xMidYMid slice" clipPath="url(#outline)" />)}
+      <path className={main ? "edge" : "edge full"} d={frame.path} fillRule="evenodd" />
+    </svg>
+  );
   const site = webLink(park.profile?.url ?? null);
   const camps = park.campgrounds.flatMap((camp) => (camp.latitude !== null && camp.longitude !== null ? [{ id: camp.campground_id, name: camp.name, latitude: camp.latitude, longitude: camp.longitude }] : []));
   const alert = (entry: (typeof park.alerts)[number]) => {
@@ -52,15 +63,11 @@ export default async function ParkPage({ params }: Props) {
         </div>
         {frame ? (
           <figure className="shape">
-            <svg viewBox="-6 -6 572 432" role="img" aria-label={`The shape of ${name}${main ? `, filled with a photo: ${main.alt}` : ""}`}>
-              <defs><clipPath id="outline"><path d={frame.path} clipRule="evenodd" /></clipPath></defs>
-              {main && <image href={npsPhoto(main.url, 1100)} width="560" height="420" preserveAspectRatio="xMidYMid slice" clipPath="url(#outline)" />}
-              <path className={main ? "edge" : "edge full"} d={frame.path} fillRule="evenodd" />
-            </svg>
+            {main ? <ViewTransition name={`park-photo-${park.id}`} share="travel" default="none"><PhotoButton shots={shots} first={0}>{drawing}</PhotoButton></ViewTransition> : drawing}
             <figcaption className="credit">The park&rsquo;s real shape{frame.trimmed && ", without its small far-off pieces"}. {main && `${main.alt.replace(/\.$/, "")}. ${npsCredit(main.credit)}`}</figcaption>
           </figure>
         ) : main && (
-          <figure className="whole"><img src={npsPhoto(main.url, 1100)} alt={main.alt} /><figcaption className="credit">{npsCredit(main.credit)}</figcaption></figure>
+          <figure className="whole"><ViewTransition name={`park-photo-${park.id}`} share="travel" default="none"><PhotoButton shots={shots} first={0}><img src={npsPhoto(main.url, 1100)} alt={main.alt} /></PhotoButton></ViewTransition><figcaption className="credit">{npsCredit(main.credit)}</figcaption></figure>
         )}
       </header>
 
@@ -122,7 +129,7 @@ export default async function ParkPage({ params }: Props) {
         </> : <p>{name} became a national park after our species lists were made, so we do not have its tree yet.</p>}
       </section>
 
-      {photos.length > 0 && <section aria-labelledby="photos"><h2 id="photos">Photos</h2><ul className="photos">{photos.map((photo) => <li key={photo.url}><figure><img src={npsPhoto(photo.url, 800)} alt={photo.alt} loading="lazy" /><figcaption>{photo.alt} <small className="credit">{npsCredit(photo.credit)}</small></figcaption></figure></li>)}</ul></section>}
+      {photos.length > 0 && <section aria-labelledby="photos"><h2 id="photos">Photos</h2><ul className="photos">{photos.map((photo, i) => <li key={photo.url}><figure><PhotoButton shots={shots} first={i + 1}><img src={npsPhoto(photo.url, 800)} alt={photo.alt} loading="lazy" /></PhotoButton><figcaption>{photo.alt} <small className="credit">{npsCredit(photo.credit)}</small></figcaption></figure></li>)}</ul></section>}
       {park.profile?.description && <section aria-labelledby="about"><h2 id="about">About the park</h2><p className="about">{park.profile.description}</p></section>}
     </article>
   );

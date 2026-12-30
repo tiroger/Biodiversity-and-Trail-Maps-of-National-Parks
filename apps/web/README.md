@@ -25,3 +25,6 @@ npm run dev               # http://localhost:3000
 - When NPS does not say something, the page says so. Do not turn a gap into a "no" or a "free".
 - Park outlines leave out tiny pieces far from the park. Thin and scattered parks show their photo whole (`parkShape` in `lib/layouts.ts`).
 - The park maps are from Mapbox and need `MAPBOX_TOKEN` (a public `pk.` token) in the root `.env`, or in the host's settings, when the site is built. Without it the pages work and show no map. Before going live, use a token limited to the site's own address.
+- **Movement uses the browser and React, with no animation library.** A park's photo travels between pages with React's `<ViewTransition>`: both ends share the name `park-photo-<id>`, and only one element on a page may have it. The browser's own Back button does not animate. `lib/grow.ts` moves a photo within a page. Everything stands still for people who ask their device for less motion.
+- **Any photo can open full screen**: wrap it in `PhotoButton` (`components/PhotoViewer.tsx`). Give each photo its credit.
+- On screens up to 60rem wide the chosen park is a sheet over the map (`components/ChosenPark.tsx`). That width is in the file and in `app/home.css`; change both together.

@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 
 import { Awards } from "@/components/BadgeDialog";
 import { Explorers } from "@/components/Explorers";
+import { PhotoViewer } from "@/components/PhotoViewer";
 
 export const metadata: Metadata = {
   title: { default: "Park Journal", template: "%s | Park Journal" },
@@ -32,6 +33,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <footer className="site">
           <p>A family project. Not run by the National Park Service. Park facts and photos: National Park Service. Species photos: Wikimedia Commons, credited beside each one. Always check with the park before you travel.</p>
         </footer>
+        <PhotoViewer />
         <Awards />
       </body>
     </html>

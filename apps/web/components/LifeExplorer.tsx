@@ -3,9 +3,9 @@
 import type { LifeSpecies } from "@parks/core/life";
 import * as d3 from "d3";
 import Link from "next/link";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
-import { npsCredit, npsPhoto, shortName, today } from "@/lib/format";
+import { npsCredit, npsPhoto, npsShot, shortName, today } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
 import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
 import { hush, say } from "@/lib/speak";
@@ -13,6 +13,7 @@ import { speciesIn } from "@/lib/species";
 import { growTree, type Leaf, type Tree } from "@/lib/tree-layout";
 import { TreeView } from "@/lib/tree-view";
 import { Icon, tint } from "./Icon";
+import { PhotoButton, type Shot } from "./PhotoViewer";
 
 export type TreePark = { id: string; name: string; species: number; photos: { url: string; alt: string; credit: string }[]; x: number; y: number };
 type Light = "protect" | "found" | "only";
@@ -26,7 +27,6 @@ export function LifeExplorer({ parks, first, land }: { parks: TreePark[]; first:
   const [focus, setFocus] = useState<string | null>(null);
   const [light, setLight] = useState<Light | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
-  const [photo, setPhoto] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLElement>(null);
@@ -75,7 +75,6 @@ export function LifeExplorer({ parks, first, land }: { parks: TreePark[]; first:
   function go(id: string, species: LifeSpecies | null = null) {
     hush();
     follow.current = species;
-    setPhoto(0);
     setParkId(id);
     window.history.replaceState(null, "", `/life/${id}`);
   }
@@ -108,7 +107,7 @@ export function LifeExplorer({ parks, first, land }: { parks: TreePark[]; first:
   }
   function saw(leaf: Leaf) { journal.saw(leaf.species, parkId, () => view.current?.celebrate(leaf.species.id)); }
 
-  const picture = park.photos[photo % Math.max(1, park.photos.length)];
+  const picture = park.photos[0];
   const count = (id: string) => tree?.root.children.find((n) => n.key === id)?.leaves ?? 0;
   return (
     <>
@@ -132,7 +131,9 @@ export function LifeExplorer({ parks, first, land }: { parks: TreePark[]; first:
         <aside>
           {picture && (
             <figure className="photo">
-              <button type="button" disabled={park.photos.length < 2} title="Show another photo" onClick={() => setPhoto(photo + 1)}><img key={picture.url} src={npsPhoto(picture.url, 800)} alt={picture.alt} /></button>
+              <ViewTransition name={`park-photo-${parkId}`} share="travel" default="none">
+                <PhotoButton shots={park.photos.map(npsShot)} first={0}><img key={picture.url} src={npsPhoto(picture.url, 800)} alt={picture.alt} /></PhotoButton>
+              </ViewTransition>
               <figcaption>{picture.alt} <small className="credit">{npsCredit(picture.credit)}</small></figcaption>
             </figure>
           )}
@@ -144,7 +145,7 @@ export function LifeExplorer({ parks, first, land }: { parks: TreePark[]; first:
             </form>
           </div>
           {pinned && (
-            <SpeciesCard key={`${parkId}/${pinned.species.id}`} ref={card} leaf={pinned} parks={parks} here={parkId} land={land} seen={found.get(pinned.species.id) ?? null}
+            <SpeciesCard key={`${parkId}/${pinned.species.id}`} ref={card} leaf={pinned} family={tree!.leaves.filter((leaf) => leaf.parent === pinned.parent && leaf.species.picture)} parks={parks} here={parkId} land={land} seen={found.get(pinned.species.id) ?? null}
               nickname={person?.nickname ?? ""} onSaw={() => saw(pinned)} onFollow={(id) => go(id, pinned.species)} />
           )}
           <nav className="rows" aria-label="Branches">
@@ -196,8 +197,12 @@ function Credit({ picture }: { picture: NonNullable<LifeSpecies["picture"]> }) {
   return <small className="credit">Photo: <a href={picture.page} target="_blank" rel="noreferrer">{picture.credit}</a></small>;
 }
 
-function SpeciesCard({ ref, leaf, parks, here, land, seen, nickname, onSaw, onFollow }: {
-  ref: React.Ref<HTMLElement>; leaf: Leaf; parks: TreePark[]; here: string; land: string; seen: Parameters<typeof journal.takeBack>[0] | null; nickname: string; onSaw: () => void; onFollow: (id: string) => void;
+/** Wikimedia makes this larger size too. The viewer keeps the small photo when there is none. */
+const speciesShot = ({ species: s }: Leaf): Shot =>
+  ({ small: s.picture!.url, large: s.picture!.url.replace("/500px-", "/960px-"), caption: titleOf(s), credit: `Photo: ${s.picture!.credit}`, page: s.picture!.page });
+
+function SpeciesCard({ ref, leaf, family: relatives, parks, here, land, seen, nickname, onSaw, onFollow }: {
+  ref: React.Ref<HTMLElement>; leaf: Leaf; /** Everything in its family that has a photo, to swipe through. */ family: Leaf[]; parks: TreePark[]; here: string; land: string; seen: Parameters<typeof journal.takeBack>[0] | null; nickname: string; onSaw: () => void; onFollow: (id: string) => void;
 }) {
   const s = leaf.species;
   const [reading, setReading] = useState(false);
@@ -208,7 +213,7 @@ function SpeciesCard({ ref, leaf, parks, here, land, seen, nickname, onSaw, onFo
   const path: [string, number | null][] = [[leaf.group.name, null], [orderName(order.order), order.leaves], [`${family.family ?? "Unsorted"} family`, family.leaves]];
   return (
     <section ref={ref} className="card" aria-live="polite" style={tint(leaf.group.color)}>
-      {s.picture && <div className="card-photo"><Photo leaf={leaf} alt={titleOf(s)} /><Credit picture={s.picture} /></div>}
+      {s.picture && <div className="card-photo"><PhotoButton shots={relatives.map(speciesShot)} first={relatives.indexOf(leaf)}><Photo leaf={leaf} alt={titleOf(s)} /></PhotoButton><Credit picture={s.picture} /></div>}
       <h2>{titleOf(s)}</h2>
       <p className="latin" lang={s.common ? "la" : undefined}>{s.common ? s.scientific : "Known only by its scientific name in this list"}</p>
       <div className="actions">

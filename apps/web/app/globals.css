@@ -115,3 +115,31 @@ dialog h2 { font: 900 2.5rem/1 var(--poster); overflow-wrap: anywhere; }
   @keyframes settle { from { opacity: 0; } }
 }
 @media (max-width: 60rem) { header.site { margin-bottom: 1.5rem; } header.site nav { order: 1; width: 100%; } }
+
+/* A park's photo keeps its place in your mind as it moves from page to page. */
+::view-transition { pointer-events: none; }
+::view-transition-group(.travel) { animation-duration: .5s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+.flying-photo { position: fixed; z-index: 20; background: center / cover; pointer-events: none; }
+
+.photo-button { display: block; width: 100%; padding: 0; border: 0; border-radius: .5rem; background: none; cursor: zoom-in; }
+#photo-viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: 0; border-radius: 0; background: #071c1d; overflow: hidden; }
+#photo-viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+#photo-viewer ol { display: flex; min-width: 0; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+#photo-viewer li { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+#photo-viewer .slide { position: relative; height: 100%; }
+#photo-viewer .slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#photo-viewer .caption { padding: .9rem clamp(1rem, 4vw, 2.25rem) max(1rem, env(safe-area-inset-bottom)); }
+#photo-viewer .caption p { font-size: 1.1875rem; max-width: 70ch; }
+#photo-viewer .credit { display: flex; justify-content: space-between; gap: 1.5rem; margin-top: .25rem; }
+#photo-viewer .which { white-space: nowrap; }
+.round { position: absolute; z-index: 1; width: 3.25rem; height: 3.25rem; padding: 0; border: 0; border-radius: 50%; background: rgb(7 28 29 / .8); cursor: pointer; }
+.round svg, .park-sheet .close svg { display: block; width: 1.75rem; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.round:hover { background: var(--ground-raised); }
+.round:disabled { visibility: hidden; }
+#photo-viewer .close { top: max(1rem, env(safe-area-inset-top)); right: 1rem; }
+#photo-viewer .before, #photo-viewer .after { top: calc(50% - 4rem); }
+#photo-viewer .before { left: 1rem; }
+#photo-viewer .after { right: 1rem; }
