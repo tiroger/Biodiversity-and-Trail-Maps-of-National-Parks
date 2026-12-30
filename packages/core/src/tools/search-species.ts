@@ -51,7 +51,7 @@ export const searchSpecies = defineTool({
       parks: [...Map.groupBy(group, (row) => row.park_id).values()].map(([row]) => ({ park_id: row!.park_id, name: row!.park, abundance: row!.abundance, conservation: row!.conservation })),
     })).filter((group) => input.seen_by_family === undefined || group.seen_by_family === input.seen_by_family);
 
-    const notes = ["Species lists are from 2019."];
+    const notes = [] as string[];
     const covered = (id: string) => all(facts, "SELECT 1 FROM park_species WHERE park_id = ? LIMIT 1", id).length > 0;
     if (park && !covered(park.park_id)) notes.push(`${park.name} has no species list, so an empty result says nothing about it.`);
     if (!park) {
@@ -59,6 +59,6 @@ export const searchSpecies = defineTool({
       notes.push(`${n} of 64 parks have no species list and cannot appear.`);
     }
     if (rows.some((row) => row.shared_list)) notes.push("Sequoia and Kings Canyon share one species list.");
-    return { total: groups.length, species: groups.slice(0, input.limit), notes, sources: sourcesFor(facts, ["species-2019"]) };
+    return { total: groups.length, species: groups.slice(0, input.limit), notes, sources: sourcesFor(facts, ["nps-species"]) };
   },
 });

@@ -7,7 +7,7 @@ export const LIFE_GROUP: Record<SpeciesCategory, LifeGroup> = {
   fish: "fish", bird: "birds", mammal: "mammals", reptile: "reptiles", amphibian: "reptiles",
   insect: "insects", spider_scorpion: "insects",
   crab_lobster_shrimp: "small", slug_snail: "small", invertebrate: "small",
-  vascular_plant: "plants", nonvascular_plant: "plants", fungi: "fungi", algae: "fungi",
+  vascular_plant: "plants", nonvascular_plant: "plants", fungi: "fungi", algae: "fungi", microbe: "fungi",
 };
 
 export type LifePark = { id: string; name: string; latitude: number; longitude: number; species: number; photos: LifePhoto[] };
@@ -26,6 +26,9 @@ export type LifeSpecies = {
   parks: number[];
   picture: { url: string; page: string; credit: string } | null;
 };
+
+/** The day the species lists were downloaded. */
+export const speciesDate = (db: DatabaseSync) => (db.prepare("SELECT fetched_on FROM source WHERE source_id = 'nps-species'").get() as { fetched_on: string }).fetched_on;
 
 export function lifeParks(db: DatabaseSync): LifePark[] {
   const photos = db.prepare("SELECT url, alt_text alt, credit FROM park_image WHERE park_id = ? AND nps_photo = 1 ORDER BY position");

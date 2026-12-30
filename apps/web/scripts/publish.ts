@@ -17,7 +17,7 @@ const upload = (from: string, to: string, ...options: string[]) => run("aws", "s
 const problems: string[] = [];
 
 run("aws", "s3", "cp", `s3://${WORK_BUCKET}/data/`, "data/build/", "--recursive", "--only-show-errors");
-for (const [name, file] of [["nps", "nps.json"], ["boundaries", "boundaries.json"]] as const) {
+for (const [name, file] of [["nps", "nps.json"], ["boundaries", "boundaries.json"], ["species", "species.json"]] as const) {
   try {
     run("npm", "run", `sync:${name}`);
     run("aws", "s3", "cp", `data/build/${file}`, `s3://${WORK_BUCKET}/data/${file}`, "--only-show-errors");

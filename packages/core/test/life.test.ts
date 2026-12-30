@@ -6,8 +6,8 @@ import { lifeParks, parkLife } from "../src/facts/life.ts";
 const db = openFacts(inject("factsPath"));
 const parks = lifeParks(db);
 
-it("covers the 57 parks that have a species list", () => {
-  expect(parks).toHaveLength(57);
+it("covers the 63 parks that have a species list", () => {
+  expect(parks).toHaveLength(63);
 });
 
 it("offers only photos taken by NPS, each with a credit", () => {

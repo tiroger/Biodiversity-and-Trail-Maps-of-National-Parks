@@ -113,14 +113,14 @@ describe("wildlife", () => {
     expect(bear.scientific_names.length).toBeGreaterThan(1);
     expect(bear.parks.map((park: any) => park.park_id)).toEqual(expect.arrayContaining(["dena", "glac", "grte", "yell"]));
   });
-  it("Which endangered mammals live in the Everglades?", async () => {
-    const { species } = await ask("search_species", { park: "Everglades", category: "mammal", conservation: ["endangered"] });
-    expect(species.map((entry: any) => entry.common_name)).toContain("Manatee");
+  it("Which Everglades mammals need protection?", async () => {
+    const { species } = await ask("search_species", { park: "Everglades", category: "mammal", conservation: ["endangered", "threatened"] });
+    expect(species.map((entry: any) => entry.common_name)).toEqual(expect.arrayContaining(["Florida Panther", "West Indian Manatee"]));
   });
-  it("What birds are in White Sands? (no list, so say so)", async () => {
-    const result = await ask("search_species", { park: "White Sands", category: "bird" });
+  it("What birds are at Gateway Arch? (no list, so say so)", async () => {
+    const result = await ask("search_species", { park: "Gateway Arch", category: "bird" });
     expect(result.total).toBe(0);
-    expect(result.notes).toContain("White Sands National Park has no species list, so an empty result says nothing about it.");
+    expect(result.notes).toContain("Gateway Arch National Park has no species list, so an empty result says nothing about it.");
   });
   it("Which Yellowstone mammals have we already seen?", async () => {
     const { species } = await ask("search_species", { park: "yell", category: "mammal", seen_by_family: true });

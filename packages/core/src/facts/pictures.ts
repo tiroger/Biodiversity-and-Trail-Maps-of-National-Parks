@@ -45,8 +45,9 @@ export function pictureNames(scientificName: string): string[] {
   return NOW_CALLED[scientificName] ?? [...new Set([scientificName, ...(NOW_CALLED[species] ?? [species])])];
 }
 
-/** Looked at and turned down: a book page, a sound graph, animals that are dead or cannot be made out. */
+/** Looked at and turned down: book pages, a sound graph, animals that are dead or cannot be made out. */
 export const UNSUITABLE = new Set([
+  "Baiomys taylori", "Balaenoptera edeni", "Hypotaenidia philippensis", "Megathymus streckeri",
   "Chaetodipus californicus", "Lasionycteris noctivagans", "Peromyscus keeni", "Sorex fumeus",
   "Sorex monticolus", "Sorex vagrans", "Spizella arborea", "Tadarida brasiliensis",
 ]);

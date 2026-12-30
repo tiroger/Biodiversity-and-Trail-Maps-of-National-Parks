@@ -9,23 +9,28 @@ import type { NpsSnapshot } from "./nps.ts";
 import { durationMinutes, isKingsCanyon, openMonths, siteCount, toProfile, yesNo } from "./nps.ts";
 import type { PictureSnapshot } from "./pictures.ts";
 import { pictureNames, thumbnail, UNSUITABLE } from "./pictures.ts";
-import type { SpeciesRow } from "./species.ts";
-import { mostCommon, parseSpecies, speciesId, strongerRecord } from "./species.ts";
+import type { SpeciesRow, SpeciesSnapshot } from "./species.ts";
+import { mostCommon, speciesId, strongerRecord, toSpecies } from "./species.ts";
 
 const root = new URL("../../../../", import.meta.url);
 const PATHS = {
   schema: new URL("schema.sql", import.meta.url),
   parks: new URL("data/source/parks.csv", root),
-  legacyParks: new URL("resources/parks.csv", root),
-  species: new URL("resources/species.csv", root),
 };
 
 export const PARK_COUNT = 64;
-/** Parks added since the species list was compiled, so it says nothing about them. */
-export const PARKS_WITHOUT_SPECIES = ["chir", "indu", "jeff", "neri", "npsa", "viis", "whsa"];
+/** NPS publishes an empty list for Gateway Arch. */
+const MAY_HAVE_NO_SPECIES = new Set(["jeff"]);
 
-/** The parks' lists call farm cattle by the name of their extinct wild ancestor. */
-const COMMON_NAME_FIXES: Record<string, string> = { "bos-taurus": "Domestic Cattle" };
+/**
+ * One animal must have one name, or it becomes two on the tree and in the
+ * badges. Farm cattle and house cats are listed under their wild ancestors.
+ */
+const COMMON_NAME_FIXES: Record<string, string> = {
+  "bos-taurus": "Domestic Cattle", "felis-silvestris": "Domestic Cat", "bison-bison": "American Bison",
+  "aeorestes-cinereus": "Hoary Bat", "caprimulgus-vociferus": "Eastern Whip-poor-will",
+  "picoides-dorsalis-fasciatus": "American Three-toed Woodpecker", "rallus-longirostris": "Clapper Rail",
+};
 
 export type BuildReport = {
   parks: number;
@@ -38,19 +43,18 @@ export type BuildReport = {
   parkSpecies: number;
   present: number;
   sourceRows: number;
-  repairedRows: number;
   mergedDuplicates: number;
 };
 
 export { openFacts } from "./open.ts";
 
 /** Builds the whole facts database, or throws and leaves nothing usable behind. */
-export function buildFacts(path: string, nps?: NpsSnapshot, pictures?: PictureSnapshot, boundaries?: BoundarySnapshot): BuildReport {
+export function buildFacts(path: string, species: SpeciesSnapshot, nps?: NpsSnapshot, pictures?: PictureSnapshot, boundaries?: BoundarySnapshot): BuildReport {
   const db = new DatabaseSync(path);
   try {
     db.exec(readFileSync(PATHS.schema, "utf8"));
     db.exec("BEGIN");
-    addSources(db, nps?.fetched_on);
+    addSources(db, species.fetched_on, nps?.fetched_on);
     addParks(db);
     if (nps) {
       addProfiles(db, nps.parks);
@@ -59,7 +63,7 @@ export function buildFacts(path: string, nps?: NpsSnapshot, pictures?: PictureSn
       addThingsToDo(db, nps.thingstodo);
     }
     if (boundaries) addBoundaries(db, boundaries);
-    const counts = addSpecies(db);
+    const counts = addSpecies(db, species);
     if (pictures) addPictures(db, pictures);
     db.exec("COMMIT");
     const report = { ...totals(db), ...counts };
@@ -71,10 +75,10 @@ export function buildFacts(path: string, nps?: NpsSnapshot, pictures?: PictureSn
   }
 }
 
-function addSources(db: DatabaseSync, npsFetchedOn: string | undefined): void {
+function addSources(db: DatabaseSync, speciesFetchedOn: string, npsFetchedOn: string | undefined): void {
   const insert = db.prepare("INSERT INTO source VALUES (?, ?, ?, ?, ?)");
   insert.run("park-list", "NPS boundary data and Wikipedia's list of national parks", "https://en.wikipedia.org/wiki/List_of_national_parks_of_the_United_States", "2026-12-30", "See data/source/README.md.");
-  insert.run("species-2019", "Species list compiled by the original project team", "https://github.com/Joe-ZhuoZhuo/Biodiversity-and-Trail-Maps-of-National-Parks", "2019-08-19", "A 2019 snapshot covering 57 parks.");
+  insert.run("nps-species", "National Park Service species lists (NPSpecies)", "https://irma.nps.gov/NPSpecies/", speciesFetchedOn, null);
   if (npsFetchedOn) insert.run("nps-api", "National Park Service", "https://www.nps.gov/subjects/developer/", npsFetchedOn, null);
 }
 
@@ -186,9 +190,12 @@ function addThingsToDo(db: DatabaseSync, records: NpsSnapshot["thingstodo"]): vo
   }
 }
 
-function addSpecies(db: DatabaseSync) {
-  const parkIdsByName = legacyParkIds(db);
-  const { rows, repaired } = parseSpecies(readFileSync(PATHS.species, "utf8"));
+function addSpecies(db: DatabaseSync, snapshot: SpeciesSnapshot) {
+  const lists = Object.entries(snapshot.parks).map(([code, list]) => ({ code, rows: list.map(toSpecies) }));
+  const rows = lists.flatMap((list) => list.rows);
+  // "Pygmy-Owl" and "Pygmy Owl" are one name: every park gets the spelling used most.
+  const plainName = (name: string) => name.toLowerCase().replace(/[-\s]/g, "");
+  const spellings = new Map([...Map.groupBy(rows.flatMap((row) => row.commonNames), plainName)].map(([key, names]) => [key, mostCommon(names)!]));
 
   const bySpecies = Map.groupBy(rows, (row) => speciesId(row.scientificName));
   const insertSpecies = db.prepare("INSERT INTO species VALUES (?, ?, ?, ?, ?, ?)");
@@ -196,7 +203,7 @@ function addSpecies(db: DatabaseSync) {
   const insertSearch = db.prepare("INSERT INTO species_search VALUES (?, ?)");
   for (const [id, group] of bySpecies) {
     const scientific = mostCommon(group.map((row) => row.scientificName))!;
-    const names = group.flatMap((row) => row.commonNames);
+    const names = group.flatMap((row) => row.commonNames.map((name) => spellings.get(plainName(name))!));
     insertSpecies.run(
       id, scientific, COMMON_NAME_FIXES[id] ?? mostCommon(names), mostCommon(group.map((row) => row.category))!,
       mostCommon(group.flatMap((row) => row.order ?? [])), mostCommon(group.flatMap((row) => row.family ?? [])),
@@ -206,31 +213,24 @@ function addSpecies(db: DatabaseSync) {
     insertSearch.run(id, [scientific, ...distinct].join(" | "));
   }
 
-  const strongest = new Map<string, SpeciesRow>();
-  for (const row of rows) {
-    const key = `${row.parkName}\n${speciesId(row.scientificName)}`;
-    const existing = strongest.get(key);
-    strongest.set(key, existing ? strongerRecord(existing, row) : row);
-  }
-  const insertPark = db.prepare("INSERT INTO park_species VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'species-2019')");
-  for (const row of strongest.values()) {
-    const ids = parkIdsByName.get(row.parkName);
-    if (!ids) throw new Error(`Species list names an unknown park: ${row.parkName}`);
-    for (const id of ids) {
-      insertPark.run(id, speciesId(row.scientificName), row.presence, row.nativeness, row.abundance, row.conservation, row.seasonality, ids.length > 1 ? 1 : 0);
+  const parksWith = db.prepare("SELECT park_id FROM park WHERE nps_api_code = ?");
+  const insertPark = db.prepare("INSERT INTO park_species VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'nps-species')");
+  let kept = 0;
+  for (const { code, rows: list } of lists) {
+    const parkIds = parksWith.all(code).map((park) => String(park.park_id));
+    if (!parkIds.length) throw new Error(`The species lists name an unknown park: ${code}`);
+    const strongest = new Map<string, SpeciesRow>();
+    for (const row of list) {
+      const id = speciesId(row.scientificName);
+      const existing = strongest.get(id);
+      strongest.set(id, existing ? strongerRecord(existing, row) : row);
+    }
+    kept += strongest.size;
+    for (const [id, row] of strongest) {
+      for (const parkId of parkIds) insertPark.run(parkId, id, row.presence, row.nativeness, row.abundance, row.conservation, row.seasonality, parkIds.length > 1 ? 1 : 0);
     }
   }
-  return { sourceRows: rows.length, repairedRows: repaired, mergedDuplicates: rows.length - strongest.size };
-}
-
-/** The species list uses 2019 park names; the 2019 park file ties those to codes. */
-function legacyParkIds(db: DatabaseSync): Map<string, string[]> {
-  const byCode = db.prepare("SELECT park_id FROM park WHERE nps_api_code = ?");
-  return new Map(readCsv(PATHS.legacyParks).map((row) => {
-    const ids = (byCode.all(row["Park Code"]!.toLowerCase()) as { park_id: string }[]).map((r) => r.park_id);
-    if (!ids.length) throw new Error(`Unknown 2019 park code ${row["Park Code"]}`);
-    return [row["Park Name"]!, ids];
-  }));
+  return { sourceRows: rows.length, mergedDuplicates: rows.length - kept };
 }
 
 function count(db: DatabaseSync, sql: string): number {
@@ -256,8 +256,8 @@ function verify(db: DatabaseSync, report: BuildReport): void {
   if (report.parks !== PARK_COUNT) problems.push(`expected ${PARK_COUNT} parks, found ${report.parks}`);
   const noState = count(db, "SELECT count(*) n FROM park WHERE park_id NOT IN (SELECT park_id FROM park_state)");
   if (noState) problems.push(`${noState} parks have no state`);
-  const without = (db.prepare("SELECT park_id FROM park WHERE park_id NOT IN (SELECT park_id FROM park_species) ORDER BY park_id").all() as { park_id: string }[]).map((r) => r.park_id);
-  if (without.join() !== PARKS_WITHOUT_SPECIES.join()) problems.push(`parks without species: ${without.join(", ")}`);
+  const without = (db.prepare("SELECT park_id FROM park WHERE park_id NOT IN (SELECT park_id FROM park_species) ORDER BY park_id").all() as { park_id: string }[]).map((r) => r.park_id).filter((id) => !MAY_HAVE_NO_SPECIES.has(id));
+  if (without.length) problems.push(`parks without species: ${without.join(", ")}`);
   if (db.prepare("PRAGMA foreign_key_check").all().length) problems.push("broken foreign keys");
   if (problems.length) throw new Error(`Facts build failed checks: ${problems.join("; ")}`);
 }

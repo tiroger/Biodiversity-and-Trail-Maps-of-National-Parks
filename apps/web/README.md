@@ -6,6 +6,7 @@ Next.js site for exploring the 64 national parks. Every page is built ahead of t
 npm install
 npm run sync:nps          # needs NPS_API_KEY in .env
 npm run sync:boundaries   # park outlines, a few seconds
+npm run sync:species      # species lists, a minute or two
 npm run sync:pictures     # species photos, slow the first time, can be stopped and resumed
 npm run build:facts
 npm run dev               # http://localhost:3000
@@ -28,7 +29,8 @@ To put it on AWS, see `infrastructure/terraform/README.md`.
 |---|---|---|
 | Notices, such as closures | Asked for at most once an hour, when someone opens a park (`app/live/notices.json`) | A Lambda function writes the same file every hour |
 | Fees, campgrounds, things to do, photos, outlines | `scripts/home.ts` downloads them once a day, builds the site again and changes over | CodeBuild runs `scripts/publish.ts` every night |
-| Species lists | Do not change: they were compiled in 2019 | Same |
+| Species lists | The daily download also fetches these once a week | The nightly build does the same |
+| Species photos | By hand: `npm run sync:pictures`, then look at the new ones | Same, then `npm run deploy` |
 
 - A download that is incomplete, or has lost half of something, is refused. The last good version stays, and the page shows its date.
 - `npm run start:home` also picks up a newer `npm run build` within a minute, so there is no need to stop it. It keeps two folders, `.home-a` and `.home-b`, and a build never touches the one in use.

@@ -3,7 +3,7 @@ import "./life.css";
 import type { Metadata } from "next";
 
 import { LifeExplorer } from "@/components/LifeExplorer";
-import { treeParks } from "@/lib/facts";
+import { listsFrom, treeParks } from "@/lib/facts";
 import { shortName } from "@/lib/format";
 import { landMap } from "@/lib/layouts";
 
@@ -19,5 +19,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LifePage({ params }: Props) {
   const { land, place } = landMap(320, 200, 4);
   const parks = treeParks().map((park) => ({ id: park.id, name: park.name, species: park.species, photos: park.photos, ...place(park) }));
-  return <LifeExplorer parks={parks} first={(await params).id} land={land} />;
+  return <LifeExplorer parks={parks} first={(await params).id} land={land} listsFrom={listsFrom()} />;
 }

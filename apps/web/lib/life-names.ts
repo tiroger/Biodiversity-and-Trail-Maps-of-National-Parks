@@ -10,7 +10,7 @@ export const GROUPS: { id: LifeGroup; name: string; color: string }[] = [
   { id: "insects", name: "Insects and spiders", color: "#d28e05" },
   { id: "small", name: "Snails, crabs and more", color: "#e24d8b" },
   { id: "plants", name: "Plants", color: "#0aac23" },
-  { id: "fungi", name: "Fungi and algae", color: "#9887ef" },
+  { id: "fungi", name: "Fungi, algae and microbes", color: "#9887ef" },
 ];
 
 /** Everyday names for the larger orders. Any order not listed shows its scientific name. */

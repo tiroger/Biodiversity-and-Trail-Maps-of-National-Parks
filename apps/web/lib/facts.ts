@@ -2,7 +2,7 @@ import "server-only";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
-import { lifeParks, parkLife } from "@parks/core/life";
+import { lifeParks, parkLife, speciesDate } from "@parks/core/life";
 import { openFacts } from "@parks/core/open";
 import { parkCards, parkPage } from "@parks/core/site";
 
@@ -24,4 +24,5 @@ export const allCodes = () => facts().prepare("SELECT DISTINCT nps_api_code code
 
 let trees: ReturnType<typeof lifeParks> | undefined;
 export const treeParks = () => (trees ??= plain(lifeParks(facts())));
+export const listsFrom = () => speciesDate(facts());
 export const speciesOf = (id: string) => parkLife(facts(), treeParks(), id);

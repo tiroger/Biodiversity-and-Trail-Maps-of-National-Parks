@@ -205,24 +205,28 @@ export class TreeView {
       const quiet = focus && focus !== g.key;
       const byDepth: TreeNode[][] = [[], [], [], []];
       (function collect(n: TreeNode) { byDepth[n.depth - 1]!.push(n); n.children.forEach(collect); })(g);
+      // Great Smoky Mountains lists 11,000 insects. Twigs far thinner than a pixel only cover each other, so some are left out.
+      const every = Math.ceil(0.2 / g.leafRoom);
+      const twigs = every > 1 ? byDepth[2]!.flatMap((family) => family.children.filter((_, i) => i % every === 0)) : byDepth[3]!;
       ctx.strokeStyle = g.group.color;
       byDepth.forEach((nodes, i) => {
         const leafy = i === 3;
         ctx.globalAlpha = (quiet ? 0.35 : 1) * (leafy ? (g.leafRoom > 4 ? 0.5 : 0.2) : 0.85) * (lit ? 0.45 : active ? 0.7 : 1);
         // Branch thickness follows how many leaves it carries.
-        for (const [width, same] of d3.group(nodes, (n) => (leafy ? 0.8 : Math.max(1, Math.round(Math.sqrt(n.leaves) * 0.42))))) {
+        for (const [width, same] of d3.group(leafy ? twigs : nodes, (n) => (leafy ? 0.8 : Math.max(1, Math.round(Math.sqrt(n.leaves) * 0.42))))) {
           ctx.lineWidth = Math.min(width, 14);
           ctx.beginPath();
           for (const n of same) this.branch(n);
           ctx.stroke();
         }
       });
-      const radius = Math.max(1.5, Math.min(5, g.leafRoom * 0.42)) * this.stagger(4);
+      const radius = Math.max(g.leafSize, Math.min(5, g.leafRoom * 0.42)) * this.stagger(4);
       ctx.fillStyle = g.group.color;
       ctx.globalAlpha = (quiet ? 0.45 : 1) * (lit ? 0.28 : active ? 0.8 : 1);
       ctx.beginPath();
       for (const leaf of byDepth[3]!) {
         const [x, y] = this.point(leaf.at.a, leaf.at.r);
+        if (radius < 1.2) { ctx.rect(x - radius, y - radius, radius * 2, radius * 2); continue; } // Too small to look round, and much quicker.
         ctx.moveTo(x + radius, y);
         ctx.arc(x, y, radius, 0, 7);
       }

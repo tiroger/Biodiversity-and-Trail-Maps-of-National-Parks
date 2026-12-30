@@ -6,7 +6,7 @@
 export const TRI_STATE = ["yes", "no", "unknown"] as const;
 export type TriState = (typeof TRI_STATE)[number];
 
-export const PRESENCE = ["present", "unconfirmed", "historical", "absent", "false_report", "unknown"] as const;
+export const PRESENCE = ["present", "probable", "unconfirmed", "historical", "absent", "false_report", "unknown"] as const;
 export type Presence = (typeof PRESENCE)[number];
 
 export const NATIVENESS = ["native", "not_native", "unknown"] as const;
@@ -24,7 +24,7 @@ export type Conservation = (typeof CONSERVATION)[number];
 export const SPECIES_CATEGORY = [
   "mammal", "bird", "reptile", "amphibian", "fish", "insect", "spider_scorpion",
   "crab_lobster_shrimp", "slug_snail", "invertebrate", "vascular_plant",
-  "nonvascular_plant", "fungi", "algae",
+  "nonvascular_plant", "fungi", "algae", "microbe",
 ] as const;
 export type SpeciesCategory = (typeof SPECIES_CATEGORY)[number];
 

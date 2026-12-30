@@ -5,7 +5,7 @@ import * as d3 from "d3";
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
-import { npsCredit, npsPhoto, npsShot, shortName, today } from "@/lib/format";
+import { dayName, npsCredit, npsPhoto, npsShot, shortName, today } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
 import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
 import { hush, say } from "@/lib/speak";
@@ -19,7 +19,7 @@ export type TreePark = { id: string; name: string; species: number; photos: { ur
 type Light = "protect" | "found" | "only";
 const LIGHTS: { id: Light; name: string }[] = [{ id: "protect", name: "Needs protection" }, { id: "found", name: "Found by you" }, { id: "only", name: "On no other park's list" }];
 
-export function LifeExplorer({ parks, first, land }: { parks: TreePark[]; first: string; land: string }) {
+export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePark[]; first: string; land: string; listsFrom: string }) {
   const { person, sightings } = useJournal();
   const [parkId, setParkId] = useState(first);
   const [loaded, setLoaded] = useState<{ parkId: string; tree: Tree } | null>(null);
@@ -168,7 +168,7 @@ export function LifeExplorer({ parks, first, land }: { parks: TreePark[]; first:
 
         {tree && <Deck key={parkId} tree={tree} found={found} onOpen={show} onSaw={saw} />}
         <div className="life-foot">
-          <p>These lists are from 2019. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
+          <p>These lists come from the National Park Service, as of {dayName(listsFrom)}. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
           {tree && <WholeList key={parkId} tree={tree} />}
         </div>
       </div>

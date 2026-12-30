@@ -5,10 +5,11 @@ import type { BoundarySnapshot } from "./boundaries.ts";
 import { buildFacts } from "./database.ts";
 import type { NpsSnapshot } from "./nps.ts";
 import type { PictureSnapshot } from "./pictures.ts";
+import type { SpeciesSnapshot } from "./species.ts";
 
 /**
- * npm run build:facts - writes data/build/park-facts.sqlite, using the NPS
- * and species photo downloads when they are there.
+ * npm run build:facts - writes data/build/park-facts.sqlite from the species
+ * lists, and from the other downloads when they are there.
  */
 const directory = fileURLToPath(new URL("../../../../data/build/", import.meta.url));
 const target = `${directory}park-facts.sqlite`;
@@ -17,10 +18,13 @@ const read = <T>(name: string): T | undefined => (existsSync(directory + name) ?
 mkdirSync(directory, { recursive: true });
 rmSync(draft, { force: true });
 
+const species = read<SpeciesSnapshot>("species.json");
+if (!species) throw new Error("Run npm run sync:species first. It needs no key.");
 const nps = read<NpsSnapshot>("nps.json");
 const pictures = read<PictureSnapshot>("pictures.json");
-const report = buildFacts(draft, nps, pictures, read<BoundarySnapshot>("boundaries.json"));
+const report = buildFacts(draft, species, nps, pictures, read<BoundarySnapshot>("boundaries.json"));
 renameSync(draft, target);
 console.table(report);
+console.log(`Species lists are from ${species.fetched_on}.`);
 console.log(nps ? `NPS data is from ${nps.fetched_on}.` : "No NPS download yet: run npm run sync:nps to add descriptions, photos, fees and campgrounds.");
 if (!pictures) console.log("No species photos yet: run npm run sync:pictures to add them.");

@@ -2,7 +2,7 @@ import { inject, describe, expect, it } from "vitest";
 
 import { openFacts } from "../src/facts/database.ts";
 import { durationMinutes, openMonths, summarise, toProfile, yesNo } from "../src/facts/nps.ts";
-import { parseSpecies, repairShift, speciesId } from "../src/facts/species.ts";
+import { checkSpecies, speciesId, toSpecies } from "../src/facts/species.ts";
 
 const db = openFacts(inject("factsPath"));
 const get = (sql: string) => db.prepare(sql).get() as Record<string, unknown>;
@@ -12,7 +12,7 @@ describe("park facts", () => {
     expect(get("SELECT count(*) n FROM park").n).toBe(64);
     expect(get("SELECT count(*) n FROM park WHERE nps_api_code = 'seki'").n).toBe(2);
   });
-  it("gives every park its own species, unlike the 2019 chart", () => {
+  it("gives every park its own species, unlike the old chart", () => {
     const shared = db.prepare("SELECT park_id, count(*) n FROM park_species WHERE park_id IN ('grca', 'grte') GROUP BY park_id").all() as { n: number }[];
     expect(shared).toHaveLength(2);
     const source = "SELECT count(*) n FROM park_species JOIN species USING (species_id) WHERE park_id = 'grca' AND scientific_name = 'Gymnogyps californianus'";
@@ -25,20 +25,33 @@ describe("park facts", () => {
 });
 
 describe("species import", () => {
-  const row = (...cells: string[]) => [...cells, ...Array(14 - cells.length).fill("")];
-  it("puts a shifted common name back", () => {
-    const { cells, repaired } = repairShift(row("BISC-1", "Biscayne National Park", "Mammal", "Sirenia", "Trichechidae", "Trichechus manatus", "Manatee", " Manati", "Approved", "Present", "Native", "Rare", "", "Endangered"));
-    expect(repaired).toBe(true);
-    expect(cells.slice(5, 13)).toEqual(["Trichechus manatus", "Manatee, Manati", "Approved", "Present", "Native", "Rare", "", "Endangered"]);
+  const record = { Category: "Mammal", ScientificName: "Canis lupus" };
+  it("treats what NPS leaves out as unknown", () => {
+    expect(toSpecies(record)).toMatchObject({ presence: "unknown", nativeness: "unknown", abundance: "unknown", conservation: "none_listed", commonNames: [], seasonality: null });
   });
-  it("rejoins a split scientific name", () => {
-    expect(repairShift(row("ROMO-1", "Rocky Mountain National Park", "Fungi", "Trichiales", "Trichiaceae", "Trichia ", "varia", "None", "In Review", "Present")).cells.slice(5, 9))
-      .toEqual(["Trichia varia", "", "In Review", "Present"]);
+  it("tells a past visitor from a mistaken report", () => {
+    const absent = (OccurrenceTags?: string) => toSpecies({ ...record, Occurrence: "Not In Park", OccurrenceTags }).presence;
+    expect([absent(), absent("Historical"), absent("False Report"), absent("Adjacent")]).toEqual(["absent", "historical", "false_report", "absent"]);
   });
-  it("stops on a layout or value it does not know", () => {
-    expect(() => repairShift(row("X-1", "Park", "Bird", "", "", "A b", "C", "?", "?"))).toThrow("X-1");
-    const header = "a,b,c,d,e,f,g,h,i,j,k,l,m,";
-    expect(() => parseSpecies(`${header}\nX-2,Park,Bird,,,A b,C,Approved,Maybe,Native,,,,`)).toThrow('X-2: unexpected occurrence "Maybe"');
+  it("uses the most serious of several statuses", () => {
+    expect(["DM,E", "SC,SU", "50", "EXPN"].map((TEStatus) => toSpecies({ ...record, TEStatus }).conservation)).toEqual(["endangered", "species_of_concern", "none_listed", "endangered"]);
+  });
+  it("writes names one way", () => {
+    expect(toSpecies({ ...record, CommonNames: "bald eagle, EASTERN HELLBENDER; Yellow-bellied  Marmot, bird of paradise, Lucy's warbler" }).commonNames)
+      .toEqual(["Bald Eagle", "Eastern Hellbender", "Yellow-bellied Marmot", "Bird of Paradise", "Lucy's Warbler"]);
+  });
+  it("stops on a value it does not know", () => {
+    expect(() => toSpecies({ ...record, Occurrence: "Maybe" })).toThrow('Canis lupus: unexpected occurrence "Maybe"');
+    expect(() => toSpecies({ ...record, TEStatus: "E,ZZ" })).toThrow('"ZZ"');
+  });
+  it("refuses a download that lost half of a park's list", () => {
+    const lists = (n: number) => ({ fetched_on: "2026-12-30", parks: { yell: Array(n).fill(record), jeff: [] } });
+    expect(() => checkSpecies(lists(10), lists(4))).toThrow("yell");
+    expect(() => checkSpecies(lists(10), lists(6))).not.toThrow();
+    expect(() => checkSpecies(undefined, lists(1))).not.toThrow();
+  });
+  it("gives bison one name, whichever scientific name a park uses", () => {
+    expect(db.prepare("SELECT DISTINCT common_name name FROM species WHERE scientific_name IN ('Bison bison', 'Bos bison')").all()).toHaveLength(1);
   });
   it("makes one ID from spelling variants", () => {
     expect(speciesId("Populus X intercurrens")).toBe(speciesId("Populus x intercurrens"));

@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { buildFacts } from "../src/facts/database.ts";
 
 /**
- * Real parks, species and a small real NPS download, plus invented trails,
+ * Real parks and small real downloads of species and NPS data, plus invented trails,
  * seasons and four campgrounds. The invented rows test the schema and tools only; they
  * are never part of a real build.
  */
@@ -35,7 +35,8 @@ declare module "vitest" {
 export default function setup({ provide }: { provide: (key: "factsPath", value: string) => void }) {
   const directory = mkdtempSync(join(tmpdir(), "park-facts-"));
   const path = join(directory, "facts.sqlite");
-  buildFacts(path, JSON.parse(readFileSync(new URL("fixtures/nps.json", import.meta.url), "utf8")));
+  const fixture = (name: string) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), "utf8"));
+  buildFacts(path, fixture("species"), fixture("nps"));
   const db = new DatabaseSync(path);
   db.exec("PRAGMA foreign_keys = ON");
   db.exec(INVENTED);

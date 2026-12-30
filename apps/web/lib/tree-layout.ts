@@ -23,6 +23,8 @@ export type TreeNode = {
   at: Polar;
   span: [number, number];
   leafRoom: number;
+  /** The smallest a leaf is drawn: less in a very crowded branch, so that it does not become one solid block. */
+  leafSize: number;
 };
 export type Leaf = TreeNode & { species: LifeSpecies; parent: TreeNode };
 export type Tree = { root: TreeNode; nodes: TreeNode[]; leaves: Leaf[] };
@@ -32,7 +34,7 @@ export function growTree(species: LifeSpecies[]): Tree {
   const node = (key: string, parent: TreeNode | null, extra: Partial<TreeNode>): TreeNode => {
     const made: TreeNode = {
       key, depth: parent ? parent.depth + 1 : 0, parent, children: [], leaves: 0, group: parent?.group ?? GROUPS[0]!, order: null, family: null, species: null,
-      target: { a: 0, r: 0 }, now: null, at: { a: 0, r: 0 }, span: [0, 0], leafRoom: 0, ...extra,
+      target: { a: 0, r: 0 }, now: null, at: { a: 0, r: 0 }, span: [0, 0], leafRoom: 0, leafSize: 1.5, ...extra,
     };
     parent?.children.push(made);
     return made;
@@ -90,6 +92,7 @@ export function arrange(tree: Tree, focus: string | null, radius: number) {
     const depth = Math.min(0.24, Math.max(0, 7 / room - 1) * 0.028);
     leaves.forEach((leaf, i) => { leaf.target = { a: angle + (span * (i + 0.5)) / leaves.length, r: 1 - depth * ((i * 0.618034) % 1) }; });
     g.leafRoom = room;
+    g.leafSize = depth ? Math.max(0.6, Math.min(1.5, Math.sqrt(room * depth * radius) * 0.36)) : 1.5;
     (function centre(n: TreeNode): number {
       if (n.depth === 4) return n.target.a;
       const angles = n.children.map(centre);

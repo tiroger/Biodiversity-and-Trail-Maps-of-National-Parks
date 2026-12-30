@@ -14,7 +14,7 @@ const directory = new URL("../../../../data/build/", import.meta.url);
 const target = new URL("pictures.json", directory);
 const draft = new URL("pictures.json.tmp", directory);
 const names = (openFacts(new URL("park-facts.sqlite", directory).pathname).prepare(
-  `SELECT scientific_name name, category IN ('vascular_plant', 'nonvascular_plant', 'fungi', 'algae') still
+  `SELECT scientific_name name, category IN ('vascular_plant', 'nonvascular_plant', 'fungi', 'algae', 'microbe') still
      FROM species JOIN park_species USING (species_id) WHERE presence = 'present' AND common_name IS NOT NULL
     GROUP BY species_id HAVING NOT still OR max(abundance IN ('common', 'abundant')) ORDER BY still, count(*) DESC, 1`,
 ).all() as { name: string }[]).map((row) => row.name);

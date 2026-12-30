@@ -23,9 +23,12 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 
 ## Species
 
+- The lists come from [NPSpecies](https://irma.nps.gov/NPSpecies/), the Park Service's own database. `npm run sync:species` needs no key and does nothing when the lists are under a week old.
+- **The import stops on a value it does not know**, so a change at NPS is noticed and not guessed at. The last good lists stay in use. `CONSERVATION_BY_CODE` in `src/facts/species.ts` follows the [Fish and Wildlife Service's codes](https://ecos.fws.gov/ecp0/html/db-status.html).
+- Great Smoky Mountains lists about 22,000 living things, six times more than any other park, because scientists there are trying to record them all.
 - An ID is a slug of the scientific name, such as `bison-bison`.
 - Parks file one animal under different scientific names: grizzlies appear under several. `search_species` combines rows by common name for this reason.
-- Only `present` records count as living in a park. The rest are unconfirmed, historical, absent or false reports.
+- Only `present` records count as living in a park. The rest are probable, unconfirmed, historical, absent or false reports.
 - **Counts measure what has been recorded, not only what lives there.** Some parks have surveyed insects or fungi closely and others hardly at all.
 
 ## Species photos
@@ -49,13 +52,14 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 - **Sequoia and Kings Canyon share one NPS code.** Campgrounds are split by latitude, checked against the official boundaries. Descriptions, fees, photos and alerts are the same for both.
 - **`nps_photo = 0` marks a photo by an outside photographer, or one with no credit.** Check permission before publishing it. Always show the credit.
 - **Outlines are in `park_boundary`**, simplified to suit each park's size. They are for drawing, not for deciding whether a place is inside a park.
-- **Alerts age quickly.** Run the sync at least daily once the site is live.
+- **Alerts age quickly.** The site checks them hourly, apart from the other facts: see `apps/web/README.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run sync:nps      # downloads NPS data to data/build/nps.json; needs NPS_API_KEY in .env
+npm run sync:species  # park species lists; a minute or two, no key
 npm run sync:pictures # finds species photos; about 15 minutes the first time, and it can be stopped and resumed
 npm run sync:boundaries # park outlines from the NPS Land Resources Division; a few seconds
 npm run build:facts   # builds the park facts, with whichever downloads are there

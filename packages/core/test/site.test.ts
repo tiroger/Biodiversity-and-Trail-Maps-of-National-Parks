@@ -13,7 +13,7 @@ describe("site pages", () => {
     expect(cards).toHaveLength(64);
     expect(card("yell").states.toSorted()).toEqual(["ID", "MT", "WY"]);
     expect(card("acad").photo!.credit).toMatch(/NPS/);
-    expect(card("whsa")).toMatchObject({ has_tree: false, photo: null, camping: null });
+    expect(card("jeff")).toMatchObject({ has_tree: false, photo: null, camping: null });
     for (const park of cards) expect(() => parkPage(db, park)).not.toThrow();
   });
   it("shows campground months in calendar order", () => {

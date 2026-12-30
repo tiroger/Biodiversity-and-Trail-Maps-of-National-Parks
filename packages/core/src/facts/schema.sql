@@ -190,7 +190,7 @@ CREATE TABLE species_image (
 CREATE TABLE park_species (
   park_id      TEXT NOT NULL REFERENCES park,
   species_id   TEXT NOT NULL REFERENCES species,
-  presence     TEXT NOT NULL CHECK (presence IN ('present','unconfirmed','historical','absent','false_report','unknown')),
+  presence     TEXT NOT NULL CHECK (presence IN ('present','probable','unconfirmed','historical','absent','false_report','unknown')),
   nativeness   TEXT NOT NULL CHECK (nativeness IN ('native','not_native','unknown')),
   abundance    TEXT NOT NULL CHECK (abundance IN ('abundant','common','uncommon','occasional','rare','unknown')),
   conservation TEXT NOT NULL,

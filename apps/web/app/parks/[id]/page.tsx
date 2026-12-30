@@ -116,7 +116,7 @@ export default async function ParkPage({ params }: Props) {
         {park.has_tree ? <>
           <ul className="wildlife">{park.wildlife.map(({ group, species }) => <li key={group} style={tint(groupOf(group).color)}><Icon name={group} /><strong>{species.toLocaleString("en-US")}</strong> {groupOf(group).name.toLowerCase()}</li>)}</ul>
           <Link className="button" href={`/life/${park.id}`}>Climb the tree of life</Link>
-        </> : <p>{name} became a national park after our species lists were made, so we do not have its tree yet.</p>}
+        </> : <p>The National Park Service has not published a species list for {name}, so it has no tree.</p>}
       </section>
 
       {photos.length > 0 && <section aria-labelledby="photos"><h2 id="photos">Photos</h2><ul className="photos">{photos.map((photo, i) => <li key={photo.url}><figure><PhotoButton shots={shots} first={i + 1}><img src={npsPhoto(photo.url, 800)} alt={photo.alt} loading="lazy" /></PhotoButton><figcaption>{photo.alt} <small className="credit">{npsCredit(photo.credit)}</small></figcaption></figure></li>)}</ul></section>}

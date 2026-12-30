@@ -17,6 +17,7 @@
   },
   "scripts": {
     "sync:nps": "node --env-file-if-exists=../../.env src/facts/sync-nps.ts",
+    "sync:species": "node src/facts/sync-species.ts",
     "sync:pictures": "node src/facts/build.ts && node src/facts/sync-pictures.ts",
     "sync:boundaries": "node src/facts/sync-boundaries.ts",
     "build:facts": "node src/facts/build.ts",
