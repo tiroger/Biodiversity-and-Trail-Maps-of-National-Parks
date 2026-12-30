@@ -24,4 +24,4 @@ npm run dev               # http://localhost:3000
 - Notices are as old as the last `sync:nps`. The page shows that date and links to the park's own page.
 - When NPS does not say something, the page says so. Do not turn a gap into a "no" or a "free".
 - Park outlines leave out tiny pieces far from the park. Thin and scattered parks show their photo whole (`parkShape` in `lib/layouts.ts`).
-- MapLibre's worker is copied to `public/` before each build (`scripts/sync-maplibre.mjs`).
+- The park maps are from Mapbox and need `MAPBOX_TOKEN` (a public `pk.` token) in the root `.env`, or in the host's settings, when the site is built. Without it the pages work and show no map. Before going live, use a token limited to the site's own address.
