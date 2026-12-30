@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { parse } from "csv-parse/sync";
 
 import type { BoundarySnapshot } from "./boundaries.ts";
+import { toNotice } from "./notices.ts";
 import type { NpsSnapshot } from "./nps.ts";
 import { durationMinutes, isKingsCanyon, openMonths, siteCount, toProfile, yesNo } from "./nps.ts";
 import type { PictureSnapshot } from "./pictures.ts";
@@ -163,7 +164,8 @@ function addCampgrounds(db: DatabaseSync, records: NpsSnapshot["campgrounds"]): 
 function addAlerts(db: DatabaseSync, records: NpsSnapshot["alerts"]): void {
   const alert = db.prepare("INSERT INTO alert VALUES (?, ?, ?, ?, ?, ?, ?, 'nps-api')");
   for (const record of records) for (const parkId of parksForCode(db, record.parkCode)) {
-    alert.run(record.id.toLowerCase(), parkId, record.category, record.title, record.description, record.url || null, record.lastIndexedDate.slice(0, 10) || null);
+    const { alert_id, category, title, description, url } = toNotice(record);
+    alert.run(alert_id, parkId, category, title, description, url, record.lastIndexedDate.slice(0, 10) || null);
   }
 }
 

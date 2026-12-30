@@ -4,7 +4,7 @@ provider "aws" {
   default_tags {
     tags = {
       Application = "park-journal"
-      Environment = "dev"
+      Environment = "prod"
       ManagedBy   = "terraform"
     }
   }

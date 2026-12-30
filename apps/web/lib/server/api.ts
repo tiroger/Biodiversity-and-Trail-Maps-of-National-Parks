@@ -1,0 +1,99 @@
+import "server-only";
+
+import { SHARED_TYPES, SharedRecord } from "@parks/core/records";
+import type { Change } from "@parks/core/sync";
+import { z } from "zod";
+
+import { familyHome } from "./family";
+import { Visit } from "./visit";
+
+const email = z.email().max(200).transform((address) => address.toLowerCase());
+const AskForCode = z.object({ email });
+const SignIn = z.object({ email, code: z.string().regex(/^\d{6,8}$/) });
+const SignOut = z.object({ everywhere: z.boolean() });
+const Remove = z.object({ remove: z.object({ type: z.enum(SHARED_TYPES), id: z.string().min(1).max(80) }) });
+const Save = z.object({ save: SharedRecord });
+const Changes = z.object({ changes: z.array(z.union([z.object({ save: z.looseObject({ type: z.string(), id: z.string() }) }), Remove])).max(100) });
+
+const recent = new Map<string, number[]>();
+/** Allows so many tries in 15 minutes. Each server counts its own, so this slows guessing and Cognito's own limits do the rest. */
+function allowed(what: string, tries: number, now = Date.now()): boolean {
+  const since = now - 15 * 60_000;
+  if (recent.size > 1000) for (const [key, times] of recent) if (times.at(-1)! < since) recent.delete(key);
+  const times = (recent.get(what) ?? []).filter((time) => time > since);
+  if (times.length >= tries) return false;
+  recent.set(what, [...times, now]);
+  return true;
+}
+
+const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
+  /** Sends a sign-in code. The answer is the same whether or not the address belongs to a family. */
+  async "POST /api/account/code"(visit) {
+    const asked = await visit.read(AskForCode);
+    if (!asked) return visit.answer({ error: "email" }, 400);
+    if (!allowed(`send ${asked.email}`, 5) || !allowed("send", 60)) return visit.answer({ error: "wait" }, 429);
+    visit.keepCodeRequest(await visit.home.sendCode(asked.email));
+    return visit.answer({ codesBy: visit.home.codesBy });
+  },
+
+  async "POST /api/account"(visit) {
+    const given = await visit.read(SignIn);
+    if (!given || !visit.codeRequest) return visit.answer({ error: "code" }, 400);
+    if (!allowed(`check ${given.email}`, 10)) return visit.answer({ error: "wait" }, 429);
+    const tickets = await visit.home.checkCode(given.email, visit.codeRequest, given.code);
+    if (!tickets) return visit.answer({ error: "code" }, 400);
+    if (!await visit.home.who(tickets.pass)) return visit.answer({ error: "family" }, 403);
+    visit.keepTickets(tickets);
+    visit.keepCodeRequest("");
+    return visit.answer({ account: "in" });
+  },
+
+  async "DELETE /api/account"(visit) {
+    const asked = await visit.read(SignOut);
+    if (!asked) return visit.answer({ error: "request" }, 400);
+    if (visit.renewTicket) await visit.home.signOut(visit.renewTicket, asked.everywhere);
+    visit.dropTickets();
+    return visit.answer({ account: "out" });
+  },
+
+  /** The family's journal, for a device where an adult has signed in. */
+  async "GET /api/journal"(visit) {
+    const adult = await visit.signedIn();
+    return visit.answer(adult ? { account: "in", records: await visit.home.read(adult.familyId) } : { account: "out" });
+  },
+
+  /** Saves changes. One that makes no sense is refused by name, so it cannot hold up the others. */
+  async "POST /api/journal"(visit) {
+    const adult = await visit.signedIn();
+    if (!adult) return visit.answer({ account: "out" });
+    const sent = await visit.read(Changes);
+    if (!sent) return visit.answer({ error: "changes" }, 400);
+    const good: Change[] = [];
+    const refused: string[] = [];
+    for (const change of sent.changes) {
+      if ("remove" in change) { good.push(change); continue; }
+      const read = Save.safeParse(change);
+      if (!read.success) { refused.push(`${change.save.type}#${change.save.id}`); continue; }
+      const { save } = read.data;
+      // Who can sign in is decided where the accounts are, never by a browser.
+      good.push({ save: save.type === "member" ? { ...save, login_id: null } : save });
+    }
+    await visit.home.write(adult.familyId, good);
+    return visit.answer({ account: "in", refused });
+  },
+};
+
+const plain = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+
+/** Answers every request to `/api`, at home and on AWS. Never with a 404, which on AWS would become the page for a missing page. */
+export async function api(request: Request): Promise<Response> {
+  try {
+    const route = ROUTES[`${request.method} ${new URL(request.url).pathname}`];
+    if (!route) return plain({ error: "request" }, 400);
+    const home = await familyHome();
+    return home ? await route(new Visit(request, home)) : plain({ account: "off" });
+  } catch (error) {
+    console.error("[family]", error);
+    return plain({ error: "unavailable" }, 503);
+  }
+}

@@ -1,16 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const jar = new Map<string, { value: string; options: Record<string, unknown> }>();
-vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    get: (name: string) => jar.get(name),
-    set: (name: string, value: string, options: { maxAge: number }) => { if (options.maxAge) jar.set(name, { value, options }); else jar.delete(name); },
-  }),
-}));
+/** A browser's cookies. */
+const jar = new Map<string, { value: string; settings: string }>();
+const asBrowser = (api: (request: Request) => Promise<Response>) => async (request: Request) => {
+  request.headers.set("cookie", [...jar].map(([name, { value }]) => `${name}=${value}`).join("; "));
+  const response = await api(request);
+  for (const cookie of response.headers.getSetCookie()) {
+    const [, name, value, settings] = /^([^=]+)=([^;]*); (.*)$/.exec(cookie)!;
+    if (settings!.includes("Max-Age=0;")) jar.delete(name!);
+    else jar.set(name!, { value: value!, settings: settings! });
+  }
+  return response;
+};
 
 const pip = { type: "member", id: "m1", nickname: "Pip", age_band: "5_to_7", picture: "fish", read_aloud: true, login_id: null };
-const send = (body: unknown, headers: Record<string, string> = {}) =>
-  new Request("http://park.test/api", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+type Body = { body: unknown; headers: Record<string, string> };
+const send = (body: unknown, headers: Record<string, string> = {}): Body => ({ body, headers });
 
 /** A fresh site each time, with the home version of the accounts kept in memory. */
 async function site(settings: Record<string, string> = { FAMILY_FILE: ":memory:" }) {
@@ -18,9 +23,12 @@ async function site(settings: Record<string, string> = { FAMILY_FILE: ":memory:"
   vi.unstubAllEnvs();
   for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
   const shown = vi.spyOn(console, "log").mockImplementation(() => {});
-  const code = await import("@/app/api/account/code/route");
-  const account = await import("@/app/api/account/route");
-  const journal = await import("@/app/api/journal/route");
+  const { api } = await import("@/lib/server/api");
+  const to = (method: string, path: string) => ({ body, headers }: Body = { body: undefined, headers: {} }) =>
+    asBrowser(api)(new Request(`http://park.test/api/${path}`, { method, headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) }));
+  const code = { POST: to("POST", "account/code") };
+  const account = { POST: to("POST", "account"), DELETE: to("DELETE", "account") };
+  const journal = { GET: () => to("GET", "journal")(), POST: to("POST", "journal") };
   const newest = () => /: (\d{6})\s/.exec(String(shown.mock.calls.at(-1)?.[0]))![1]!;
   const signIn = async (email = "adult@park.test") => {
     await code.POST(send({ email }));
@@ -42,7 +50,7 @@ describe("signing in", () => {
     expect(await body(await signIn())).toEqual({ account: "in" });
     expect(await body(await journal.GET())).toEqual({ account: "in", records: [] });
     expect([...jar.keys()].sort()).toEqual(["family-pass", "family-renew"]);
-    for (const { options } of jar.values()) expect(options).toMatchObject({ httpOnly: true, sameSite: "strict", path: "/api" });
+    for (const { settings } of jar.values()) expect(settings).toBe("Path=/api; Max-Age=31536000; HttpOnly; SameSite=Strict");
   });
   it("refuses a wrong code, a used code and a code for another address", async () => {
     const { code, account, newest } = await site();
@@ -122,5 +130,25 @@ describe("the family's journal", () => {
     expect((await journal.POST(send({ changes: [{ save: pip }] }, { "Sec-Fetch-Site": "cross-site" }))).status).toBe(400);
     expect((await journal.POST(send({ changes: [{ save: pip }] }, { "Content-Type": "text/plain" }))).status).toBe(400);
     expect((await body(await journal.GET())).records).toEqual([]);
+  });
+});
+
+describe("in AWS Lambda", () => {
+  it("answers API Gateway's requests like any other", async () => {
+    const { shown } = await site();
+    const { handler } = await import("@/lib/server/lambda");
+    const event = (method: string, rawPath: string, body?: unknown, cookies?: string[]) => ({
+      rawPath, rawQueryString: "", headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" }, cookies, requestContext: { http: { method } },
+      ...(body ? { body: Buffer.from(JSON.stringify(body)).toString("base64"), isBase64Encoded: true } : { isBase64Encoded: false }),
+    });
+    const crumbs = (cookies: string[]) => cookies.map((cookie) => cookie.split(";")[0]!);
+    const asked = await handler(event("POST", "/api/account/code", { email: "adult@park.test" }));
+    const code = /: (\d{6})\s/.exec(String(shown.mock.calls.at(-1)?.[0]))![1]!;
+    const entered = await handler(event("POST", "/api/account", { email: "adult@park.test", code }, crumbs(asked.cookies)));
+    expect(entered.cookies).toHaveLength(3);
+    expect(entered.headers).not.toHaveProperty("set-cookie");
+    const read = await handler(event("GET", "/api/journal", undefined, crumbs(entered.cookies)));
+    expect(JSON.parse(read.body)).toEqual({ account: "in", records: [] });
+    expect((await handler(event("GET", "/api/secrets"))).statusCode).toBe(400);
   });
 });

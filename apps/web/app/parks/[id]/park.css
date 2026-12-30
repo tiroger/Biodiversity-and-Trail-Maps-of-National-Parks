@@ -12,6 +12,7 @@
 .alerts { background: var(--ground-raised); border-left: 6px solid var(--sun); padding: 1.5rem; }
 .alerts h2 { font-size: 2.25rem; margin-bottom: .75rem; }
 .alerts ul { display: grid; gap: 1rem; max-width: 80ch; }
+.alerts .soft { margin-top: 1rem; }
 .alerts li p { overflow-wrap: anywhere; }
 
 .plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.5rem 2.5rem; margin: 1.25rem 0 1rem; }

@@ -199,21 +199,31 @@ export function durationMinutes(text: string | undefined): [number, number] | nu
  */
 export const isKingsCanyon = (latitude: number): boolean => latitude > 36.69;
 
+async function list<T>(endpoint: string, codes: string[], apiKey: string): Promise<T[]> {
+  const response = await fetch(`https://developer.nps.gov/api/v1/${endpoint}?parkCode=${codes.join(",")}&limit=5000`, {
+    headers: { "X-Api-Key": apiKey }, signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok) throw new Error(`NPS ${endpoint} returned ${response.status}`);
+  const body = (await response.json()) as { total: string; data: T[] };
+  if (body.data.length !== Number(body.total)) throw new Error(`NPS ${endpoint}: got ${body.data.length} of ${body.total}`);
+  return body.data;
+}
+
+export const fetchAlerts = (codes: string[], apiKey: string) => list<NpsAlert>("alerts", codes, apiKey);
+
 export async function fetchNps(codes: string[], apiKey: string): Promise<NpsSnapshot> {
-  const get = async <T>(endpoint: string): Promise<T[]> => {
-    const response = await fetch(`https://developer.nps.gov/api/v1/${endpoint}?parkCode=${codes.join(",")}&limit=5000`, {
-      headers: { "X-Api-Key": apiKey }, signal: AbortSignal.timeout(60_000),
-    });
-    if (!response.ok) throw new Error(`NPS ${endpoint} returned ${response.status}`);
-    const body = (await response.json()) as { total: string; data: T[] };
-    if (body.data.length !== Number(body.total)) throw new Error(`NPS ${endpoint}: got ${body.data.length} of ${body.total}`);
-    return body.data;
-  };
   const [parks, campgrounds, alerts, thingstodo] = await Promise.all([
-    get<NpsPark>("parks"), get<NpsCampground>("campgrounds"), get<NpsAlert>("alerts"), get<NpsThing>("thingstodo"),
+    list<NpsPark>("parks", codes, apiKey), list<NpsCampground>("campgrounds", codes, apiKey), fetchAlerts(codes, apiKey), list<NpsThing>("thingstodo", codes, apiKey),
   ]);
   const received = new Set(parks.map((park) => park.parkCode));
   const missing = codes.filter((code) => !received.has(code));
   if (missing.length) throw new Error(`NPS returned no record for: ${missing.join(", ")}`);
   return { fetched_on: new Date().toISOString().slice(0, 10), parks, campgrounds, alerts, thingstodo };
+}
+
+/** Updates run with nobody watching, so a download that has lost half of something is refused. Notices come and go, so they are not counted. */
+export function checkNothingVanished(before: NpsSnapshot, now: NpsSnapshot): void {
+  for (const part of ["parks", "campgrounds", "thingstodo"] as const) {
+    if (now[part].length < before[part].length / 2) throw new Error(`NPS sent ${now[part].length} ${part}. Last time there were ${before[part].length}.`);
+  }
 }

@@ -1,26 +1,59 @@
-# Terraform
+# Park Journal on AWS
 
-Follows the layout of windchaser-ai: shared modules, and one folder for each environment.
+**Nothing here has been applied yet.**
 
 ```text
+bootstrap/                 The private bucket for Terraform's state. Applied once, by hand
 modules/family-accounts/   Cognito sign-in, the DynamoDB journal, and SES for the codes
-environments/dev/          Puts the modules together
+modules/website/           S3 and CloudFront for the pages, Lambda and API Gateway for /api
+modules/updates/           Hourly notices, the nightly build, and an email when one fails
+environments/prod/         Puts the modules together, with a spending alert
 ```
 
-**Nothing here has been applied yet.** These checks need no AWS account:
+```text
+visitor -> CloudFront -> S3                       every page, picture list and notice
+                      -> API Gateway -> Lambda    /api only: sign-in and the journal
+                                        -> Cognito, DynamoDB
+every hour   Lambda    -> NPS -> S3               closures and dangers
+every night  CodeBuild -> NPS -> build -> S3      everything else
+```
+
+## Why not Amplify, like windchaser-ai
+
+Checked on 2026-12-30: the Amplify Hosting that Terraform can manage supports Next.js up to version 15, and this site uses 16. AWS's newer Amplify supports 16, and its documentation shows no way to manage it with Terraform. This site also needs a server only for `/api`, so its pages can be files. Browsing never starts any code.
+
+## Checks that need no AWS account
 
 ```bash
 terraform fmt -recursive -check
-cd modules/family-accounts && terraform init -backend=false && terraform test
-cd environments/dev && terraform init -backend=false && terraform validate
+(cd modules/website && terraform init -backend=false && terraform test)     # the same in the other two
+(cd environments/prod && terraform init -backend=false && terraform validate)
 ```
 
-Before the first apply:
+## The first time
 
-1. Copy `terraform.tfvars.example` and `backend.hcl.example` without `.example`, and fill them in. Git ignores the copies. They, and the state, hold the adults' email addresses, so keep state in a private bucket.
-2. After the apply, the sender and every adult get a link from Amazon SES. No code can be sent until they click it.
-3. Give the website's server the `website_settings` output, and attach `journal_policy_arn` to its role.
+Sign in to AWS and choose the account with `AWS_PROFILE` first. `aws sts get-caller-identity` shows which one it is.
 
-To check at the first real sign-in, because AWS's documentation does not settle them: that an adult added without a password can sign in with an email code straight away, and that no managed login domain is needed.
+1. `cd bootstrap && terraform init && terraform apply`. Keep the `terraform.tfstate` it leaves there. Git ignores it.
+2. In `environments/prod`, copy `terraform.tfvars.example` and `backend.hcl.example` without `.example`, and fill them in. Git ignores the copies. They, and the state, hold the adults' email addresses.
+3. `npm run deploy` from the root of the repository. Terraform shows what it will make and waits for a yes. Then the command stops, because the live site needs its own Mapbox token, limited to the address it prints. Put that in `.env` as `MAPBOX_TOKEN_LIVE`.
+4. Click the links AWS emails: one from SES for the sender and for each adult, and one for alerts. No sign-in code can be sent before that.
+5. `npm run deploy` again.
+6. In Billing, under Cost allocation tags, make sure `Application` is active. The spending alert counts by that tag, and AWS can take a day to offer it.
 
-To add or remove an adult, change `families` and apply. The pool and the table refuse to be deleted.
+After that, `npm run deploy` puts the last commit online. Nothing has to be run to keep the facts up to date.
+
+It is run from a computer and not from GitHub, because this repository is public, so its action logs are too, and Terraform's output shows the adults' email addresses.
+
+## To check on the first real run
+
+AWS's documentation does not settle these, and nothing here could test them:
+
+- An adult added without a password can sign in with an email code straight away, and no managed login domain is needed.
+- Codes arrive. If the sender's domain has a strict DMARC policy, mail sent through SES can be refused until the domain itself is verified in SES.
+
+## Cost
+
+For one family this should be under $1 a month: CloudFront's free 1 TB a month, 10,000 free Cognito users, 100 free CodeBuild minutes a month, and a few cents for storage and requests. An email goes out at half of `monthly_budget_usd`, which is $5. API Gateway takes at most 10 requests a second, which limits what a stranger's script can cost.
+
+The user pool and the journal table refuse to be deleted. Everything else can be made again.

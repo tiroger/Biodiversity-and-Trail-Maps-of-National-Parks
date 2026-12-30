@@ -7,5 +7,5 @@ export default defineConfig([
   ...typescript,
   // NPS and Wikimedia resize their own photos, so Next's image service would only add cost.
   { rules: { "@next/next/no-img-element": "off" } },
-  globalIgnores([".next/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", ".home-*/**", ".aws/**", "next-env.d.ts"]),
 ]);

@@ -11,6 +11,8 @@
     "./vocab": "./src/vocab.ts",
     "./site": "./src/facts/site.ts",
     "./life": "./src/facts/life.ts",
+    "./notices": "./src/facts/notices.ts",
+    "./nps": "./src/facts/nps.ts",
     "./open": "./src/facts/open.ts"
   },
   "scripts": {

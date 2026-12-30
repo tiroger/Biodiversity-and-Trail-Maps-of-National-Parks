@@ -7,9 +7,16 @@ import type { NextConfig } from "next";
 const file = path.join(import.meta.dirname, "../../.env");
 if (existsSync(file)) loadEnvFile(file);
 
+/** AWS gets the pages as plain files. */
+const files = process.env.SITE_AS_FILES === "yes";
+
 const config: NextConfig = {
-  // A Mapbox public token is meant to be seen by browsers. Limit it to the site's address in the Mapbox account.
-  env: { NEXT_PUBLIC_MAPBOX_TOKEN: process.env.MAPBOX_TOKEN ?? "" },
+  // Next.js does its work in .next when it makes files, so a site running at home is kept somewhere else.
+  ...(files ? { output: "export", distDir: ".aws/site" } : { distDir: process.env.SITE_FOLDER || ".next" }),
+  // Code that needs a server is in `.server.ts` files. On AWS, Lambda functions do its work.
+  pageExtensions: files ? ["tsx", "ts"] : ["server.ts", "tsx", "ts"],
+  // A Mapbox public token is meant to be seen by browsers. The live site has its own, limited to its address in the Mapbox account.
+  env: { NEXT_PUBLIC_MAPBOX_TOKEN: (files ? process.env.MAPBOX_TOKEN_LIVE : process.env.MAPBOX_TOKEN) ?? "" },
   transpilePackages: ["@parks/core"],
   turbopack: { root: path.join(import.meta.dirname, "../..") },
   poweredByHeader: false,

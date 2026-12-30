@@ -4,6 +4,7 @@ import type { LifeGroup, OpenStatus, SpeciesCategory, TimedEntry, TriState } fro
 import type { Outline } from "./boundaries.ts";
 import type { LifePhoto } from "./life.ts";
 import { LIFE_GROUP } from "./life.ts";
+import { byUrgency, type Notice } from "./notices.ts";
 
 export type { Outline };
 
@@ -56,7 +57,8 @@ export type ParkPage = ParkCard & {
   profile: { description: string; weather: string | null; url: string; vehicle_fee_usd: number | null; timed_entry: TimedEntry; timed_entry_note: string | null } | null;
   photos: LifePhoto[];
   fees: { title: string; amount_usd: number; description: string | null }[];
-  alerts: { alert_id: string; category: string; title: string; description: string; url: string | null }[];
+  alerts: Notice[];
+  nps_code: string;
   campgrounds: Campground[];
   things: ThingToDo[];
   wildlife: { group: LifeGroup; species: number }[];
@@ -103,7 +105,8 @@ export function parkPage(db: DatabaseSync, card: ParkCard): ParkPage {
     profile: all("SELECT description, weather, url, vehicle_fee_usd, timed_entry, timed_entry_note FROM park_profile WHERE park_id = ?")[0] ?? null,
     photos: all(PHOTOS),
     fees: all("SELECT title, amount_usd, description FROM park_fee WHERE park_id = ? ORDER BY position"),
-    alerts: all("SELECT alert_id, category, title, description, url FROM alert WHERE park_id = ? ORDER BY CASE category WHEN 'Danger' THEN 0 WHEN 'Park Closure' THEN 1 WHEN 'Caution' THEN 2 ELSE 3 END, title"),
+    alerts: (all("SELECT alert_id, category, title, description, url FROM alert WHERE park_id = ?") as Notice[]).sort(byUrgency),
+    nps_code: all("SELECT nps_api_code FROM park WHERE park_id = ?")[0].nps_api_code,
     campgrounds: all(
       `SELECT c.campground_id, c.name, c.latitude, c.longitude, c.sites_total, c.sites_reservable, c.sites_first_come,
               c.reservation_url, c.season_note, c.potable_water, c.showers, ${MONTHS} months

@@ -18,6 +18,12 @@ export function area(acres: number): string {
 
 const long = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 export const dayName = (day: string) => long.format(new Date(`${day}T00:00:00Z`));
+/** A moment, in the visitor's own time: "today at 2:15 PM". */
+export function momentName(moment: string): string {
+  const then = new Date(moment);
+  const time = then.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return `${then.toDateString() === new Date().toDateString() ? "today" : `on ${then.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`} at ${time}`;
+}
 /** Today where the visitor is, not in UTC. */
 export const today = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
 

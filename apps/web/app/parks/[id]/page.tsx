@@ -7,6 +7,7 @@ import { ViewTransition } from "react";
 
 import { Icon, tint } from "@/components/Icon";
 import { Months, MonthsKey } from "@/components/Months";
+import { Notices } from "@/components/Notices";
 import { ParkMap } from "@/components/ParkMap";
 import { ParkMarks } from "@/components/ParkMarks";
 import { PhotoButton } from "@/components/PhotoViewer";
@@ -26,7 +27,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const YES_NO = { yes: "Yes", no: "No", unknown: "Not listed" };
-const FIRST_ALERTS = 3;
 const THIN = 0.12;
 
 export default async function ParkPage({ params }: Props) {
@@ -48,10 +48,6 @@ export default async function ParkPage({ params }: Props) {
   );
   const site = webLink(park.profile?.url ?? null);
   const camps = park.campgrounds.flatMap((camp) => (camp.latitude !== null && camp.longitude !== null ? [{ id: camp.campground_id, name: camp.name, latitude: camp.latitude, longitude: camp.longitude }] : []));
-  const alert = (entry: (typeof park.alerts)[number]) => {
-    const link = webLink(entry.url);
-    return <li key={entry.alert_id}><strong>{entry.category}: {entry.title}</strong><p>{entry.description} {link && <a href={link} target="_blank" rel="noreferrer">Read more</a>}</p></li>;
-  };
   return (
     <article className="park">
       <header>
@@ -71,14 +67,7 @@ export default async function ParkPage({ params }: Props) {
         )}
       </header>
 
-      {park.alerts.length > 0 && (
-        <section className="alerts" aria-labelledby="alerts">
-          <h2 id="alerts">Before you go</h2>
-          <ul>{park.alerts.slice(0, FIRST_ALERTS).map(alert)}</ul>
-          {park.alerts.length > FIRST_ALERTS && <details><summary>{park.alerts.length - FIRST_ALERTS} more notices</summary><ul>{park.alerts.slice(FIRST_ALERTS).map(alert)}</ul></details>}
-          {park.nps_checked_on && <p className="soft">Checked on {dayName(park.nps_checked_on)}. {site && <a href={site} target="_blank" rel="noreferrer">See today&rsquo;s notices</a>}</p>}
-        </section>
-      )}
+      <Notices code={park.nps_code} notices={park.alerts} checkedOn={park.nps_checked_on} site={site} />
 
       {park.profile && (
         <section aria-labelledby="plan">
@@ -92,6 +81,7 @@ export default async function ParkPage({ params }: Props) {
             {park.profile.weather && <div><dt>Weather</dt><dd><p>{park.profile.weather}</p></dd></div>}
           </dl>
           {site && <p><a href={site} target="_blank" rel="noreferrer">{name} on nps.gov</a></p>}
+          {park.nps_checked_on && <p className="soft">These facts are from the National Park Service, checked on {dayName(park.nps_checked_on)}.</p>}
         </section>
       )}
 

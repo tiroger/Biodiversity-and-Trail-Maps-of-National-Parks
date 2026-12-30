@@ -1,6 +1,6 @@
 # Park Journal website
 
-Next.js site for exploring the 64 national parks. Every page is built ahead of time from `data/build/park-facts.sqlite`. Only the family sign-in and the shared journal (`app/api`) run on a server.
+Next.js site for exploring the 64 national parks. Every page is built ahead of time from `data/build/park-facts.sqlite`. Only the family sign-in, the shared journal and the live notices need a server. Their code is in `.server.ts` files.
 
 ```bash
 npm install
@@ -18,7 +18,21 @@ npm run dev               # http://localhost:3000
 | `/life/[id]` | The park's tree of life, and "I saw it!" |
 | `/badges` | Badges, and keeping or loading a copy of the journal |
 
-To use it on tablets at home, run `npm run build`, then `npm run start:home`, and open `http://<this computer's name>.local:3000`. Anyone on the same network can open it. Browsers switch some features off on plain `http` addresses, so test there after using a new one.
+To use it on tablets at home, run `npm run start:home` and open `http://<this computer's name>.local:3000`. Anyone on the same network can open it. Browsers switch some features off on plain `http` addresses, so test there after using a new one.
+
+To put it on AWS, see `infrastructure/terraform/README.md`.
+
+## Staying up to date
+
+| | At home | On AWS |
+|---|---|---|
+| Notices, such as closures | Asked for at most once an hour, when someone opens a park (`app/live/notices.json`) | A Lambda function writes the same file every hour |
+| Fees, campgrounds, things to do, photos, outlines | `scripts/home.ts` downloads them once a day, builds the site again and changes over | CodeBuild runs `scripts/publish.ts` every night |
+| Species lists | Do not change: they were compiled in 2019 | Same |
+
+- A download that is incomplete, or has lost half of something, is refused. The last good version stays, and the page shows its date.
+- `npm run start:home` also picks up a newer `npm run build` within a minute, so there is no need to stop it. It keeps two folders, `.home-a` and `.home-b`, and a build never touches the one in use.
+- `npm run refresh` downloads everything by hand.
 
 ## The family's journal
 
@@ -39,11 +53,11 @@ A grown-up signs in once on each device with a code. Children have profiles in t
 
 ## Good to know
 
-- `lib/facts.ts` is the only file that reads the database, and it runs only during the build. Run `npm run build:facts` and build again to show new facts.
-- Notices are as old as the last `sync:nps`. The page shows that date and links to the park's own page.
+- `lib/facts.ts` is the only file that reads the database.
+- On AWS, browsers refuse anything from a site that is not listed in `content_security_policy` in `infrastructure/terraform/modules/website/main.tf`. Add new sources of pictures or maps there.
 - When NPS does not say something, the page says so. Do not turn a gap into a "no" or a "free".
 - Park outlines leave out tiny pieces far from the park. Thin and scattered parks show their photo whole (`parkShape` in `lib/layouts.ts`).
-- The park maps are from Mapbox and need `MAPBOX_TOKEN` (a public `pk.` token) in the root `.env`, or in the host's settings, when the site is built. Without it the pages work and show no map. Before going live, use a token limited to the site's own address.
+- The park maps are from Mapbox and need a public `pk.` token in the root `.env` when the site is built: `MAPBOX_TOKEN` at home, and `MAPBOX_TOKEN_LIVE`, limited to the live site's address, for AWS. Without it the pages work and show no map.
 - **Movement uses the browser and React, with no animation library.** A park's photo travels between pages with React's `<ViewTransition>`: both ends share the name `park-photo-<id>`, and only one element on a page may have it. The browser's own Back button does not animate. `lib/grow.ts` moves a photo within a page. Everything stands still for people who ask their device for less motion.
 - **Any photo can open full screen**: wrap it in `PhotoButton` (`components/PhotoViewer.tsx`). Give each photo its credit.
 - On screens up to 60rem wide the chosen park is a sheet over the map (`components/ChosenPark.tsx`). That width is in the file and in `app/home.css`; change both together.

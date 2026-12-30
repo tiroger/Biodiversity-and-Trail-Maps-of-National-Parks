@@ -6,7 +6,7 @@ import { lifeParks, parkLife } from "@parks/core/life";
 import { openFacts } from "@parks/core/open";
 import { parkCards, parkPage } from "@parks/core/site";
 
-/** Every page is built ahead of time from this file, so nothing reads it while visitors browse. */
+/** Every page is built ahead of time from this file. While visitors browse, only the home site's notices read it, for the park codes. */
 const FILE = path.join(process.cwd(), "../../data/build/park-facts.sqlite");
 let db: DatabaseSync | undefined;
 const facts = () => (db ??= openFacts(FILE));
@@ -19,6 +19,8 @@ export const onePark = (id: string) => {
   const card = allParks().find((park) => park.id === id);
   return card ? plain(parkPage(facts(), card)) : null;
 };
+
+export const allCodes = () => facts().prepare("SELECT DISTINCT nps_api_code code FROM park").all().map(({ code }) => String(code));
 
 let trees: ReturnType<typeof lifeParks> | undefined;
 export const treeParks = () => (trees ??= plain(lifeParks(facts())));
