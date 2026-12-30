@@ -2,11 +2,22 @@
   "name": "national-parks",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.18" },
-  "workspaces": ["packages/*"],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "build:facts": "npm run build:facts -w @parks/core",
     "test": "npm run test -w @parks/core",
-    "typecheck": "npm run typecheck -w @parks/core"
+    "typecheck": "npm run typecheck -w @parks/core",
+    "build:life": "npm run build:life -w @parks/core",
+    "prototype:tree": "npm run build:facts && npm run build:life && echo \"Open http://localhost:4173/prototypes/tree-of-life/\" && python3 -m http.server 4173 --bind 127.0.0.1"
+  },
+  "devDependencies": {
+    "@fontsource/atkinson-hyperlegible": "^6.0.0",
+    "@fontsource/londrina-solid": "^6.0.0",
+    "d3": "^7.9.2"
   }
 }

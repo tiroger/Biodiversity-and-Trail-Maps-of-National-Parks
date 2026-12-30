@@ -1,0 +1,57 @@
+import type { DatabaseSync } from "node:sqlite";
+
+import type { Abundance, Conservation, SpeciesCategory } from "../vocab.ts";
+
+/** The groups children see. Each species category belongs to exactly one. */
+export const LIFE_GROUP: Record<SpeciesCategory, string> = {
+  fish: "fish", bird: "birds", mammal: "mammals", reptile: "reptiles", amphibian: "reptiles",
+  insect: "insects", spider_scorpion: "insects",
+  crab_lobster_shrimp: "small", slug_snail: "small", invertebrate: "small",
+  vascular_plant: "plants", nonvascular_plant: "plants", fungi: "fungi", algae: "fungi",
+};
+
+export type LifePark = { id: string; name: string; latitude: number; longitude: number; species: number };
+export type LifeSpecies = {
+  id: string;
+  scientific: string;
+  common: string | null;
+  group: string;
+  order: string | null;
+  family: string | null;
+  abundance: Abundance;
+  conservation: Conservation;
+  /** Positions in the park list, for every park that has this on its own list. */
+  parks: number[];
+};
+
+export function lifeParks(db: DatabaseSync): LifePark[] {
+  return db.prepare(
+    `SELECT p.park_id id, p.name, p.latitude, p.longitude, count(*) species
+       FROM park p JOIN park_species ps USING (park_id) WHERE ps.presence = 'present' GROUP BY p.park_id ORDER BY p.name`,
+  ).all() as LifePark[];
+}
+
+/**
+ * Every species present in a park. Its other parks are found by common name
+ * where there is one, because parks file one animal under different
+ * scientific names; matching on the ID alone would invent "only here" species.
+ */
+export function parkLife(db: DatabaseSync, parks: LifePark[], parkId: string): LifeSpecies[] {
+  const position = new Map(parks.map((park, index) => [park.id, index]));
+  const rows = db.prepare(
+    `WITH named AS (
+       SELECT ps.park_id, ps.species_id, s.category || ':' || coalesce(s.common_name, s.scientific_name) name_key
+         FROM park_species ps JOIN species s USING (species_id) WHERE ps.presence = 'present'
+     ), places AS (SELECT name_key, json_group_array(DISTINCT park_id) park_ids FROM named GROUP BY name_key)
+     SELECT s.species_id id, s.scientific_name scientific, s.common_name common, s.category,
+            s.order_name "order", s.family_name family, ps.abundance, ps.conservation, places.park_ids
+       FROM park_species ps JOIN species s USING (species_id)
+       JOIN places ON places.name_key = s.category || ':' || coalesce(s.common_name, s.scientific_name)
+      WHERE ps.park_id = ? AND ps.presence = 'present' ORDER BY s.species_id`,
+  ).all(parkId) as (Omit<LifeSpecies, "group" | "parks"> & { category: SpeciesCategory; park_ids: string })[];
+  return rows.map(({ category, park_ids, ...row }) => ({
+    ...row,
+    group: LIFE_GROUP[category],
+    parks: (JSON.parse(park_ids) as string[]).map((id) => position.get(id)!).sort((a, b) => a - b),
+  }));
+}

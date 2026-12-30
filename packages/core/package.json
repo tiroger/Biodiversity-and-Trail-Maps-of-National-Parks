@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build:facts": "node src/facts/build.ts",
+    "build:life": "node src/facts/export-life.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
