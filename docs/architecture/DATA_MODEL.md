@@ -28,6 +28,19 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 - Only `present` records count as living in a park. The rest are unconfirmed, historical, absent or false reports.
 - **Counts measure what has been recorded, not only what lives there.** Some parks have surveyed insects or fungi closely and others hardly at all.
 
+## Species photos
+
+- Photos come from Wikimedia Commons, found through Wikidata. All may be reused if the author and licence are shown with a link, so never show one without its credit.
+- **Some old names now mean a different animal.** The lists file elk under *Cervus elaphus*, now the European red deer. `NOW_CALLED` in `src/facts/pictures.ts` maps these. Add to it when a photo shows the wrong animal.
+- Nobody has checked every photo. File names that mention bones, museums, maps or drawings are skipped.
+
+## Sightings and badges
+
+- `src/family/journal.ts` holds the rules. It also runs in the browser, so it imports only types.
+- **Badges are worked out from sightings, not stored by the page.** Undoing a mistaken sighting undoes its badge. `badge_award` records are for the site, to keep the date an award was first shown.
+- One living thing counts once, whatever scientific name each park uses.
+- Every sighting belongs to a visit. Finds in one park on neighbouring days join one visit.
+
 ## National Park Service data
 
 - **Campground months are a typical year, worked out from dated closures.** NPS publishes the coming winter's closure, not a yearly rule. `part` means open for some of the month. Floods, repairs and unclear entries become `unknown`. Show `season_note`, NPS's own words, beside the months, and check with the park before booking.
@@ -41,7 +54,8 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 ```bash
 npm install
 npm run sync:nps      # downloads NPS data to data/build/nps.json; needs NPS_API_KEY in .env
-npm run build:facts   # builds the park facts, with the NPS download if there is one
+npm run sync:pictures # finds species photos; about 15 minutes the first time, and it can be stopped and resumed
+npm run build:facts   # builds the park facts, with whichever downloads are there
 npm test
 npm run typecheck
 ```

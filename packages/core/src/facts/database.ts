@@ -5,6 +5,8 @@ import { parse } from "csv-parse/sync";
 
 import type { NpsSnapshot } from "./nps.ts";
 import { durationMinutes, isKingsCanyon, openMonths, siteCount, toProfile, yesNo } from "./nps.ts";
+import type { PictureSnapshot } from "./pictures.ts";
+import { pictureNames, thumbnail, UNSUITABLE } from "./pictures.ts";
 import type { SpeciesRow } from "./species.ts";
 import { mostCommon, parseSpecies, speciesId, strongerRecord } from "./species.ts";
 
@@ -20,12 +22,16 @@ export const PARK_COUNT = 64;
 /** Parks added since the species list was compiled, so it says nothing about them. */
 export const PARKS_WITHOUT_SPECIES = ["chir", "indu", "jeff", "neri", "npsa", "viis", "whsa"];
 
+/** The parks' lists call farm cattle by the name of their extinct wild ancestor. */
+const COMMON_NAME_FIXES: Record<string, string> = { "bos-taurus": "Domestic Cattle" };
+
 export type BuildReport = {
   parks: number;
   profiles: number;
   campgrounds: number;
   alerts: number;
   thingsToDo: number;
+  speciesPhotos: number;
   species: number;
   parkSpecies: number;
   present: number;
@@ -39,7 +45,7 @@ export function openFacts(path: string): DatabaseSync {
 }
 
 /** Builds the whole facts database, or throws and leaves nothing usable behind. */
-export function buildFacts(path: string, nps?: NpsSnapshot): BuildReport {
+export function buildFacts(path: string, nps?: NpsSnapshot, pictures?: PictureSnapshot): BuildReport {
   const db = new DatabaseSync(path);
   try {
     db.exec(readFileSync(PATHS.schema, "utf8"));
@@ -53,6 +59,7 @@ export function buildFacts(path: string, nps?: NpsSnapshot): BuildReport {
       addThingsToDo(db, nps.thingstodo);
     }
     const counts = addSpecies(db);
+    if (pictures) addPictures(db, pictures);
     db.exec("COMMIT");
     const report = { ...totals(db), ...counts };
     verify(db, report);
@@ -68,6 +75,16 @@ function addSources(db: DatabaseSync, npsFetchedOn: string | undefined): void {
   insert.run("park-list", "NPS boundary data and Wikipedia's list of national parks", "https://en.wikipedia.org/wiki/List_of_national_parks_of_the_United_States", "2026-12-30", "See data/source/README.md.");
   insert.run("species-2019", "Species list compiled by the original project team", "https://github.com/Joe-ZhuoZhuo/Biodiversity-and-Trail-Maps-of-National-Parks", "2019-08-19", "A 2019 snapshot covering 57 parks.");
   if (npsFetchedOn) insert.run("nps-api", "National Park Service", "https://www.nps.gov/subjects/developer/", npsFetchedOn, null);
+}
+
+function addPictures(db: DatabaseSync, snapshot: PictureSnapshot): void {
+  db.prepare("INSERT INTO source VALUES ('wikimedia', 'Wikimedia Commons, found through Wikidata', 'https://commons.wikimedia.org/', ?, 'Each photo has its own author and licence.')").run(snapshot.fetched_on);
+  const byName = new Map(snapshot.pictures.filter((picture) => !UNSUITABLE.has(picture.scientific_name)).map((picture) => [picture.scientific_name, picture]));
+  const insert = db.prepare("INSERT INTO species_image VALUES (?, ?, ?, ?, ?, ?, 'wikimedia')");
+  for (const { species_id, scientific_name } of db.prepare("SELECT species_id, scientific_name FROM species").all() as { species_id: string; scientific_name: string }[]) {
+    const picture = pictureNames(scientific_name).map((name) => byName.get(name)).find(Boolean);
+    if (picture) insert.run(species_id, thumbnail(picture.url), picture.page_url, picture.artist, picture.license, picture.license_url);
+  }
 }
 
 function readCsv(path: URL): Record<string, string>[] {
@@ -169,7 +186,7 @@ function addSpecies(db: DatabaseSync) {
     const scientific = mostCommon(group.map((row) => row.scientificName))!;
     const names = group.flatMap((row) => row.commonNames);
     insertSpecies.run(
-      id, scientific, mostCommon(names), mostCommon(group.map((row) => row.category))!,
+      id, scientific, COMMON_NAME_FIXES[id] ?? mostCommon(names), mostCommon(group.map((row) => row.category))!,
       mostCommon(group.flatMap((row) => row.order ?? [])), mostCommon(group.flatMap((row) => row.family ?? [])),
     );
     const distinct = [...new Set(names)];
@@ -215,6 +232,7 @@ function totals(db: DatabaseSync) {
     campgrounds: count(db, "SELECT count(*) n FROM campground"),
     alerts: count(db, "SELECT count(DISTINCT alert_id) n FROM alert"),
     thingsToDo: count(db, "SELECT count(*) n FROM thing_to_do"),
+    speciesPhotos: count(db, "SELECT count(*) n FROM species_image"),
     species: count(db, "SELECT count(*) n FROM species"),
     parkSpecies: count(db, "SELECT count(*) n FROM park_species"),
     present: count(db, "SELECT count(*) n FROM park_species WHERE presence = 'present'"),

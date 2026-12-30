@@ -138,3 +138,6 @@ data/build/
 *.tfstate
 *.tfstate.*
 *.tfplan
+
+# Copies of a family's finds, which hold nicknames
+park-journal-*.json

@@ -1,5 +1,8 @@
 import { arrange, growTree } from "./layout.js";
-import { ABUNDANCE, CONSERVATION, GROUPS, NEEDS_PROTECTION, orderName } from "./names.js";
+import { speciesIn } from "./data.js";
+import { changeDay, credit, enterPark, foundHere, person, photo, saw, takeBack, today } from "./journal.js";
+import { ABUNDANCE, CONSERVATION, GROUPS, NEEDS_PROTECTION, orderName, titleOf } from "./names.js";
+import { canSpeak, hush, say } from "./speak.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("tree");
@@ -10,16 +13,16 @@ const SUN = "#ffd34e";
 const POSTER = '"Londrina Solid", sans-serif';
 const TEXT = '"Atkinson Hyperlegible", sans-serif';
 
-const state = { parks: [], park: null, tree: null, focus: null, light: null, hover: null, pinned: null, growth: 1 };
+const state = { parks: [], park: null, tree: null, focus: null, light: null, hover: null, pinned: null, growth: 1, found: [], burst: null };
 let size = { w: 0, h: 0, r: 0 };
 let finder = null;
 let timer = null;
 
 const LIGHTS = [
   { id: "protect", name: "Needs protection", test: (s) => NEEDS_PROTECTION.has(s.conservation) },
+  { id: "found", name: "Found by you", test: (s) => foundHere().has(s.id) },
   { id: "only", name: "On no other park's list", test: (s) => s.parks.length === 1 },
 ];
-const titleOf = (s) => s.common ?? s.scientific;
 const shortName = (name) => name.replace(/^National Park of /, "").replace(/ National Park( and Preserve)?$/, "");
 
 /* ---------- drawing ---------- */
@@ -84,8 +87,41 @@ function draw() {
     }
   }
   ctx.globalAlpha = 1;
+  for (const leaf of state.found) dot(leaf, 5.5 * stagger(4), SUN, "#0f3536");
   if (active) lineage(active);
+  if (state.burst) petals(state.burst);
   if (state.growth === 1 && !timer) labels();
+}
+
+/** A puff of leaves where something was just found. */
+function petals({ leaf, t }) {
+  const [x, y] = point(leaf.at.a, leaf.at.r);
+  const out = d3.easeCubicOut(t);
+  for (let i = 0; i < 18; i++) {
+    const turn = i * 2.4;
+    const far = out * (38 + (i % 5) * 16);
+    ctx.save();
+    ctx.translate(x + Math.cos(turn) * far, y + Math.sin(turn) * far + t * t * 26);
+    ctx.rotate(turn + t * 4);
+    ctx.globalAlpha = 1 - t * t;
+    ctx.fillStyle = i % 3 ? SUN : leaf.group.color;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 8, 3.6, 0, 0, 7);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function celebrate(leaf) {
+  if (calm.matches) return;
+  state.burst = { leaf, t: 0 };
+  const burst = state.burst;
+  const flight = d3.timer((elapsed) => {
+    if (state.burst !== burst) return flight.stop();
+    burst.t = Math.min(1, elapsed / 1100);
+    if (burst.t === 1) { state.burst = null; flight.stop(); }
+    if (!timer) draw(); // The tree redraws itself while it is moving.
+  });
 }
 
 function dot(leaf, radius, fill, ring) {
@@ -110,7 +146,7 @@ function lineage(leaf) {
       ctx.stroke();
     }
   }
-  dot(leaf, 7, leaf.group.color, INK);
+  dot(leaf, 7, state.found.includes(leaf) ? SUN : leaf.group.color, INK);
 }
 
 function outward(text, a, r, font, color) {
@@ -275,6 +311,8 @@ function pin(leaf) {
   const here = state.parks.indexOf(state.park);
   $("card").style.setProperty("--c", leaf.group.color);
   $("card-name").textContent = titleOf(s);
+  $("card-photo").replaceChildren();
+  if (s.picture) $("card-photo").append(photo(leaf, titleOf(s)), credit(s.picture));
   $("card-latin").textContent = s.common ? s.scientific : "Known only by its scientific name in this list";
 
   const family = leaf.parent;
@@ -319,7 +357,9 @@ function pin(leaf) {
     .on("pointerleave blur", () => say(summary))
     .on("click", (_, d) => load(d.park.id, s))
     .on("keydown", (event, d) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); load(d.park.id, s); } });
+  showFind();
   draw();
+  if (person()?.read_aloud) read(leaf);
 }
 
 function showList() {
@@ -349,9 +389,7 @@ function showPhoto(index) {
   $("photo-credit").textContent = `Photo: ${credit.replace(/^NPS Photo( by )?/i, (_, by) => (by ? "NPS / " : "NPS"))}`;
 }
 
-const canSpeak = "speechSynthesis" in window;
-function hush() {
-  if (canSpeak) speechSynthesis.cancel();
+function readingDone() {
   $("read").setAttribute("aria-pressed", false);
   $("read").textContent = "Read it to me";
 }
@@ -359,23 +397,15 @@ function hush() {
 /** Reads the card in short sentences, for children who are not reading yet. */
 function read(leaf) {
   const s = leaf.species;
-  const family = orderName(leaf.parent.parent.order);
+  const order = leaf.parent.parent.order;
   const others = s.parks.length - 1;
-  const words = [
+  say([
     `${titleOf(s)}.`,
     `Look for it with the ${leaf.group.name.toLowerCase()}.`,
-    leaf.parent.parent.order && family !== leaf.parent.parent.order ? `Its branch is ${family.replace(/ and kin$/, " and their relatives")}.` : "",
+    order && orderName(order) !== order ? `Its branch is ${orderName(order).replace(/ and kin$/, " and their relatives")}.` : "",
     $("card-facts").textContent,
     others ? `${others === 1 ? "One other park has" : `${others} other parks have`} it too.` : "No other park has it on its list.",
-  ].filter(Boolean).join(" ");
-  const speech = new SpeechSynthesisUtterance(words);
-  speech.lang = "en-US";
-  speech.rate = 0.9;
-  // A newer card may already be speaking by the time this one reports its end.
-  speech.onend = speech.onerror = () => { if (state.speech === speech) hush(); };
-  state.speech = speech;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(speech);
+  ].filter(Boolean).join(" "), readingDone);
   $("read").setAttribute("aria-pressed", true);
   $("read").textContent = "Stop reading";
 }
@@ -383,7 +413,33 @@ function read(leaf) {
 $("read").hidden = !canSpeak;
 $("read").addEventListener("click", () => ($("read").getAttribute("aria-pressed") === "true" ? hush() : read(state.pinned)));
 $("next-photo").addEventListener("click", () => showPhoto(state.photo + 1));
-addEventListener("pagehide", hush);
+
+/* ---------- finds ---------- */
+
+function showFind() {
+  const leaf = state.pinned;
+  if (!leaf) return;
+  const sighting = foundHere().get(leaf.species.id);
+  $("saw").hidden = !!sighting;
+  $("seen").hidden = !sighting;
+  if (!sighting) return;
+  $("seen-by").textContent = `${person().nickname} found it here on`;
+  $("seen-on").value = sighting.on;
+  $("seen-on").max = today();
+}
+
+function findsChanged() {
+  const found = foundHere();
+  state.found = state.tree.leaves.filter((leaf) => found.has(leaf.species.id));
+  if (state.light === "found" && !found.size) state.light = null;
+  panel();
+  showFind();
+  if (!timer) draw();
+}
+
+$("saw").addEventListener("click", () => saw(state.pinned));
+$("take-back").addEventListener("click", () => { takeBack(foundHere().get(state.pinned.species.id)); $("saw").focus(); });
+$("seen-on").addEventListener("change", (event) => changeDay(foundHere().get(state.pinned.species.id), event.target.value));
 
 /* ---------- pointing ---------- */
 
@@ -455,9 +511,7 @@ $("park").addEventListener("change", (event) => load(event.target.value));
 /* ---------- loading ---------- */
 
 async function load(id, follow = null) {
-  const response = await fetch(`/data/build/life/${id}.json`);
-  if (!response.ok) throw new Error(`Could not load ${id}`);
-  const species = await response.json();
+  const species = await speciesIn(id);
   hover(null);
   state.park = state.parks.find((park) => park.id === id);
   state.tree = growTree(species);
@@ -475,10 +529,16 @@ async function load(id, follow = null) {
   state.focus = same ? same.group.id : null;
   state.light = null;
   state.pinned = null;
+  state.found = [];
+  state.burst = null;
   panel();
   size.r = radiusFor(state.focus);
   move({ grow: true });
   pin(same || null);
+  enterPark({
+    park: state.park, leaves: state.tree.leaves, changed: findsChanged, celebrate, calm: () => calm.matches,
+    show: (leaf) => { show(leaf); $(matchMedia("(max-width: 60rem)").matches ? "card" : "stage").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); },
+  });
   showList();
 }
 

@@ -46,3 +46,4 @@ export const CONSERVATION = {
   under_review: "Scientists are checking whether it needs protection.",
 };
 export const NEEDS_PROTECTION = new Set(["endangered", "threatened", "proposed_endangered", "proposed_threatened"]);
+export const titleOf = (species) => species.common ?? species.scientific;

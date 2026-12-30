@@ -11,6 +11,13 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="explorers">
+    <span id="who"></span>
+    <div id="explorer-list" role="group" aria-labelledby="who"></div>
+    <button id="change-explorer" class="quiet" type="button" hidden>Change</button>
+    <button id="aloud" class="quiet" type="button" hidden></button>
+  </div>
+
   <header>
     <label class="park-name">
       <span class="visually-hidden">National park</span>
@@ -39,9 +46,17 @@
       </div>
 
       <section id="card" aria-live="polite" hidden>
+        <div id="card-photo"></div>
         <h2 id="card-name"></h2>
         <p id="card-latin" lang="la"></p>
-        <button id="read" type="button" hidden>Read it to me</button>
+        <div class="actions">
+          <button id="saw" class="saw" type="button">I saw it!</button>
+          <button id="read" type="button" hidden>Read it to me</button>
+        </div>
+        <div id="seen" hidden>
+          <label><span id="seen-by"></span> <input id="seen-on" type="date" required></label>
+          <button id="take-back" class="quiet" type="button">Take it back</button>
+        </div>
         <ol id="card-path" aria-label="Its place on the tree"></ol>
         <p id="card-facts"></p>
         <svg id="card-map" viewBox="0 0 320 200" role="group" aria-label="Parks that have it on their list"></svg>
@@ -52,7 +67,49 @@
 
       <div id="lights" role="group" aria-label="Light up leaves"></div>
     </aside>
+
+    <section id="spot" aria-labelledby="spot-title" hidden>
+      <div class="heading"><h2 id="spot-title">Look for these</h2><button id="new-deck" class="quiet" type="button">Show me others</button></div>
+      <p id="spot-note"></p>
+      <ul id="deck"></ul>
+    </section>
+
+    <section id="badges" aria-labelledby="badges-title">
+      <h2 id="badges-title">Badges</h2>
+      <p id="next-goal"></p>
+      <ul id="badge-list"></ul>
+      <div class="copies">
+        <p>Finds are kept only in this browser.</p>
+        <button id="keep-copy" class="quiet" type="button">Keep a copy</button>
+        <label class="quiet"><input id="load-copy" class="visually-hidden" type="file" accept="application/json,.json">Load a copy</label>
+        <p id="journal-note" role="status"></p>
+      </div>
+    </section>
   </main>
+
+  <dialog id="badge-dialog" aria-labelledby="badge-name">
+    <div id="badge-art"></div>
+    <h2 id="badge-name"></h2>
+    <p id="badge-goal"></p>
+    <p id="badge-when"></p>
+    <p id="badge-finds"></p>
+    <button id="close-badge" class="saw" type="button">Close</button>
+  </dialog>
+
+  <dialog id="explorer-dialog" aria-labelledby="explorer-title">
+    <form id="explorer-form" method="dialog">
+      <h2 id="explorer-title">Add an explorer</h2>
+      <label>Nickname <input name="nickname" required maxlength="40" autocomplete="off"></label>
+      <fieldset><legend>Picture</legend><div id="pictures"></div></fieldset>
+      <label>Age <select name="age_band" required></select></label>
+      <label class="check"><input name="read_aloud" type="checkbox"> Read everything aloud</label>
+      <div class="actions">
+        <button class="saw" type="submit">Save</button>
+        <button id="cancel-explorer" class="quiet" type="button">Cancel</button>
+        <button id="remove-explorer" class="quiet" type="button">Remove</button>
+      </div>
+    </form>
+  </dialog>
 
   <footer>
     <p>These lists are from 2019. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>

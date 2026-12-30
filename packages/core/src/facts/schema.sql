@@ -171,6 +171,16 @@ CREATE TABLE species_name (
   PRIMARY KEY (species_id, name)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE species_image (
+  species_id  TEXT PRIMARY KEY REFERENCES species,
+  url         TEXT NOT NULL,
+  page_url    TEXT NOT NULL,                        -- link to it wherever the photo is shown
+  artist      TEXT NOT NULL,                        -- always shown with the photo, beside its licence
+  license     TEXT NOT NULL,
+  license_url TEXT,
+  source_id   TEXT NOT NULL REFERENCES source
+) STRICT;
+
 CREATE TABLE park_species (
   park_id      TEXT NOT NULL REFERENCES park,
   species_id   TEXT NOT NULL REFERENCES species,

@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "sync:nps": "npm run sync:nps -w @parks/core",
+    "sync:pictures": "npm run sync:pictures -w @parks/core",
     "build:facts": "npm run build:facts -w @parks/core",
     "test": "npm run test -w @parks/core",
     "typecheck": "npm run typecheck -w @parks/core",

@@ -12,6 +12,9 @@ Then open http://localhost:4173/prototypes/tree-of-life/
 It will move into `apps/web` when the site exists. `packages/core/src/facts/life.ts` prepares its data.
 
 - Photos come from NPS and need the import (`npm run sync:nps`). Without it the page works and shows no photo.
+- Species photos need `npm run sync:pictures`. Each is shown with its author and licence, which the licences require.
+- **Finds stay in this browser** (`localStorage`), as the same `member`, `visit` and `sighting` records the site will use. "Keep a copy" saves them to a file. That file has nicknames in it: never commit one.
+- The badge rules are in `packages/core/src/family/journal.ts`. `npm run build:life` turns them into JavaScript for this page.
 - "Read it to me" uses the browser's own voice.
 - Branches share the circle by the square root of their size, so small groups stay visible. The counts beside the branch names are the true sizes.
 - "On no other park's list" compares common names where there is one, because parks file one animal under different scientific names.

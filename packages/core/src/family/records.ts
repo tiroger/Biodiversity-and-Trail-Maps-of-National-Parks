@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AGE_BAND } from "../vocab.ts";
+import { AGE_BAND, LIFE_GROUPS } from "../vocab.ts";
 
 /**
  * Family records, stored in DynamoDB and private to the family. Park, trail,
@@ -24,6 +24,9 @@ export const Member = z.object({
   /** The only name stored. No surname, birthday or email belongs here. */
   nickname: z.string().min(1).max(40),
   age_band: z.enum(AGE_BAND),
+  /** A drawing, so a child who cannot read yet can find their own profile. */
+  picture: z.enum(LIFE_GROUPS),
+  read_aloud: z.boolean(),
   /** Cognito subject. Null for a child, who has a profile but no login. */
   login_id: z.string().nullable(),
 });

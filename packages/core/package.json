@@ -8,6 +8,7 @@
   },
   "scripts": {
     "sync:nps": "node --env-file-if-exists=../../.env src/facts/sync-nps.ts",
+    "sync:pictures": "node src/facts/build.ts && node src/facts/sync-pictures.ts",
     "build:facts": "node src/facts/build.ts",
     "build:life": "node src/facts/export-life.ts",
     "test": "vitest run",

@@ -28,6 +28,10 @@ export const SPECIES_CATEGORY = [
 ] as const;
 export type SpeciesCategory = (typeof SPECIES_CATEGORY)[number];
 
+/** The branches children see on the tree of life. Also used as profile pictures. */
+export const LIFE_GROUPS = ["fish", "birds", "mammals", "reptiles", "insects", "small", "plants", "fungi"] as const;
+export type LifeGroup = (typeof LIFE_GROUPS)[number];
+
 export const DIFFICULTY = ["easy", "moderate", "hard", "unknown"] as const;
 export const MONTH_RATING = ["best", "good", "poor", "unknown"] as const;
 /** "part" means open for only some of the month. */
