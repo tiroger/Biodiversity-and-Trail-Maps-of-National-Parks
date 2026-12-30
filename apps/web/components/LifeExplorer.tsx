@@ -168,7 +168,7 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
 
         {tree && <Deck key={parkId} tree={tree} found={found} onOpen={show} onSaw={saw} />}
         <div className="life-foot">
-          <p>These lists come from the National Park Service, as of {dayName(listsFrom)}. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
+          <p>Species lists as of {dayName(listsFrom)}. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
           {tree && <WholeList key={parkId} tree={tree} />}
         </div>
       </div>

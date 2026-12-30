@@ -81,7 +81,7 @@ export default async function ParkPage({ params }: Props) {
             {park.profile.weather && <div><dt>Weather</dt><dd><p>{park.profile.weather}</p></dd></div>}
           </dl>
           {site && <p><a href={site} target="_blank" rel="noreferrer">{name} on nps.gov</a></p>}
-          {park.nps_checked_on && <p className="soft">These facts are from the National Park Service, checked on {dayName(park.nps_checked_on)}.</p>}
+          {park.nps_checked_on && <p className="soft">Facts checked on {dayName(park.nps_checked_on)}.</p>}
         </section>
       )}
 
