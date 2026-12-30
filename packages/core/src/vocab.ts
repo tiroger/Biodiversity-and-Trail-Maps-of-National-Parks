@@ -30,6 +30,14 @@ export type SpeciesCategory = (typeof SPECIES_CATEGORY)[number];
 
 export const DIFFICULTY = ["easy", "moderate", "hard", "unknown"] as const;
 export const MONTH_RATING = ["best", "good", "poor", "unknown"] as const;
-export const OPEN_STATUS = ["open", "closed", "unknown"] as const;
+/** "part" means open for only some of the month. */
+export const OPEN_STATUS = ["open", "part", "closed", "unknown"] as const;
+export type OpenStatus = (typeof OPEN_STATUS)[number];
 
-export const AGE_BAND = ["under_5", "5_to_8", "9_to_12", "13_to_17", "adult"] as const;
+/** Where a timed-entry reservation applies. NPS never says "none needed", so there is no "no". */
+export const TIMED_ENTRY = ["whole_park", "some_places", "unknown"] as const;
+export type TimedEntry = (typeof TIMED_ENTRY)[number];
+
+export const SEASON = ["Winter", "Spring", "Summer", "Fall"] as const;
+
+export const AGE_BAND = ["under_5", "5_to_7", "8_to_10", "11_to_13", "14_to_17", "adult"] as const;

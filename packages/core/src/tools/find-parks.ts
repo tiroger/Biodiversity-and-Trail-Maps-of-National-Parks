@@ -2,7 +2,7 @@ import type { SQLInputValue } from "node:sqlite";
 import { z } from "zod";
 
 import { ofType } from "../family/records.ts";
-import { TRI_STATE } from "../vocab.ts";
+import { TIMED_ENTRY } from "../vocab.ts";
 import { ToolInputError, all, defineTool, milesBetween, resolveMember, resolvePark, sourcesFor, visitedParkIds } from "./shared.ts";
 
 const month = z.int().min(1).max(12);
@@ -21,9 +21,9 @@ export const findParks = defineTool({
     max_miles: z.number().positive().optional().describe("Largest straight-line distance."),
     activity: z.string().optional().describe("An NPS activity, e.g. Stargazing or Biking."),
     max_vehicle_fee_usd: z.number().nonnegative().optional(),
-    reservation_required: z.enum(TRI_STATE).optional(),
+    timed_entry: z.enum(TIMED_ENTRY).optional().describe("Where a timed-entry reservation is needed. unknown means NPS lists none, which is not a promise."),
     good_in_month: month.optional().describe("Month, 1 to 12, rated best or good for a visit."),
-    camping_open_in_month: month.optional().describe("Month, 1 to 12, with at least one campground known to be open."),
+    camping_open_in_month: month.optional().describe("Month, 1 to 12, with at least one campground known to be open for all or part of it."),
     easy_trail: z.boolean().optional().describe("true to require at least one trail rated easy."),
     max_trail_miles: z.number().positive().optional().describe("With easy_trail, the longest the easy trail may be."),
     sort: z.enum(["name", "distance", "acres", "established"]).default("name"),
@@ -51,17 +51,16 @@ export const findParks = defineTool({
       filter("f.vehicle_fee_usd <= ?", input.max_vehicle_fee_usd);
       missing("SELECT 1 FROM park_profile f WHERE f.park_id = p.park_id AND f.vehicle_fee_usd IS NOT NULL", "vehicle fee");
     }
-    if (input.reservation_required) {
-      filter("coalesce(f.reservation_required, 'unknown') = ?", input.reservation_required);
-      if (input.reservation_required !== "unknown") missing("SELECT 1 FROM park_profile f WHERE f.park_id = p.park_id AND f.reservation_required <> 'unknown'", "confirmed reservation");
-    }
+    if (input.timed_entry) filter("coalesce(f.timed_entry, 'unknown') = ?", input.timed_entry);
     if (input.good_in_month) {
       filter("EXISTS (SELECT 1 FROM park_month m WHERE m.park_id = p.park_id AND m.month = ? AND m.rating IN ('best', 'good'))", input.good_in_month);
       missing("SELECT 1 FROM park_month m WHERE m.park_id = p.park_id AND m.rating <> 'unknown'", "best-month");
     }
     if (input.camping_open_in_month) {
-      filter("EXISTS (SELECT 1 FROM campground c JOIN campground_month cm USING (campground_id) WHERE c.park_id = p.park_id AND cm.month = ? AND cm.status = 'open')", input.camping_open_in_month);
-      missing("SELECT 1 FROM campground c JOIN campground_month cm USING (campground_id) WHERE c.park_id = p.park_id AND cm.status <> 'unknown'", "campground season");
+      filter("EXISTS (SELECT 1 FROM campground c JOIN campground_month cm USING (campground_id) WHERE c.park_id = p.park_id AND cm.month = ? AND cm.status IN ('open', 'part'))", input.camping_open_in_month);
+      // One open campground settles it; otherwise every campground must be known to be closed.
+      missing(`SELECT 1 FROM campground c JOIN campground_month cm USING (campground_id) WHERE c.park_id = p.park_id AND cm.month = ${input.camping_open_in_month}
+                GROUP BY c.park_id HAVING max(cm.status IN ('open', 'part')) OR NOT max(cm.status = 'unknown')`, "clear campground season");
     }
     if (input.max_trail_miles !== undefined && !input.easy_trail) throw new ToolInputError("max_trail_miles needs easy_trail: true.");
     if (input.easy_trail) {
@@ -69,10 +68,10 @@ export const findParks = defineTool({
       missing("SELECT 1 FROM trail t WHERE t.park_id = p.park_id AND t.difficulty <> 'unknown'", "trail difficulty");
     }
 
-    type Row = { park_id: string; name: string; states: string; latitude: number; longitude: number; acres: number; established_on: string; vehicle_fee_usd: number | null; reservation_required: string | null; profile_source: string | null };
+    type Row = { park_id: string; name: string; states: string; latitude: number; longitude: number; acres: number; established_on: string; vehicle_fee_usd: number | null; timed_entry: string | null; profile_source: string | null };
     let rows = all<Row>(facts,
       `SELECT p.park_id, p.name, (SELECT group_concat(state, ', ') FROM park_state s WHERE s.park_id = p.park_id) states,
-              p.latitude, p.longitude, p.acres, p.established_on, f.vehicle_fee_usd, f.reservation_required, f.source_id profile_source
+              p.latitude, p.longitude, p.acres, p.established_on, f.vehicle_fee_usd, f.timed_entry, f.source_id profile_source
          FROM park p LEFT JOIN park_profile f USING (park_id)
         ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY p.name`, ...params);
 
@@ -92,7 +91,7 @@ export const findParks = defineTool({
       if (profile_source) sources.add(profile_source);
       return {
         ...row,
-        reservation_required: row.reservation_required ?? "unknown",
+        timed_entry: row.timed_entry ?? "unknown",
         visited: visited.has(row.park_id),
         on_wishlist: wished.has(row.park_id),
         straight_line_miles: origin ? Math.round(milesBetween(origin, { latitude, longitude })) : null,

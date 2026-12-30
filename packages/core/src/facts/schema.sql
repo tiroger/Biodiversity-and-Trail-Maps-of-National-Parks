@@ -38,8 +38,8 @@ CREATE TABLE park_profile (
   weather              TEXT,
   url                  TEXT NOT NULL,
   vehicle_fee_usd      REAL,                        -- NULL means NPS lists no private-vehicle fee, not "free"
-  reservation_required TEXT NOT NULL CHECK (reservation_required IN ('yes','no','unknown')),
-  reservation_note     TEXT,
+  timed_entry          TEXT NOT NULL CHECK (timed_entry IN ('whole_park','some_places','unknown')),
+  timed_entry_note     TEXT,
   source_id            TEXT NOT NULL REFERENCES source
 ) STRICT;
 
@@ -68,6 +68,7 @@ CREATE TABLE park_image (
   alt_text  TEXT NOT NULL,
   caption   TEXT,
   credit    TEXT NOT NULL,                          -- always shown with the image
+  nps_photo INTEGER NOT NULL CHECK (nps_photo IN (0, 1)), -- 0: an outside photographer; check permission before publishing
   source_id TEXT NOT NULL REFERENCES source,
   PRIMARY KEY (park_id, position)
 ) STRICT, WITHOUT ROWID;
@@ -85,9 +86,14 @@ CREATE TABLE campground (
   campground_id        TEXT PRIMARY KEY,
   park_id              TEXT NOT NULL REFERENCES park,
   name                 TEXT NOT NULL,
+  description          TEXT,
+  latitude             REAL,
+  longitude            REAL,
   sites_total          INTEGER,
-  reservation_required TEXT NOT NULL CHECK (reservation_required IN ('yes','no','unknown')),
+  sites_reservable     INTEGER,
+  sites_first_come     INTEGER,
   reservation_url      TEXT,
+  season_note          TEXT,                        -- NPS's own words, shown beside the months
   potable_water        TEXT NOT NULL CHECK (potable_water IN ('yes','no','unknown')),
   showers              TEXT NOT NULL CHECK (showers IN ('yes','no','unknown')),
   source_id            TEXT NOT NULL REFERENCES source
@@ -97,7 +103,7 @@ CREATE INDEX campground_park ON campground (park_id);
 CREATE TABLE campground_month (
   campground_id TEXT NOT NULL REFERENCES campground,
   month         INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
-  status        TEXT NOT NULL CHECK (status IN ('open','closed','unknown')),
+  status        TEXT NOT NULL CHECK (status IN ('open','part','closed','unknown')),
   PRIMARY KEY (campground_id, month)
 ) STRICT, WITHOUT ROWID;
 
@@ -113,17 +119,42 @@ CREATE TABLE trail (
 ) STRICT;
 CREATE INDEX trail_park ON trail (park_id);
 
+CREATE TABLE thing_to_do (
+  thing_id             TEXT PRIMARY KEY,
+  title                TEXT NOT NULL,
+  summary              TEXT NOT NULL,
+  url                  TEXT NOT NULL,
+  minutes_min          INTEGER,
+  minutes_max          INTEGER,
+  pets_allowed         TEXT NOT NULL CHECK (pets_allowed IN ('yes','no')),
+  reservation_required TEXT NOT NULL CHECK (reservation_required IN ('yes','no')),
+  source_id            TEXT NOT NULL REFERENCES source
+) STRICT;
+
+CREATE TABLE thing_park (
+  thing_id TEXT NOT NULL REFERENCES thing_to_do,
+  park_id  TEXT NOT NULL REFERENCES park,
+  PRIMARY KEY (park_id, thing_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE thing_tag (
+  thing_id TEXT NOT NULL REFERENCES thing_to_do,
+  kind     TEXT NOT NULL CHECK (kind IN ('activity','season')),
+  value    TEXT NOT NULL,
+  PRIMARY KEY (thing_id, kind, value)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE alert (
-  alert_id    TEXT PRIMARY KEY,
+  alert_id    TEXT NOT NULL,
   park_id     TEXT NOT NULL REFERENCES park,
   category    TEXT NOT NULL,
   title       TEXT NOT NULL,
   description TEXT NOT NULL,
   url         TEXT,
-  posted_on   TEXT,
-  source_id   TEXT NOT NULL REFERENCES source
-) STRICT;
-CREATE INDEX alert_park ON alert (park_id);
+  indexed_on  TEXT,
+  source_id   TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (park_id, alert_id)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE species (
   species_id      TEXT PRIMARY KEY,                 -- slug of the scientific name

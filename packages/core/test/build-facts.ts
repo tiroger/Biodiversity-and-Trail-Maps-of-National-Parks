@@ -6,8 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import { buildFacts } from "../src/facts/database.ts";
 
 /**
- * Real parks, species and three real NPS records, plus invented campgrounds,
- * trails and seasons. The invented rows test the schema and tools only; they
+ * Real parks, species and a small real NPS download, plus invented trails,
+ * seasons and four campgrounds. The invented rows test the schema and tools only; they
  * are never part of a real build.
  */
 const INVENTED = `
@@ -18,13 +18,13 @@ const INVENTED = `
     ('arch-window', 'arch', 'Window Path', 2.0, 150, 'easy', 'yes', 'test'),
     ('blca-rim', 'blca', 'Inner Rim', 4.5, 1800, 'hard', 'no', 'test');
   INSERT INTO campground VALUES
-    ('grsa-dunes', 'grsa', 'Dunes Camp', 80, 'yes', NULL, 'yes', 'no', 'test'),
-    ('romo-pines', 'romo', 'Pines Camp', 50, 'yes', NULL, 'yes', 'no', 'test'),
-    ('arch-rock', 'arch', 'Rock Camp', 50, 'yes', NULL, 'yes', 'no', 'test'),
-    ('blca-south', 'blca', 'South Camp', 40, 'no', NULL, 'unknown', 'no', 'test');
+    ('grsa-dunes', 'grsa', 'Dunes Camp', NULL, NULL, NULL, 80, NULL, NULL, NULL, NULL, 'yes', 'no', 'test'),
+    ('romo-pines', 'romo', 'Pines Camp', NULL, NULL, NULL, 50, NULL, NULL, NULL, NULL, 'yes', 'no', 'test'),
+    ('arch-rock', 'arch', 'Rock Camp', NULL, NULL, NULL, 50, NULL, NULL, NULL, NULL, 'yes', 'no', 'test'),
+    ('blca-south', 'blca', 'South Camp', NULL, NULL, NULL, 40, NULL, NULL, NULL, NULL, 'unknown', 'no', 'test');
   INSERT INTO campground_month
     SELECT c.campground_id, m.value, CASE WHEN c.campground_id = 'romo-pines' AND m.value NOT BETWEEN 6 AND 9 THEN 'closed' ELSE 'open' END
-      FROM campground c, json_each('[1,2,3,4,5,6,7,8,9,10,11,12]') m;
+      FROM campground c, json_each('[1,2,3,4,5,6,7,8,9,10,11,12]') m WHERE c.source_id = 'test';
   INSERT INTO park_month VALUES ('arch', 4, 'best', 'Mild days', 'test'), ('grsa', 5, 'good', NULL, 'test'), ('arch', 7, 'poor', 'Heat', 'test');
 `;
 
@@ -35,8 +35,7 @@ declare module "vitest" {
 export default function setup({ provide }: { provide: (key: "factsPath", value: string) => void }) {
   const directory = mkdtempSync(join(tmpdir(), "park-facts-"));
   const path = join(directory, "facts.sqlite");
-  const { data } = JSON.parse(readFileSync(new URL("fixtures/nps-parks.json", import.meta.url), "utf8"));
-  buildFacts(path, { npsParks: data, npsFetchedOn: "2026-12-30" });
+  buildFacts(path, JSON.parse(readFileSync(new URL("fixtures/nps.json", import.meta.url), "utf8")));
   const db = new DatabaseSync(path);
   db.exec("PRAGMA foreign_keys = ON");
   db.exec(INVENTED);

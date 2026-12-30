@@ -3,8 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 
 import { parse } from "csv-parse/sync";
 
-import type { NpsPark } from "./nps.ts";
-import { toProfile } from "./nps.ts";
+import type { NpsSnapshot } from "./nps.ts";
+import { durationMinutes, isKingsCanyon, openMonths, siteCount, toProfile, yesNo } from "./nps.ts";
 import type { SpeciesRow } from "./species.ts";
 import { mostCommon, parseSpecies, speciesId, strongerRecord } from "./species.ts";
 
@@ -23,6 +23,9 @@ export const PARKS_WITHOUT_SPECIES = ["chir", "indu", "jeff", "neri", "npsa", "v
 export type BuildReport = {
   parks: number;
   profiles: number;
+  campgrounds: number;
+  alerts: number;
+  thingsToDo: number;
   species: number;
   parkSpecies: number;
   present: number;
@@ -36,14 +39,19 @@ export function openFacts(path: string): DatabaseSync {
 }
 
 /** Builds the whole facts database, or throws and leaves nothing usable behind. */
-export function buildFacts(path: string, options: { npsParks?: NpsPark[]; npsFetchedOn?: string } = {}): BuildReport {
+export function buildFacts(path: string, nps?: NpsSnapshot): BuildReport {
   const db = new DatabaseSync(path);
   try {
     db.exec(readFileSync(PATHS.schema, "utf8"));
     db.exec("BEGIN");
-    addSources(db, options.npsFetchedOn);
+    addSources(db, nps?.fetched_on);
     addParks(db);
-    if (options.npsParks) addProfiles(db, options.npsParks);
+    if (nps) {
+      addProfiles(db, nps.parks);
+      addCampgrounds(db, nps.campgrounds);
+      addAlerts(db, nps.alerts);
+      addThingsToDo(db, nps.thingstodo);
+    }
     const counts = addSpecies(db);
     db.exec("COMMIT");
     const report = { ...totals(db), ...counts };
@@ -81,22 +89,71 @@ function addParks(db: DatabaseSync): void {
 }
 
 /** Sequoia and Kings Canyon share one NPS record, so both parks receive it. */
-function addProfiles(db: DatabaseSync, records: NpsPark[]): void {
-  const parkIds = db.prepare("SELECT park_id FROM park WHERE nps_api_code = ?");
+function addProfiles(db: DatabaseSync, records: NpsSnapshot["parks"]): void {
   const profile = db.prepare("INSERT INTO park_profile VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'nps-api')");
   const fee = db.prepare("INSERT INTO park_fee VALUES (?, ?, ?, ?, ?, 'nps-api')");
   const activity = db.prepare("INSERT INTO park_activity VALUES (?, ?, 'nps-api')");
-  const image = db.prepare("INSERT INTO park_image VALUES (?, ?, ?, ?, ?, ?, ?, 'nps-api')");
+  const image = db.prepare("INSERT INTO park_image VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'nps-api')");
   for (const record of records) {
     const p = toProfile(record);
-    const ids = parkIds.all(p.npsApiCode) as { park_id: string }[];
-    if (!ids.length) throw new Error(`NPS record "${p.npsApiCode}" matches no park`);
-    for (const { park_id } of ids) {
-      profile.run(park_id, p.summary, p.description, p.weather, p.url, p.vehicleFeeUsd, p.reservationRequired, p.reservationNote);
+    for (const park_id of parksForCode(db, p.npsApiCode)) {
+      profile.run(park_id, p.summary, p.description, p.weather, p.url, p.vehicleFeeUsd, p.timedEntry, p.timedEntryNote);
       p.fees.forEach((f, i) => fee.run(park_id, i, f.title, f.amountUsd, f.description));
       p.activities.forEach((name) => activity.run(park_id, name));
-      p.images.forEach((img, i) => image.run(park_id, i, img.url, img.title, img.altText, img.caption, img.credit));
+      p.images.forEach((img, i) => image.run(park_id, i, img.url, img.title, img.altText, img.caption, img.credit, Number(img.npsPhoto)));
     }
+  }
+}
+
+function parksForCode(db: DatabaseSync, code: string): string[] {
+  const ids = (db.prepare("SELECT park_id FROM park WHERE nps_api_code = ? ORDER BY park_id").all(code) as { park_id: string }[]).map((row) => row.park_id);
+  if (!ids.length) throw new Error(`NPS code "${code}" matches no park`);
+  return ids;
+}
+
+function addCampgrounds(db: DatabaseSync, records: NpsSnapshot["campgrounds"]): void {
+  const campground = db.prepare("INSERT INTO campground VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nps-api')");
+  const month = db.prepare("INSERT INTO campground_month VALUES (?, ?, ?)");
+  for (const record of records) {
+    const id = record.id.toLowerCase();
+    const latitude = record.latitude ? Number(record.latitude) : null;
+    const longitude = record.longitude ? Number(record.longitude) : null;
+    let [parkId] = parksForCode(db, record.parkCode);
+    if (record.parkCode === "seki") {
+      if (latitude === null) throw new Error(`${record.name}: needs a position to tell Sequoia from Kings Canyon`);
+      parkId = isKingsCanyon(latitude) ? "kica" : "sequ";
+    }
+    campground.run(
+      id, parkId!, record.name, record.description.trim() || null, latitude, longitude,
+      siteCount(record.campsites.totalSites), siteCount(record.numberOfSitesReservable), siteCount(record.numberOfSitesFirstComeFirstServe),
+      record.reservationUrl || null, record.operatingHours[0]?.description.trim() || null,
+      yesNo(record.amenities.potableWater), yesNo(record.amenities.showers),
+    );
+    openMonths(record).forEach((status, index) => month.run(id, index + 1, status));
+  }
+}
+
+function addAlerts(db: DatabaseSync, records: NpsSnapshot["alerts"]): void {
+  const alert = db.prepare("INSERT INTO alert VALUES (?, ?, ?, ?, ?, ?, ?, 'nps-api')");
+  for (const record of records) for (const parkId of parksForCode(db, record.parkCode)) {
+    alert.run(record.id.toLowerCase(), parkId, record.category, record.title, record.description, record.url || null, record.lastIndexedDate.slice(0, 10) || null);
+  }
+}
+
+function addThingsToDo(db: DatabaseSync, records: NpsSnapshot["thingstodo"]): void {
+  const thing = db.prepare("INSERT INTO thing_to_do VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'nps-api')");
+  const place = db.prepare("INSERT OR IGNORE INTO thing_park VALUES (?, ?)");
+  const tag = db.prepare("INSERT OR IGNORE INTO thing_tag VALUES (?, ?, ?)");
+  const known = new Set(npsApiCodes());
+  for (const record of records) {
+    const id = record.id.toLowerCase();
+    const minutes = durationMinutes(record.duration);
+    thing.run(id, record.title, record.shortDescription.trim(), record.url, minutes?.[0] ?? null, minutes?.[1] ?? null,
+      record.arePetsPermitted === "true" ? "yes" : "no", record.isReservationRequired === "true" ? "yes" : "no");
+    // Some activities also belong to sites that are not national parks.
+    for (const { parkCode } of record.relatedParks) if (known.has(parkCode)) for (const parkId of parksForCode(db, parkCode)) place.run(id, parkId);
+    for (const { name } of record.activities) tag.run(id, "activity", name);
+    for (const season of record.season ?? []) tag.run(id, "season", season);
   }
 }
 
@@ -155,6 +212,9 @@ function totals(db: DatabaseSync) {
   return {
     parks: count(db, "SELECT count(*) n FROM park"),
     profiles: count(db, "SELECT count(*) n FROM park_profile"),
+    campgrounds: count(db, "SELECT count(*) n FROM campground"),
+    alerts: count(db, "SELECT count(DISTINCT alert_id) n FROM alert"),
+    thingsToDo: count(db, "SELECT count(*) n FROM thing_to_do"),
     species: count(db, "SELECT count(*) n FROM species"),
     parkSpecies: count(db, "SELECT count(*) n FROM park_species"),
     present: count(db, "SELECT count(*) n FROM park_species WHERE presence = 'present'"),

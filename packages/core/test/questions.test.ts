@@ -31,7 +31,7 @@ describe("planning", () => {
   it("Which parks within 400 miles have an easy hike and open camping in April?", async () => {
     const result = await ask("find_parks", { max_miles: 400, easy_trail: true, camping_open_in_month: 4 });
     expect(ids(result)).toEqual(["arch", "grsa"]);
-    expect(result.notes).toContain("60 of 64 parks have no campground season data and could not match.");
+    expect(result.notes).toContain("55 of 64 parks have no clear campground season data and could not match.");
   });
   it("Which park we haven't visited is closest to home?", async () => {
     expect(ids(await ask("find_parks", { visited: false, sort: "distance", limit: 1 }))).toEqual(["romo"]);
@@ -44,18 +44,29 @@ describe("planning", () => {
   });
   it("Do we need a reservation for Acadia?", async () => {
     const { park, sources } = await ask("park_details", { park: "Acadia" });
-    expect(park.reservation_required).toBe("yes");
-    expect(park.reservation_note).toMatch(/Timed Entry/);
+    expect(park.timed_entry).toBe("some_places"); // Only the Cadillac summit road.
+    expect(park.timed_entry_note).toMatch(/not required for any other areas/);
     expect(sources).toContainEqual({ source_id: "nps-api", name: "National Park Service", fetched_on: "2026-12-30" });
   });
   it("Is Chiricahua free? (NPS lists no fee, which is not the same as free)", async () => {
     const { park } = await ask("park_details", { park: "chir" });
-    expect(park).toMatchObject({ vehicle_fee_usd: null, reservation_required: "unknown" });
+    expect(park).toMatchObject({ vehicle_fee_usd: null, timed_entry: "unknown" });
   });
   it("Where can we stargaze for $35 a car or less?", async () => {
     const result = await ask("find_parks", { activity: "stargazing", max_vehicle_fee_usd: 35 });
     expect(ids(result)).toEqual(["acad", "kica", "sequ"]);
     expect(result.notes).toHaveLength(2);
+  });
+  it("When is camping open at Sequoia? (its campgrounds share an NPS code with Kings Canyon)", async () => {
+    const { campgrounds } = await ask("park_details", { park: "Sequoia", sections: ["campgrounds"] });
+    expect(campgrounds).toHaveLength(1);
+    expect(campgrounds[0]).toMatchObject({ name: "Lodgepole Campground", open_months: "6,7,8,9,10", part_open_months: "5,11", unknown_months: null });
+  });
+  it("What short hikes can we do in Acadia with the dog?", async () => {
+    const result = await ask("find_things_to_do", { park: "Acadia", activity: "hiking", max_minutes: 60, pets: true });
+    expect(result.total).toBeGreaterThan(0);
+    expect(result.things.every((thing: any) => thing.minutes_max <= 60 && thing.pets_allowed === "yes")).toBe(true);
+    expect(result.notes[0]).toMatch(/NPS gives no length/);
   });
   it("Which parks are good in April?", async () => {
     expect(ids(await ask("find_parks", { good_in_month: 4 }))).toEqual(["arch"]);

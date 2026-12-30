@@ -1,7 +1,7 @@
 import { inject, describe, expect, it } from "vitest";
 
 import { openFacts } from "../src/facts/database.ts";
-import { summarise, toProfile } from "../src/facts/nps.ts";
+import { durationMinutes, openMonths, summarise, toProfile, yesNo } from "../src/facts/nps.ts";
 import { parseSpecies, repairShift, speciesId } from "../src/facts/species.ts";
 
 const db = openFacts(inject("factsPath"));
@@ -48,12 +48,58 @@ describe("species import", () => {
 describe("NPS import", () => {
   const park = { parkCode: "test", url: "https://example.com", description: "One. Two.", weatherInfo: "", activities: [], images: [] };
   it("does not treat a missing reservation line as 'no reservation needed'", () => {
-    expect(toProfile({ ...park, entranceFees: [] })).toMatchObject({ reservationRequired: "unknown", vehicleFeeUsd: null });
+    expect(toProfile({ ...park, entranceFees: [] })).toMatchObject({ timedEntry: "unknown", vehicleFeeUsd: null });
   });
   it("rejects a fee it cannot read", () => {
     expect(() => toProfile({ ...park, entranceFees: [{ cost: "", title: "Entrance - Private Vehicle", description: "" }] })).toThrow("bad fee");
   });
+  it("says a reservation covers the whole park only when NPS does", () => {
+    const line = (where: string) => ({ ...park, entranceFees: [{ cost: "2.00", title: `Timed Entry Reservation - ${where}`, description: "" }] });
+    expect(toProfile(line("Park")).timedEntry).toBe("whole_park");
+    expect(toProfile(line("Location")).timedEntry).toBe("some_places");
+  });
+  it("marks photos by outside photographers", () => {
+    const image = { url: "https://example.com/a.jpg", title: "", altText: "", caption: "" };
+    const { images } = toProfile({ ...park, entranceFees: [], images: [{ ...image, credit: "NPS / A. Ranger" }, { ...image, credit: "A. Friend" }, { ...image, credit: "" }] });
+    expect(images.map((entry) => entry.npsPhoto)).toEqual([true, false, false]);
+  });
+  it("puts shared campgrounds in one park and shared alerts in both", () => {
+    const parkOf = db.prepare("SELECT park_id FROM campground WHERE name = ?");
+    expect(parkOf.get("Lodgepole Campground")).toEqual({ park_id: "sequ" });
+    expect(parkOf.get("Azalea Campground")).toEqual({ park_id: "kica" });
+    expect(get("SELECT count(*) n, count(DISTINCT alert_id) alerts FROM alert")).toEqual({ n: 2, alerts: 1 });
+  });
+  it("reads an unlisted amenity as unknown", () => {
+    expect([[], ["Yes - seasonal"], ["No water"], ["Water", " but not potable"], ["None"], ["Hot - Seasonal"]].map(yesNo))
+      .toEqual(["unknown", "yes", "no", "no", "no", "yes"]);
+  });
+  it("reads activity lengths", () => {
+    expect(["1-2 Hours", "45-90 Minutes", "1 Day", "", undefined].map(durationMinutes)).toEqual([[60, 120], [45, 90], [1440, 1440], null, null]);
+  });
   it("summarises in whole sentences", () => {
     expect(summarise(`First. ${"Long words ".repeat(40)}end.`)).toBe("First.");
+  });
+});
+
+describe("campground months", () => {
+  const week = (hours: string) => Object.fromEntries(["monday", "tuesday", "sunday"].map((day) => [day, hours]));
+  const months = (usual: string, exceptions: [name: string, start: string, end: string, hours: string | null][], description = "") =>
+    openMonths({ operatingHours: [{ description, standardHours: week(usual),
+      exceptions: exceptions.map(([name, startDate, endDate, hours]) => ({ name, startDate, endDate, exceptionHours: hours ? week(hours) : {} })) }] });
+
+  it("repeats a dated winter closure every year", () => {
+    expect(months("All Day", [["Winter Closure", "2026-11-16", "2027-03-31", "Closed"]]))
+      .toEqual(["closed", "closed", "closed", ...Array(7).fill("open"), "part", "closed"]);
+  });
+  it("opens a usually closed campground for its season", () => {
+    expect(months("Closed", [["Summer", "2027-06-01", "2027-08-31", "All Day"]]).indexOf("open")).toBe(5);
+  });
+  it("does not turn a flood into a yearly closure", () => {
+    expect(new Set(months("All Day", [["CLOSED for flooding", "2026-12-01", "2026-12-31", "Closed"]]))).toEqual(new Set(["open", "unknown"]));
+  });
+  it("does not guess when only the text mentions a season", () => {
+    expect(new Set(months("All Day", [], "Closed in winter."))).toEqual(new Set(["unknown"]));
+    expect(new Set(months("Closed", []))).toEqual(new Set(["unknown"]));
+    expect(new Set(openMonths({ operatingHours: [] }))).toEqual(new Set(["unknown"]));
   });
 });

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { familyHistory } from "./family-history.ts";
 import { findParks } from "./find-parks.ts";
+import { findThingsToDo } from "./find-things-to-do.ts";
 import { parkDetails } from "./park-details.ts";
 import { proposeTrip } from "./propose-trip.ts";
 import { searchSpecies } from "./search-species.ts";
@@ -10,7 +11,7 @@ import { ToolInputError } from "./shared.ts";
 
 export type { ToolContext, ToolResult } from "./shared.ts";
 
-const TOOLS: Tool<any>[] = [findParks, parkDetails, searchSpecies, familyHistory, proposeTrip];
+const TOOLS: Tool<any>[] = [findParks, parkDetails, findThingsToDo, searchSpecies, familyHistory, proposeTrip];
 
 /** Tool definitions in the shape the Claude Messages API takes. */
 export const toolDefinitions = TOOLS.map((tool) => {
