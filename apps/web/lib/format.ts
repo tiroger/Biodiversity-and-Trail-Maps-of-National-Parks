@@ -1,0 +1,42 @@
+export const shortName = (name: string) => name.replace(/^National Park of /, "").replace(/ National Park( and Preserve)?$/, "");
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const STATES: Record<string, string> = {
+  AK: "Alaska", AR: "Arkansas", AS: "American Samoa", AZ: "Arizona", CA: "California", CO: "Colorado", FL: "Florida", HI: "Hawaii",
+  ID: "Idaho", IN: "Indiana", KY: "Kentucky", ME: "Maine", MI: "Michigan", MN: "Minnesota", MO: "Missouri", MT: "Montana",
+  NC: "North Carolina", ND: "North Dakota", NM: "New Mexico", NV: "Nevada", OH: "Ohio", OR: "Oregon", SC: "South Carolina",
+  SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VA: "Virginia", VI: "U.S. Virgin Islands", WA: "Washington",
+  WV: "West Virginia", WY: "Wyoming",
+};
+const list = new Intl.ListFormat("en", { type: "conjunction" });
+export const stateNames = (codes: string[]) => list.format(codes.map((code) => STATES[code] ?? code).sort());
+
+export function area(acres: number): string {
+  const miles = acres / 640;
+  return miles < 1 ? `${Math.round(acres).toLocaleString("en-US")} acres` : `${Math.round(miles).toLocaleString("en-US")} square mile${Math.round(miles) === 1 ? "" : "s"}`;
+}
+
+const long = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+export const dayName = (day: string) => long.format(new Date(`${day}T00:00:00Z`));
+/** Today where the visitor is, not in UTC. */
+export const today = () => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
+
+export function duration(min: number | null, max: number | null): string | null {
+  if (min === null || max === null) return null;
+  const unit = max >= 1440 ? 1440 : max > 90 ? 60 : 1;
+  const name = { 1440: "day", 60: "hour", 1: "minute" }[unit];
+  const show = (value: number) => String(Math.round((value / unit) * 10) / 10);
+  return `${min === max ? show(max) : `${show(min)} to ${show(max)}`} ${name}${max / unit === 1 ? "" : "s"}`;
+}
+
+/** NPS resizes its own photos. The originals are several megabytes each. */
+export const npsPhoto = (url: string, width: number, square = false) =>
+  `${url}?width=${width}${square ? `&height=${width}&mode=crop` : ""}&quality=80`;
+export const npsCredit = (credit: string) => `Photo: ${credit.replace(/^NPS Photo( by )?/i, (_, by) => (by ? "NPS / " : "NPS"))}`;
+
+/** One NPS photo for the full-screen viewer. */
+export const npsShot = ({ url, alt, credit }: { url: string; alt: string; credit: string }) =>
+  ({ small: npsPhoto(url, 800), large: npsPhoto(url, 1800), caption: alt, credit: npsCredit(credit) });
+
+/** Links come from outside data, so only web addresses are followed. */
+export const webLink = (url: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
