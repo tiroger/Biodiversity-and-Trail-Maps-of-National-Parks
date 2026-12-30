@@ -1,4 +1,4 @@
-def serges_func():
+def load_parks_data():
 	import pandas as pd
 	import sqlite3, matplotlib
 	from sqlalchemy import create_engine

@@ -1,4 +1,4 @@
-def rogers_func():
+def build_species_tree():
   import pandas as pd
   import json
   df = pd.read_csv('resources/species.csv', low_memory=False)
