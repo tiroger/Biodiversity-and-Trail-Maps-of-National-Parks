@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { GROUPS } from "@/lib/life-names";
 import { journal, type Member, useJournal } from "@/lib/journal";
+import { newId } from "@/lib/new-id";
 import { hush, say } from "@/lib/speak";
 import { Face } from "./Icon";
 
@@ -43,7 +44,7 @@ function ExplorerDialog({ member, members }: { member: Member | null; members: M
         const data = new FormData(event.currentTarget);
         if (aloud && !member?.read_aloud) say("I will read to you.");
         journal.keep({
-          id: member?.id ?? crypto.randomUUID(), nickname: String(data.get("nickname")).trim(), age_band: data.get("age_band") as Member["age_band"],
+          id: member?.id ?? newId(), nickname: String(data.get("nickname")).trim(), age_band: data.get("age_band") as Member["age_band"],
           picture: data.get("picture") as LifeGroup, read_aloud: aloud,
         });
       }}>

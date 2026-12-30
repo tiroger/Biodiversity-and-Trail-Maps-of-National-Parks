@@ -18,6 +18,8 @@ npm run dev               # http://localhost:3000
 | `/life/[id]` | The park's tree of life, and "I saw it!" |
 | `/badges` | Badges, and keeping or loading a copy of the journal |
 
+To use it on tablets at home, run `npm run build`, then `npm run start:home`, and open `http://<this computer's name>.local:3000`. Anyone on the same network can open it. Browsers switch some features off on plain `http` addresses, so test there after using a new one.
+
 - **The journal stays in the browser** (`localStorage`, key `park-journal`) until there are logins. `lib/journal.ts` is the only file that saves it. A copy has nicknames in it: never commit one.
 - A phone and a computer do not share a journal. Neither do two addresses, so finds made in the prototype have to be moved with "Keep a copy" and "Load a copy".
 - `lib/facts.ts` is the only file that reads the database, and it runs only during the build. Run `npm run build:facts` and build again to show new facts.

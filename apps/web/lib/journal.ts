@@ -8,6 +8,7 @@ import { useSyncExternalStore } from "react";
 
 import { today } from "./format";
 import { kindOf, NEEDS_PROTECTION, titleOf } from "./life-names";
+import { newId } from "./new-id";
 import { say } from "./speak";
 import { speciesIn } from "./species";
 
@@ -86,7 +87,6 @@ function save(change: Partial<State>) {
   }
   return count();
 }
-const newId = () => crypto.randomUUID();
 
 /** Runs an action for the current explorer, after asking who is exploring if nobody has said. */
 function asPerson(action: (member: Member) => void) {
