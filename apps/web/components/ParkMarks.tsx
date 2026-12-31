@@ -1,14 +1,16 @@
 "use client";
 
+import { photosOf } from "@parks/core/album";
+import Link from "next/link";
 import { useState } from "react";
 
-import { dayName, today } from "@/lib/format";
+import { count, dayName, today } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
 import { Fold } from "./Fold";
 
 /** Been there, and want to go. */
 export function ParkMarks({ parkId }: { parkId: string }) {
-  const { person, visits, sightings, marks } = useJournal();
+  const { person, visits, sightings, marks, records } = useJournal();
   const [asking, setAsking] = useState(false);
   const [on, setOn] = useState("");
   const here = visits.filter((visit) => visit.park_id === parkId).sort((a, b) => (a.start_on < b.start_on ? 1 : -1));
@@ -29,10 +31,12 @@ export function ParkMarks({ parkId }: { parkId: string }) {
         <ul className="visits">
           {here.map((visit) => {
             const finds = sightings.filter((sighting) => sighting.visit_id === visit.id).length;
+            const photos = photosOf(records, visit.id).length;
             return (
               <li key={visit.id} className="unfold">
                 <span>{person?.nickname} was here on {dayName(visit.start_on)}{visit.end_on !== visit.start_on && ` to ${dayName(visit.end_on)}`}{finds > 0 && `, with ${finds} find${finds === 1 ? "" : "s"}`}</span>
-                {!finds && <button className="quiet" type="button" onClick={() => journal.forgetVisit(visit)}>Remove</button>}
+                {photos > 0 && <Link href={`/album?visit=${visit.id}`}>See your {count(photos, "photo")}</Link>}
+                {!finds && !photos && <button className="quiet" type="button" onClick={() => journal.forgetVisit(visit)}>Remove</button>}
               </li>
             );
           })}

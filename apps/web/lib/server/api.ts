@@ -1,16 +1,18 @@
 import "server-only";
 
-import { SHARED_TYPES, SharedRecord } from "@parks/core/records";
+import { PhotoId, SHARED_TYPES, SharedRecord } from "@parks/core/records";
 import type { Change } from "@parks/core/sync";
 import { z } from "zod";
 
-import { familyHome } from "./family";
+import { familyHome, PICTURE_SIZES } from "./family";
 import { Visit } from "./visit";
 
 const email = z.email().max(200).transform((address) => address.toLowerCase());
 const AskForCode = z.object({ email });
 const SignIn = z.object({ email, code: z.string().regex(/^\d{6,8}$/) });
 const SignOut = z.object({ everywhere: z.boolean() });
+const LeaveOut = z.object({ leave_out: z.array(PhotoId).min(1).max(1000) });
+const Picture = z.object({ id: PhotoId, size: z.enum(PICTURE_SIZES) });
 const Remove = z.object({ remove: z.object({ type: z.enum(SHARED_TYPES), id: z.string().min(1).max(80) }) });
 const Save = z.object({ save: SharedRecord });
 const Changes = z.object({ changes: z.array(z.union([z.object({ save: z.looseObject({ type: z.string(), id: z.string() }) }), Remove])).max(100) });
@@ -53,6 +55,7 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
     if (!asked) return visit.answer({ error: "request" }, 400);
     if (visit.renewTicket) await visit.home.signOut(visit.renewTicket, asked.everywhere);
     visit.dropTickets();
+    visit.forgetPictures();
     return visit.answer({ account: "out" });
   },
 
@@ -80,6 +83,31 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
     }
     await visit.home.write(adult.familyId, good);
     return visit.answer({ account: "in", refused });
+  },
+
+  /** The family's photos on this site. `photos` is null where none are kept. */
+  async "GET /api/album"(visit) {
+    const adult = await visit.signedIn();
+    return visit.answer(adult ? { account: "in", photos: await visit.home.album(adult.familyId)?.list() ?? null } : { account: "out" });
+  },
+
+  async "POST /api/album"(visit) {
+    const adult = await visit.signedIn();
+    if (!adult) return visit.answer({ account: "out" });
+    const sent = await visit.read(LeaveOut);
+    if (!sent) return visit.answer({ error: "photos" }, 400);
+    await visit.home.album(adult.familyId)?.leaveOut(sent.leave_out);
+    return visit.answer({ account: "in" });
+  },
+
+  /** One picture, only for a device where an adult has signed in. */
+  async "GET /api/picture"(visit) {
+    const asked = Picture.safeParse(Object.fromEntries(new URL(visit.request.url).searchParams));
+    if (!asked.success) return visit.answer({ error: "request" }, 400);
+    const adult = await visit.signedIn();
+    if (!adult) return visit.answer({ account: "out" }, 401);
+    const picture = await visit.home.album(adult.familyId)?.picture(asked.data.id, asked.data.size);
+    return picture ? visit.picture(picture) : visit.answer({ error: "gone" }, 410);
   },
 };
 

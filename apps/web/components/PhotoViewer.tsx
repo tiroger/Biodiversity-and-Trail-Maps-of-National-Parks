@@ -7,7 +7,7 @@ import { useJournal } from "@/lib/journal";
 import { afterLeaving } from "@/lib/leaving";
 import { hush, say } from "@/lib/speak";
 
-export type Shot = { small: string; large: string; caption: string; credit: string; /** Where a licence asks us to link to. */ page?: string };
+export type Shot = { small: string; large: string; caption: string; /** Left out for the family's own photos. */ credit?: string; /** Where a licence asks us to link to. */ page?: string };
 type Opened = { shots: Shot[]; first: number; from: Element | null };
 
 let show: ((opened: Opened) => void) | null = null;

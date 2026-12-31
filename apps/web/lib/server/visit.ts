@@ -14,6 +14,7 @@ const LONGEST = 500_000;
 export class Visit {
   readonly #jar: Map<string, string>;
   readonly #set = new Map<string, string>();
+  #forget = false;
 
   constructor(readonly request: Request, readonly home: FamilyHome) {
     this.#jar = new Map((request.headers.get("cookie") ?? "").split(";").map((pair) => {
@@ -63,9 +64,21 @@ export class Visit {
     }
   }
 
-  answer(body: object, status = 200): Response {
-    const headers = new Headers({ "Cache-Control": "private, no-store" });
+  /** Asks the browser to drop the family's pictures it still has. Only works over https. */
+  forgetPictures() { this.#forget = true; }
+
+  #headers(more: Record<string, string>) {
+    const headers = new Headers(more);
     for (const cookie of this.#set.values()) headers.append("Set-Cookie", cookie);
-    return Response.json(body, { status, headers });
+    return headers;
+  }
+  answer(body: object, status = 200): Response {
+    return Response.json(body, { status, headers: this.#headers({ "Cache-Control": "private, no-store", ...(this.#forget && { "Clear-Site-Data": '"cache"' }) }) });
+  }
+  /** A picture never changes, so this browser may keep it for a week. Nothing between here and there may. */
+  picture(bytes: Uint8Array<ArrayBuffer>): Response {
+    return new Response(bytes, { headers: this.#headers({
+      "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=604800, immutable", "Cross-Origin-Resource-Policy": "same-origin", "X-Content-Type-Options": "nosniff",
+    }) });
   }
 }

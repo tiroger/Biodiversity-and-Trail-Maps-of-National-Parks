@@ -79,6 +79,8 @@ export function awsHome(
       if (AccessToken) await cognito.send(new GlobalSignOutCommand({ AccessToken }));
       else await cognito.send(new RevokeTokenCommand({ ClientId: client, Token: renew }));
     },
+    // The family's photos stay at home until there is a private place for them on AWS.
+    album: () => null,
     async read(familyId) {
       // One question per kind, because the same partition will hold photos, trips and the home position.
       const kinds = await Promise.all(SHARED_TYPES.map(async (type) => {

@@ -1,21 +1,44 @@
 "use client";
 
 import { AGE_BAND, type LifeGroup } from "@parks/core/vocab";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { GROUPS } from "@/lib/life-names";
 import { journal, type Member, useJournal } from "@/lib/journal";
 import { afterLeaving } from "@/lib/leaving";
 import { newId } from "@/lib/new-id";
 import { hush, say } from "@/lib/speak";
+import { ROW } from "./Arrivals";
 import { Face } from "./Icon";
 
 const AGES: Record<(typeof AGE_BAND)[number], string> = { under_5: "Under 5", "5_to_7": "5 to 7", "8_to_10": "8 to 10", "11_to_13": "11 to 13", "14_to_17": "14 to 17", adult: "Grown-up" };
 
+const release = () => {
+  const page = document.documentElement;
+  delete page.dataset.row;
+  page.style.removeProperty("--row-wide");
+  page.style.removeProperty("--row-tall");
+};
+
 export function Explorers() {
   const { members, person, editing } = useJournal();
+  const row = useRef<HTMLDivElement>(null);
+  const shown = members.map((member) => `${member.nickname} ${member === person}`).join();
+  // Only the size of this row is noted, for the next page that opens. See Arrivals.
+  useLayoutEffect(() => {
+    if (!shown) return;
+    release();
+    const box = row.current!.getBoundingClientRect();
+    try { localStorage.setItem(ROW, `${innerWidth} ${Math.floor(box.width)} ${Math.round(box.height)}`); } catch { /* The page moves a little, as on a first visit. */ }
+  }, [shown]);
+  // Nobody is there after all, for example after signing out.
+  useEffect(() => {
+    if (shown) return;
+    const later = setTimeout(() => { release(); try { localStorage.removeItem(ROW); } catch { /* Nothing was kept. */ } }, 100);
+    return () => clearTimeout(later);
+  }, [shown]);
   return (
-    <div id="explorers" role="group" aria-label="Who is exploring">
+    <div ref={row} id="explorers" role="group" aria-label="Who is exploring">
       {members.map((member) => (
         <button key={member.id} type="button" className="who" aria-pressed={member === person} onClick={() => { hush(); journal.choose(member.id); }}>
           <Face picture={member.picture} />{member.nickname}

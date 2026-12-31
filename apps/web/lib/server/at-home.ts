@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import type { JournalRecord } from "@parks/core/journal";
 import { changeKey } from "@parks/core/sync";
 
+import { fileAlbum } from "./album";
 import type { FamilyHome } from "./family";
 
 const MINUTE = 60_000;
@@ -30,6 +31,7 @@ export function fileHome(file: string, show: (message: string) => void = console
     CREATE TABLE IF NOT EXISTS session (ticket TEXT PRIMARY KEY, login_id TEXT NOT NULL, until INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS record (family_id TEXT NOT NULL, key TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY (family_id, key)) STRICT;
   `);
+  const album = file === ":memory:" ? null : fileAlbum(path.join(path.dirname(file), "album"));
   const session = (ticket: string) => db.prepare("SELECT login_id FROM session WHERE ticket = ? AND until > ?").get(hash(ticket), now()) as { login_id: string } | undefined;
 
   return {
@@ -62,6 +64,7 @@ export function fileHome(file: string, show: (message: string) => void = console
       if (everywhere && found) db.prepare("DELETE FROM session WHERE login_id = ?").run(found.login_id);
       else db.prepare("DELETE FROM session WHERE ticket = ?").run(hash(renew));
     },
+    album: () => album,
     async read(familyId) {
       return db.prepare("SELECT record FROM record WHERE family_id = ? ORDER BY key").all(familyId).map((row) => JSON.parse(String(row.record)) as JournalRecord);
     },

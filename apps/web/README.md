@@ -17,6 +17,7 @@ npm run dev               # http://localhost:3000
 | `/` | All parks on a map, by size or by age, with filters |
 | `/parks/[id]` | Notices, fees, campgrounds, things to do, wildlife and photos |
 | `/life/[id]` | The park's tree of life, and "I saw it!" |
+| `/album` | The family's own photos on a map, visit by visit. Without a sign-in it shows an example |
 | `/badges` | Badges, and keeping or loading a copy of the journal |
 
 To use it on tablets at home, run `npm run start:home` and open `http://<this computer's name>.local:3000`. Anyone on the same network can open it. Browsers switch some features off on plain `http` addresses, so test there after using a new one.
@@ -54,6 +55,24 @@ A grown-up signs in once on each device with a code. Children have profiles in t
 - Back up `data/family/home.sqlite` if the family uses the site at home. A copy of the journal has nicknames in it: never commit one.
 - Two addresses are two different places to a browser, so finds made in the prototype have to be moved with "Keep a copy" and "Load a copy". Explorers with the same nickname are joined together.
 
+## The family's album
+
+On the Mac whose Photos library has the family's pictures, run:
+
+```bash
+npm run photos              # copies new park photos; add "-- --count" to only count them
+npm run photos:check        # tests the copying on made-up pictures
+```
+
+macOS asks for permission the first time, and again after a change to `tools/photo-helper`. The site then suggests each visit, and nothing joins the album until someone confirms it and says who was there.
+
+- **The copies hold no place, date or camera details.** They are drawn again, and every part of the file that could hold such details is dropped. The helper has no network code, but Photos itself may fetch an original from iCloud.
+- A photo counts when it was taken inside a park, or within 5 km of one around a day the family was inside it. Videos and screenshots are skipped.
+- Copies are in `data/family/album/`, which git ignores. Only the helper writes `photos.json`, and only the site writes `left-out.json`. A photo that was left out is deleted there and never copied again. The library is never changed.
+- A photo that is later deleted from the library stays in the album. Take it out on the site.
+- Before anyone signs in, the page shows an example with made-up visits and public park photos (`lib/example.ts`).
+- `GET /api/picture` gives a picture only to the signed-in family. On AWS there is no place for photos yet, and the page says so.
+
 ## Good to know
 
 - `lib/facts.ts` is the only file that reads the database.
@@ -61,8 +80,10 @@ A grown-up signs in once on each device with a code. Children have profiles in t
 - When NPS does not say something, the page says so. Do not turn a gap into a "no" or a "free".
 - Park outlines leave out tiny pieces far from the park. Thin and scattered parks show their photo whole (`parkShape` in `lib/layouts.ts`).
 - The park maps are from Mapbox and need a public `pk.` token in the root `.env` when the site is built: `MAPBOX_TOKEN` at home, and `MAPBOX_TOKEN_LIVE`, limited to the live site's address, for AWS. Without it the pages work and show no map.
-- **Movement uses the browser and React, with no animation library.** A park's photo travels between pages with React's `<ViewTransition>`: both ends share the name `park-photo-<id>`, and only one element on a page may have it. The browser's own Back button does not animate. `lib/grow.ts` moves a photo within a page. Everything stands still for people who ask their device for less motion.
-- **Any photo can open full screen**: wrap it in `PhotoButton` (`components/PhotoViewer.tsx`). Give each photo its credit.
+- **Movement uses the browser and React, with no animation library.** A park's photo travels between pages with React's `<ViewTransition>`: both ends share the name `park-photo-<id>`, and only one element on a page may have it. The browser's own Back button does not animate, except in the album, which follows the address itself.
+- **Page-change animations come in pairs** (`fade-in` and `fade-in-2`), because Safari skips one that the change before also had. Use `var(--fade-in)` in `::view-transition` rules, and give a new animation a twin.
+- `lib/grow.ts` moves a photo within a page. Everything stands still for people who ask their device for less motion.
+- **Any photo can open full screen**: wrap it in `PhotoButton` (`components/PhotoViewer.tsx`). Give each photo its credit, except the family's own.
 - On screens up to 64rem wide the chosen park is a sheet over the map (`components/ChosenPark.tsx`). That width is in the file and in `app/home.css`; change both together.
 
 ## How it looks

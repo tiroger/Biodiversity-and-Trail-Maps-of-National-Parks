@@ -1,0 +1,111 @@
+"use client";
+
+import { coverOf, type LoosePhoto, photosOf, suggestVisits } from "@parks/core/album";
+import { useSearchParams } from "next/navigation";
+import { startTransition, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { flushSync } from "react-dom";
+
+import { type AlbumPhoto, leaveOut, useAlbum } from "@/lib/album";
+import type { ExampleVisit } from "@/lib/example";
+import { journal, useJournal, type Visit } from "@/lib/journal";
+import { AlbumMap } from "./AlbumMap";
+import type { SiteColor } from "./Tone";
+import { VisitAlbum } from "./VisitAlbum";
+
+export type AlbumPark = { id: string; name: string; color: SiteColor | null; x: number; y: number };
+/** One visit in the album, or photos that wait to be looked through. */
+export type Chapter = { key: string; park: AlbumPark; start_on: string; end_on: string; photos: AlbumPhoto[]; cover: AlbumPhoto; visit: Visit | null; waiting: boolean; /** Made up, for visitors who have not signed in. */ example?: boolean };
+/** Where the cover photo travels from or to. Only that one place may share its name. */
+export type Way = { place: "map" | "strip" | "next"; /** The visit that is opened or left. */ key: string | null; /** The visit it was opened from. */ from: string | null };
+type Props = { parks: AlbumPark[]; land: string; insets: { id: string; name: string; x: number; y: number; box: number; path: string }[]; example: ExampleVisit[] };
+
+/** Follows the address, so a visit can be linked to and the browser's own Back button works. */
+function Address({ onChange }: { onChange: (key: string | null) => void }) {
+  const key = useSearchParams().get("visit");
+  useLayoutEffect(() => onChange(key), [key, onChange]);
+  return null;
+}
+
+export function FamilyAlbum({ parks, land, insets, example }: Props) {
+  const { records, members, account } = useJournal();
+  const { photos: loose, status } = useAlbum();
+  const [open, setOpen] = useState<string | null>(null);
+  const [way, setWay] = useState<Way>({ place: "strip", key: null, from: null });
+  /** A visit that has just changed its name or gone, kept on the screen until its photo has left. */
+  const [held, setHeld] = useState<Chapter | null>(null);
+  /** The visit that was just added, for a small welcome on the map. */
+  const [added, setAdded] = useState<string | null>(null);
+  const started = useRef(false);
+  const mapAt = useRef(0);
+
+  /** Only once the server has said that nobody is signed in, so the family never sees it flash by. */
+  const visiting = account === "out" || account === "off";
+  const chapters = useMemo(() => {
+    const known = new Map(parks.map((park) => [park.id, park]));
+    if (visiting) return example.flatMap(({ park_id, cover, ...rest }): Chapter[] => { const park = known.get(park_id); return park ? [{ key: `example-${park_id}`, park, ...rest, cover: rest.photos[cover]!, visit: null, waiting: false, example: true }] : []; });
+    // Shown once it is known which photos there are, so nothing changes places while the page opens.
+    if (status === "waiting") return [];
+    const there = loose && new Set(loose.map((photo) => photo.id));
+    const visits = records.flatMap((visit): Chapter[] => {
+      const park = visit.type === "visit" && known.get(visit.park_id);
+      if (!park) return [];
+      const photos = photosOf(records, visit.id).filter((photo) => !there || there.has(photo.id));
+      const cover = coverOf(photos);
+      return cover ? [{ key: visit.id, park, start_on: visit.start_on, end_on: visit.end_on, photos, cover, visit, waiting: false }] : [];
+    });
+    const waiting = suggestVisits(loose ?? [], records).flatMap(({ key, park_id, visit, photos, start_on, end_on }): Chapter[] => {
+      const park = known.get(park_id);
+      return park ? [{ key: `new-${key}`, park, start_on, end_on, photos, cover: coverOf(photos)!, visit, waiting: true }] : [];
+    });
+    return [...waiting, ...visits.toSorted((a, b) => (a.start_on < b.start_on ? 1 : -1))];
+  }, [parks, records, loose, status, visiting, example]);
+
+  // React shows no movement for a change made by the Back button itself, so each change waits one moment.
+  const follow = useCallback((key: string | null) => {
+    if (!started.current) { started.current = true; setOpen(key); return; }
+    setTimeout(() => startTransition(() => setOpen(key)));
+  }, []);
+  // The page's place is set while the browser holds the old picture, so nobody sees it jump.
+  useLayoutEffect(() => { scrollTo({ top: open ? 0 : mapAt.current, behavior: "instant" }); }, [open]);
+  useEffect(() => { if (!open) return; const later = setTimeout(() => setAdded(null), 0); return () => clearTimeout(later); }, [open]);
+
+  function show(key: string | null, place: Way["place"], about = key ?? open) {
+    if (!open) mapAt.current = scrollY;
+    flushSync(() => setWay({ place, key: about, from: open }));
+    history.pushState(null, "", key ? `/album?visit=${encodeURIComponent(key)}` : "/album");
+  }
+  /** Back to the map, to the place it was opened from. */
+  const close = () => show(null, way.place === "next" ? "strip" : way.place);
+
+  async function add(chapter: Chapter, kept: LoosePhoto[], people: string[], out: string[]) {
+    flushSync(() => setHeld(chapter));
+    const key = journal.addPhotos({ park_id: chapter.park.id, visit: chapter.visit }, kept, people);
+    setAdded(key);
+    mapAt.current = 0; // The map is in sight, so everyone sees the photo land.
+    show(null, "map", key);
+    if (!await leaveOut(out)) journal.say("The photos you left out could not be deleted. They will be suggested again.");
+  }
+  function takeOut(chapter: Chapter, ids: string[], forGood: boolean) {
+    const all = ids.length === chapter.photos.length;
+    if (all) flushSync(() => setHeld(chapter));
+    journal.takeOut(ids);
+    if (forGood) void leaveOut(ids);
+    if (all) close();
+  }
+
+  const at = chapters.findIndex((chapter) => chapter.key === open);
+  const chapter = chapters[at] ?? (!visiting && held?.key === open ? held : null);
+  const next = chapter && chapters.length > 1 ? chapters[(at + 1) % chapters.length]! : null;
+  return (
+    <>
+      <Suspense><Address onChange={follow} /></Suspense>
+      <ViewTransition key={chapter ? open : "map"} enter="page" exit="page" default="none">
+        <div>
+          {chapter
+            ? <VisitAlbum chapter={chapter} members={members} records={records} next={next === chapter ? null : next} way={way} onShow={show} onClose={close} onAdd={add} onTakeOut={takeOut} />
+            : <AlbumMap key={visiting ? "example" : "own"} parks={parks} land={land} insets={insets} chapters={chapters} records={records} account={account} status={status} way={way} added={added} onShow={show} />}
+        </div>
+      </ViewTransition>
+    </>
+  );
+}

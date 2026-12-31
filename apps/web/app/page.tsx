@@ -2,7 +2,8 @@ import "./home.css";
 
 import { type HomePark, ParkExplorer } from "@/components/ParkExplorer";
 import { allParks } from "@/lib/facts";
-import { FRAME, parkLayouts } from "@/lib/layouts";
+import { parkLayouts } from "@/lib/layouts";
+import { FRAME } from "@/lib/settle";
 
 /** Activities families ask about, by the names NPS uses. */
 const ACTIVITIES = [

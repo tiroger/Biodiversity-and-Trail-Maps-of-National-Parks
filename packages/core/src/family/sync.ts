@@ -85,6 +85,8 @@ export function joinJournals(family: JournalRecord[], other: JournalRecord[]): J
       entry.type === "sighting" && entry.park_id === record.park_id && entry.species_id === record.species_id && entry.member_ids.includes(id)));
     return member_ids.length && !records.some((entry) => entry.type === "sighting" && entry.id === record.id) ? [{ ...record, member_ids }] : [];
   });
+  /** What each visit is called in the joined journal. */
+  const visits = new Map<string, string>();
   for (const visit of other) {
     if (visit.type !== "visit") continue;
     const its = finds.filter((find) => find.visit_id === visit.id);
@@ -101,7 +103,13 @@ export function joinJournals(family: JournalRecord[], other: JournalRecord[]): J
         started_by: visit.started_by === "person" ? visit.started_by : joined.started_by,
       }));
     }
+    visits.set(visit.id, joined?.id ?? visit.id);
     records.push(...its.map((find) => ({ ...find, visit_id: joined?.id ?? visit.id })));
+  }
+  for (const photo of other) {
+    if (photo.type !== "photo" || records.some((record) => record.type === "photo" && record.id === photo.id)) continue;
+    const visit_id = photo.visit_id && visits.get(photo.visit_id);
+    if (visit_id || !photo.visit_id) records.push({ ...photo, visit_id: visit_id || null });
   }
   for (const wish of other) {
     if (wish.type !== "wishlist_item") continue;

@@ -81,7 +81,6 @@
 /* The whole map fits on the screen with its heading. */
 @media (min-width: 64.01rem) { .field { max-width: max(34rem, calc((100svh - 18.5rem) * 1.61)); } }
 @media (min-width: 64.01rem) {
-  body:has(.over-wide) header.site { position: absolute; inset: 0 0 auto; }
   /* Bands lie over each other like cards. Only their places move, which stays smooth on any screen. --seen is how much of a band shows. */
   .starts { position: relative; container-type: size; overflow: clip; --card: 35; }
   .starts li { position: absolute; inset: 0 0 auto; height: calc(var(--card) * 1cqh); translate: 0 calc(var(--top) * 1cqh); }

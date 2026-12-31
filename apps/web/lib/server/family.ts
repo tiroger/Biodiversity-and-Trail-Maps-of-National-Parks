@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { LoosePhoto } from "@parks/core/album";
 import type { JournalRecord } from "@parks/core/journal";
 import type { Change } from "@parks/core/sync";
 
@@ -7,6 +8,17 @@ import type { Change } from "@parks/core/sync";
 export type Adult = { loginId: string; familyId: string };
 /** `pass` proves who someone is for a short time. `renew` gets a new one. */
 export type Tickets = { pass: string; renew: string };
+
+/** The copies of the family's own photos. Which of them are in the album is in the journal. */
+export type Album = {
+  list(): Promise<LoosePhoto[]>;
+  /** A JPEG, or null if there is no such photo. */
+  picture(id: string, size: PictureSize): Promise<Uint8Array<ArrayBuffer> | null>;
+  /** Deletes the copies, and remembers not to take them again. */
+  leaveOut(ids: string[]): Promise<void>;
+};
+export const PICTURE_SIZES = ["tiny", "small", "large"] as const;
+export type PictureSize = (typeof PICTURE_SIZES)[number];
 
 /** Where the family's accounts and journal are kept: AWS, or a file on the computer at home. */
 export type FamilyHome = {
@@ -24,6 +36,8 @@ export type FamilyHome = {
   signOut(renew: string, everywhere: boolean): Promise<void>;
   read(familyId: string): Promise<JournalRecord[]>;
   write(familyId: string, changes: Change[]): Promise<void>;
+  /** Null where no photos are kept. */
+  album(familyId: string): Album | null;
 };
 
 let home: Promise<FamilyHome> | undefined;
