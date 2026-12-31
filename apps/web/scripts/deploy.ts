@@ -28,9 +28,10 @@ const address = output("address");
 const { NPS_API_KEY, MAPBOX_TOKEN, MAPBOX_TOKEN_LIVE } = process.env;
 if (!NPS_API_KEY) stop("Put NPS_API_KEY in .env first.");
 if (!MAPBOX_TOKEN_LIVE) stop(`The live site needs its own Mapbox token. At account.mapbox.com, make a public token limited to ${address}, put it in .env as MAPBOX_TOKEN_LIVE, and run this again.`);
-// Everyone can see the live token in the page, so it must not work anywhere else.
-const elsewhere = await fetch(`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12?access_token=${MAPBOX_TOKEN_LIVE}`, { headers: { Referer: "https://example.com/" } });
-if (MAPBOX_TOKEN_LIVE === MAPBOX_TOKEN || elsewhere.ok) stop(`MAPBOX_TOKEN_LIVE also works on other sites. Make a new token limited to ${address}.`);
+// Everyone can see the live token in the page, so it must not work anywhere else. Mapbox gives
+// everyone the same saved answer, so each try is made unique, and one refusal shows there is a limit.
+const elsewhere = await Promise.all([1, 2, 3, 4].map(async () => (await fetch(`https://api.mapbox.com/v4/mapbox.mapbox-terrain-v2.json?secure&access_token=${MAPBOX_TOKEN_LIVE}&fresh=${Math.random()}`, { headers: { Referer: "https://example.com/" } })).status));
+if (MAPBOX_TOKEN_LIVE === MAPBOX_TOKEN || !elsewhere.includes(403)) stop(`MAPBOX_TOKEN_LIVE also works on other sites. Make a new token limited to ${address}.`);
 for (const [name, type, value] of [["nps-api-key", "SecureString", NPS_API_KEY], ["mapbox-token", "String", MAPBOX_TOKEN_LIVE]] as const) {
   // Through standard input, so a key is never in the list of running programs.
   const input = JSON.stringify({ Name: `${output("settings_path")}/${name}`, Type: type, Value: value, Overwrite: true });
