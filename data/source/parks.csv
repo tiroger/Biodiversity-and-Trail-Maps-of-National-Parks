@@ -1,0 +1,65 @@
+park_id,nps_api_code,name,states,latitude,longitude,acres,established_on
+acad,acad,Acadia National Park,ME,44.35,-68.21,49071,1919-02-26
+arch,arch,Arches National Park,UT,38.68,-109.57,76679,1971-11-12
+badl,badl,Badlands National Park,SD,43.75,-102.5,242756,1978-11-10
+bibe,bibe,Big Bend National Park,TX,29.25,-103.25,801163,1944-06-12
+bisc,bisc,Biscayne National Park,FL,25.65,-80.08,172971,1980-06-28
+blca,blca,Black Canyon of the Gunnison National Park,CO,38.57,-107.72,30780,1999-10-21
+brca,brca,Bryce Canyon National Park,UT,37.57,-112.18,35835,1928-02-25
+cany,cany,Canyonlands National Park,UT,38.2,-109.93,337598,1964-09-12
+care,care,Capitol Reef National Park,UT,38.2,-111.17,241904,1971-12-18
+cave,cave,Carlsbad Caverns National Park,NM,32.17,-104.44,46766,1930-05-14
+chir,chir,Chiricahua National Park,AZ,32.02,-109.35,12025,2026-10-20
+chis,chis,Channel Islands National Park,CA,34.01,-119.42,249561,1980-03-05
+cong,cong,Congaree National Park,SC,33.78,-80.78,26693,2003-11-10
+crla,crla,Crater Lake National Park,OR,42.94,-122.1,183224,1902-05-22
+cuva,cuva,Cuyahoga Valley National Park,OH,41.24,-81.55,32572,2000-10-11
+dena,dena,Denali National Park,AK,63.33,-150.5,4740911,1917-02-26
+deva,deva,Death Valley National Park,CA|NV,36.24,-116.82,3408396,1994-10-31
+drto,drto,Dry Tortugas National Park,FL,24.63,-82.87,64701,1992-10-26
+ever,ever,Everglades National Park,FL,25.32,-80.93,1508939,1934-05-30
+gaar,gaar,Gates of the Arctic National Park,AK,67.78,-153.3,7523897,1980-12-02
+glac,glac,Glacier National Park,MT,48.8,-114.0,1013126,1910-05-11
+glba,glba,Glacier Bay National Park,AK,58.5,-137.0,3223383,1980-12-02
+grba,grba,Great Basin National Park,NV,38.98,-114.3,77180,1986-10-27
+grca,grca,Grand Canyon National Park,AZ,36.06,-112.14,1201647,1919-02-26
+grsa,grsa,Great Sand Dunes National Park,CO,37.73,-105.51,107346,2004-09-24
+grsm,grsm,Great Smoky Mountains National Park,TN|NC,35.68,-83.53,522427,1934-06-15
+grte,grte,Grand Teton National Park,WY,43.73,-110.8,310044,1929-02-26
+gumo,gumo,Guadalupe Mountains National Park,TX,31.92,-104.87,86367,1972-09-30
+hale,hale,Haleakalā National Park,HI,20.72,-156.17,33489,1961-07-01
+havo,havo,Hawaiʻi Volcanoes National Park,HI,19.38,-155.2,344812,1916-08-01
+hosp,hosp,Hot Springs National Park,AR,34.51,-93.05,5554,1921-03-04
+indu,indu,Indiana Dunes National Park,IN,41.6533,-87.0524,15349,2019-02-15
+isro,isro,Isle Royale National Park,MI,48.1,-88.55,571790,1940-04-03
+jeff,jeff,Gateway Arch National Park,MO,38.63,-90.19,91,2018-02-22
+jotr,jotr,Joshua Tree National Park,CA,33.79,-115.9,795156,1994-10-31
+katm,katm,Katmai National Park,AK,58.5,-155.0,3674529,1980-12-02
+kefj,kefj,Kenai Fjords National Park,AK,59.92,-149.65,669650,1980-12-02
+kica,seki,Kings Canyon National Park,CA,36.8,-118.55,461901,1940-03-04
+kova,kova,Kobuk Valley National Park,AK,67.55,-159.28,1750716,1980-12-02
+lacl,lacl,Lake Clark National Park,AK,60.97,-153.42,2619816,1980-12-02
+lavo,lavo,Lassen Volcanic National Park,CA,40.49,-121.51,106589,1916-08-09
+maca,maca,Mammoth Cave National Park,KY,37.18,-86.1,72473,1941-07-01
+meve,meve,Mesa Verde National Park,CO,37.18,-108.49,52485,1906-06-29
+mora,mora,Mount Rainier National Park,WA,46.85,-121.75,236382,1899-03-02
+neri,neri,New River Gorge National Park and Preserve,WV,38.07,-81.08,7021,2020-12-27
+noca,noca,North Cascades National Park,WA,48.7,-121.2,504781,1968-10-02
+npsa,npsa,National Park of American Samoa,AS,-14.25,-170.68,8257,1988-10-31
+olym,olym,Olympic National Park,WA,47.97,-123.5,922649,1938-06-29
+pefo,pefo,Petrified Forest National Park,AZ,35.07,-109.78,221390,1962-12-09
+pinn,pinn,Pinnacles National Park,CA,36.48,-121.16,26686,2013-01-10
+redw,redw,Redwood National Park,CA,41.3,-124.0,138999,1968-10-02
+romo,romo,Rocky Mountain National Park,CO,40.4,-105.58,265848,1915-01-26
+sagu,sagu,Saguaro National Park,AZ,32.25,-110.5,92877,1994-10-14
+sequ,seki,Sequoia National Park,CA,36.43,-118.68,404063,1890-09-25
+shen,shen,Shenandoah National Park,VA,38.53,-78.35,200446,1935-12-26
+thro,thro,Theodore Roosevelt National Park,ND,46.97,-103.45,70447,1978-11-10
+viis,viis,Virgin Islands National Park,VI,18.33,-64.73,15052,1956-08-02
+voya,voya,Voyageurs National Park,MN,48.5,-92.88,218222,1975-04-08
+whsa,whsa,White Sands National Park,NM,32.78,-106.17,146344,2019-12-20
+wica,wica,Wind Cave National Park,SD,43.57,-103.48,33971,1903-01-09
+wrst,wrst,Wrangell-St. Elias National Park,AK,61.0,-142.0,8323146,1980-12-02
+yell,yell,Yellowstone National Park,WY|MT|ID,44.6,-110.5,2219791,1872-03-01
+yose,yose,Yosemite National Park,CA,37.83,-119.5,761748,1890-10-01
+zion,zion,Zion National Park,UT,37.3,-113.05,147243,1919-11-19

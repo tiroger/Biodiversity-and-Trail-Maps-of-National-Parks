@@ -1,4 +1,4 @@
-# Replace Roger.py this one for the flask app
+# Replaces species_tree.py for the flask app
 # Cleaner code that generates the desired data
 
 import csv

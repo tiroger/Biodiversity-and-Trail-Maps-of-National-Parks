@@ -1,0 +1,308 @@
+"use client";
+
+import type { LifeSpecies } from "@parks/core/life";
+import * as d3 from "d3";
+import Link from "next/link";
+import { type FormEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+
+import { dayName, photoCredit, parkPhoto, parkShot, shortName, today } from "@/lib/format";
+import { journal, useJournal } from "@/lib/journal";
+import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
+import { hush, say } from "@/lib/speak";
+import { speciesIn } from "@/lib/species";
+import { growTree, type Leaf, type Tree } from "@/lib/tree-layout";
+import { TreeView } from "@/lib/tree-view";
+import { Icon, tint } from "./Icon";
+import { PhotoButton, type Shot } from "./PhotoViewer";
+import { Tick } from "./Tick";
+import { type SiteColor, Tone } from "./Tone";
+
+export type TreePark = { id: string; name: string; species: number; photos: { url: string; alt: string; credit: string }[]; color: SiteColor | null; x: number; y: number };
+type Light = "protect" | "found" | "only";
+const LIGHTS: { id: Light; name: string }[] = [{ id: "protect", name: "Needs protection" }, { id: "found", name: "Found by you" }, { id: "only", name: "On no other park's list" }];
+
+export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePark[]; first: string; land: string; listsFrom: string }) {
+  const { person, sightings } = useJournal();
+  const [parkId, setParkId] = useState(first);
+  const [loaded, setLoaded] = useState<{ parkId: string; tree: Tree } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [focus, setFocus] = useState<string | null>(null);
+  const [light, setLight] = useState<Light | null>(null);
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLElement>(null);
+  const card = useRef<HTMLElement>(null);
+  const view = useRef<TreeView | null>(null);
+  const follow = useRef<LifeSpecies | null>(null);
+
+  const park = parks.find((entry) => entry.id === parkId)!;
+  const tree = loaded?.parkId === parkId ? loaded.tree : null;
+  const pinned = tree?.leaves.find((leaf) => leaf.species.id === pinnedId) ?? null;
+  const found = useMemo(() => new Map(sightings.filter((entry) => entry.park_id === parkId).map((entry) => [entry.species_id!, entry])), [sightings, parkId]);
+  const lights: Record<Light, (s: LifeSpecies) => boolean> = {
+    protect: (s) => NEEDS_PROTECTION.has(s.conservation), found: (s) => found.has(s.id), only: (s) => s.parks.length === 1,
+  };
+  const lit = light && (light !== "found" || found.size) ? light : null;
+
+  // The canvas calls back long after it was made, so it goes through a ref.
+  const choose = useRef<(leaf: Leaf | null) => void>(() => {});
+  useEffect(() => { choose.current = (leaf) => { hush(); setPinnedId(leaf?.species.id ?? null); if (leaf && person?.read_aloud) say(aboutLeaf(leaf)); }; });
+  useEffect(() => {
+    const made = new TreeView(canvas.current!, tip.current!, (leaf) => choose.current(leaf));
+    view.current = made;
+    return () => { made.destroy(); view.current = null; hush(); };
+  }, []);
+
+  useEffect(() => {
+    let current = true;
+    Promise.all([speciesIn(parkId), document.fonts.load('700 19px "Archivo Variable"'), document.fonts.load('400 13px "Atkinson Hyperlegible Next Variable"')]).then(([species]) => {
+      if (!current) return;
+      const next = growTree(species);
+      const same = follow.current && next.leaves.find((leaf) => kindOf(leaf.species) === kindOf(follow.current!));
+      follow.current = null;
+      setLoaded({ parkId, tree: next });
+      setFocus(same ? same.group.id : null);
+      setPinnedId(same ? same.species.id : null);
+      setLight(null);
+      setFailed(false);
+    }, () => current && setFailed(true));
+    return () => { current = false; };
+  }, [parkId]);
+
+  useEffect(() => {
+    if (tree) view.current?.show(tree, { focus, pinned, lit: lit && lights[lit], found: new Set(found.keys()) });
+  });
+
+  function go(id: string, species: LifeSpecies | null = null) {
+    hush();
+    follow.current = species;
+    setParkId(id);
+    window.history.replaceState(null, "", `/life/${id}`);
+  }
+  function show(leaf: Leaf) {
+    setFocus(leaf.group.id);
+    choose.current(leaf);
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => (matchMedia("(max-width: 64rem)").matches ? card : stage).current?.scrollIntoView({ behavior: calm ? "auto" : "smooth" }));
+  }
+  function open(group: string | null) {
+    setFocus(group);
+    if (group && pinned && pinned.group.id !== group) choose.current(null);
+  }
+  function surprise() {
+    const animals = tree!.leaves.filter((n) => n.species.common && !["plants", "fungi"].includes(n.group.id) && n !== pinned);
+    // Choose a branch first, so a park's hundreds of birds do not win every time.
+    const branches = [...d3.group(animals, (n) => n.group.id).values()];
+    if (branches.length) show(d3.shuffle(d3.shuffle(branches)[0]!)[0]!);
+  }
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const field = event.currentTarget.elements.namedItem("name") as HTMLInputElement;
+    const text = field.value.trim().toLowerCase();
+    if (!text || !tree) return;
+    const names = (n: Leaf) => [n.species.common, n.species.scientific].filter((name) => name !== null).map((name) => name.toLowerCase());
+    const leaf = tree.leaves.find((n) => names(n).includes(text)) ?? tree.leaves.find((n) => names(n).some((name) => name.includes(text)));
+    field.setCustomValidity(leaf ? "" : `Nothing called "${field.value}" is on this park's list.`);
+    field.reportValidity();
+    if (!leaf) {
+      field.classList.remove("shake");
+      void field.offsetWidth; // Lets it shake again.
+      field.classList.add("shake");
+    }
+    if (leaf) { field.value = ""; show(leaf); }
+  }
+  function saw(leaf: Leaf) { journal.saw(leaf.species, parkId, () => view.current?.celebrate(leaf.species.id)); }
+
+  const picture = park.photos[0];
+  const count = (id: string) => tree?.root.children.find((n) => n.key === id)?.leaves ?? 0;
+  return (
+    <div className="life">
+      <Tone color={park.color} />
+      <header className="life-head">
+        <label className="park-name">
+          <span className="visually-hidden">National park</span>
+          <span key={park.id} className="title rise" aria-hidden="true">{shortName(park.name)}</span>
+          <select value={parkId} onChange={(event) => go(event.currentTarget.value)}>{parks.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select>
+        </label>
+        <p className="lead">{failed ? "This park's list did not load. Check your connection and choose it again." : <><strong key={park.id} className="number">{park.species.toLocaleString("en-US")}</strong> kinds of living things are on this park&rsquo;s list. Every leaf is one of them.</>}</p>
+        <Link href={`/parks/${parkId}`}>Plan a trip to {shortName(park.name)}</Link>
+      </header>
+
+        <figure className="stage" ref={stage}>
+          <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Tree of life for ${shortName(park.name)}`} aria-describedby="tree-help" />
+          <div ref={tip} className="tip" hidden />
+          <p id="tree-help" className="visually-hidden">Use the left and right arrow keys to move from leaf to leaf, and Enter to keep one open. Every species is also in the list below.</p>
+        </figure>
+
+        <aside>
+          {picture && (
+            <figure className="photo">
+              <ViewTransition name={`park-photo-${parkId}`} share="travel" default="none">
+                <PhotoButton shots={park.photos.map(parkShot)} first={0}><img key={picture.url} src={parkPhoto(picture.url, 800)} alt={picture.alt} /></PhotoButton>
+              </ViewTransition>
+              <figcaption className="credit">{photoCredit(picture.credit)}</figcaption>
+            </figure>
+          )}
+          <div className="tools">
+            <button type="button" className="sun big" disabled={!tree} onClick={surprise}>Surprise me</button>
+            <form onSubmit={search}>
+              <input type="search" name="name" list="species-names" placeholder="Find a plant or animal" aria-label="Find a plant or animal" autoComplete="off" onChange={(event) => event.currentTarget.setCustomValidity("")} />
+              <datalist id="species-names">{tree?.leaves.map((n) => n.species.common && <option key={n.key} value={n.species.common} />)}</datalist>
+              {/* In Safari, Enter only closes the list of names. */}
+              <button type="submit" className="quiet" disabled={!tree}>Find</button>
+            </form>
+          </div>
+          {pinned && (
+            <SpeciesCard key={`${parkId}/${pinned.species.id}`} ref={card} leaf={pinned} family={tree!.leaves.filter((leaf) => leaf.parent === pinned.parent && leaf.species.picture)} parks={parks} here={parkId} land={land} seen={found.get(pinned.species.id) ?? null}
+              nickname={person?.nickname ?? ""} onSaw={() => saw(pinned)} onFollow={(id) => go(id, pinned.species)} />
+          )}
+          <nav className="rows" aria-label="Branches">
+            <button type="button" aria-pressed={!focus} style={tint("#f2f6ea")} onClick={() => open(null)}><span className="swatch" /><span>Whole tree</span><span className="count">{park.species.toLocaleString("en-US")}</span></button>
+            {GROUPS.map((group) => (
+              <button key={group.id} type="button" disabled={!count(group.id)} aria-pressed={focus === group.id} style={tint(group.color)} onClick={() => open(focus === group.id ? null : group.id)}>
+                <span className="swatch" /><span>{group.name}</span><span className="count">{count(group.id) ? count(group.id).toLocaleString("en-US") : tree ? "none listed" : ""}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="rows lights" role="group" aria-label="Light up leaves">
+            {LIGHTS.map((entry) => {
+              const n = tree ? d3.sum(tree.leaves, (leaf) => Number(lights[entry.id](leaf.species))) : 0;
+              return <button key={entry.id} type="button" disabled={!n} aria-pressed={lit === entry.id} onClick={() => setLight(light === entry.id ? null : entry.id)}><span className="ring" /><span>{entry.name}</span><span className="count">{n ? n.toLocaleString("en-US") : "none"}</span></button>;
+            })}
+          </div>
+        </aside>
+
+        {tree && <Deck key={parkId} tree={tree} found={found} onOpen={show} onSaw={saw} />}
+        <div className="life-foot">
+          <p>Species lists as of {dayName(listsFrom)}. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
+          {tree && <WholeList key={parkId} tree={tree} />}
+        </div>
+    </div>
+  );
+}
+
+/** Short sentences, for children who are not reading yet. */
+function aboutLeaf(leaf: Leaf): string {
+  const s = leaf.species;
+  const order = leaf.parent.parent!.order;
+  const others = s.parks.length - 1;
+  return [
+    `${titleOf(s)}.`, `Look for it with the ${leaf.group.name.toLowerCase()}.`,
+    order && orderName(order) !== order ? `Its branch is ${orderName(order).replace(/ and kin$/, " and their relatives")}.` : "",
+    ABUNDANCE[s.abundance], CONSERVATION[s.conservation],
+    others ? `${others === 1 ? "One other park has" : `${others} other parks have`} it too.` : "No other park has it on its list.",
+  ].filter(Boolean).join(" ");
+}
+
+function Photo({ leaf, alt = "" }: { leaf: Leaf; alt?: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return <span className="no-photo"><Icon name={leaf.group.id} /></span>;
+  return <img src={leaf.species.picture!.url} alt={alt} loading="lazy" onError={() => setBroken(true)} />;
+}
+
+function Credit({ picture }: { picture: NonNullable<LifeSpecies["picture"]> }) {
+  return <small className="credit">Photo: <a href={picture.page} target="_blank" rel="noreferrer">{picture.credit}</a></small>;
+}
+
+/** Wikimedia makes this larger size too. The viewer keeps the small photo when there is none. */
+const speciesShot = ({ species: s }: Leaf): Shot =>
+  ({ small: s.picture!.url, large: s.picture!.url.replace("/500px-", "/960px-"), caption: titleOf(s), credit: `Photo: ${s.picture!.credit}`, page: s.picture!.page });
+
+function SpeciesCard({ ref, leaf, family: relatives, parks, here, land, seen, nickname, onSaw, onFollow }: {
+  ref: React.Ref<HTMLElement>; leaf: Leaf; /** Everything in its family that has a photo, to swipe through. */ family: Leaf[]; parks: TreePark[]; here: string; land: string; seen: Parameters<typeof journal.takeBack>[0] | null; nickname: string; onSaw: () => void; onFollow: (id: string) => void;
+}) {
+  const s = leaf.species;
+  const [reading, setReading] = useState(false);
+  const [near, setNear] = useState<string | null>(null);
+  const has = new Set(s.parks.map((i) => parks[i]!.id));
+  const family = leaf.parent;
+  const order = family.parent!;
+  const path: [string, number | null][] = [[leaf.group.name, null], [orderName(order.order), order.leaves], [`${family.family ?? "Unsorted"} family`, family.leaves]];
+  return (
+    <section ref={ref} className="card reveal" aria-live="polite" style={tint(leaf.group.color)}>
+      {s.picture && <div className="card-photo"><PhotoButton shots={relatives.map(speciesShot)} first={relatives.indexOf(leaf)}><Photo leaf={leaf} alt={titleOf(s)} /></PhotoButton><Credit picture={s.picture} /></div>}
+      <h2>{titleOf(s)}</h2>
+      <p className="latin" lang={s.common ? "la" : undefined}>{s.common ? s.scientific : "Known only by its scientific name in this list"}</p>
+      <div className="actions">
+        {seen ? <span className="done"><Tick />Found</span> : <button type="button" className="sun" onClick={onSaw}>I saw it!</button>}
+        <button type="button" className="outline" aria-pressed={reading} onClick={() => { if (reading) return hush(); say(aboutLeaf(leaf), () => setReading(false)); setReading(true); }}>{reading ? "Stop reading" : "Read it to me"}</button>
+      </div>
+      {seen && (
+        <div className="seen">
+          <label>{nickname} found it here on <input type="date" required max={today()} value={seen.on} onChange={(event) => journal.changeDay(seen, event.currentTarget.value)} /></label>
+          <button type="button" className="quiet" onClick={() => journal.takeBack(seen)}>Take it back</button>
+        </div>
+      )}
+      <ol className="path" aria-label="Its place on the tree">{path.map(([name, n], depth) => <li key={depth} style={{ paddingLeft: `${depth * 0.9}rem` }}>{name}{n !== null && <small> {n} here</small>}</li>)}</ol>
+      <p>{[ABUNDANCE[s.abundance], CONSERVATION[s.conservation]].filter(Boolean).join(" ")}</p>
+      <svg className="card-map" viewBox="0 0 320 200" role="group" aria-label="Parks that have it on their list">
+        <path d={land} />
+        {parks.filter((park) => !has.has(park.id)).map((park) => <circle key={park.id} className="elsewhere" r="2" cx={park.x} cy={park.y} />)}
+        {parks.filter((park) => has.has(park.id) && park.id !== here).map((park) => (
+          <g key={park.id} role="button" tabIndex={0} aria-label={`Follow it to ${shortName(park.name)}`} onClick={() => onFollow(park.id)}
+            onPointerEnter={() => setNear(park.name)} onPointerLeave={() => setNear(null)} onFocus={() => setNear(park.name)} onBlur={() => setNear(null)}
+            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onFollow(park.id); } }}>
+            <circle className="has" r="5" cx={park.x} cy={park.y} /><circle className="hit" r="11" cx={park.x} cy={park.y} />
+          </g>
+        ))}
+        {parks.filter((park) => park.id === here).map((park) => <circle key={park.id} className="here" r="6.5" cx={park.x} cy={park.y} />)}
+      </svg>
+      <p className="soft card-parks">{near ? shortName(near) : has.size > 1 ? `${has.size} parks have it on their list. Pick a dot to follow it there.` : "No other park has it on its list."}</p>
+    </section>
+  );
+}
+
+const DECK = 6;
+const DEAL_ORDER = ["mammals", "birds", "plants", "reptiles", "insects", "fish", "small", "fungi"];
+
+/** Deals pictures of things a child has a fair chance of seeing, a few from each branch. */
+function deal(tree: Tree, found: Map<string, unknown>) {
+  const pictured = tree.leaves.filter(({ species: s }) => s.picture && s.common && !found.has(s.id));
+  const likely = pictured.filter(({ species: s }) => s.abundance === "common" || s.abundance === "abundant");
+  const enough = likely.length >= DECK;
+  const pool = d3.group(enough ? likely : pictured.filter(({ species: s }) => s.abundance !== "rare"), (leaf) => leaf.group.id as string);
+  // The most widespread kinds are the ones people know best.
+  const piles = DEAL_ORDER.map((id) => d3.shuffle(d3.sort(pool.get(id) ?? [], (leaf) => -leaf.species.parks.length).slice(0, 40)));
+  const cards: Leaf[] = [];
+  while (cards.length < DECK && piles.some((pile) => pile.length)) for (const pile of piles) if (pile.length && cards.length < DECK) cards.push(pile.pop()!);
+  return { cards, enough };
+}
+
+function Deck({ tree, found, onOpen, onSaw }: { tree: Tree; found: Map<string, unknown>; onOpen: (leaf: Leaf) => void; onSaw: (leaf: Leaf) => void }) {
+  const [{ cards, enough }, setDeck] = useState(() => deal(tree, found));
+  if (!cards.length) return null;
+  return (
+    <section className="spot-these" aria-labelledby="spot-title">
+      <div className="heading"><h2 id="spot-title">Look for these</h2><button type="button" className="quiet" onClick={() => setDeck(deal(tree, found))}>Show me others</button></div>
+      <p className="lead">{enough ? "All of these are common here." : "All of these are on this park's list."} Watch from far away, and leave plants and animals where they are.</p>
+      <ul className="deck">
+        {cards.map((leaf) => {
+          const got = found.has(leaf.species.id);
+          return (
+            <li key={leaf.key} className={got ? "got" : undefined} style={tint(leaf.group.color)}>
+              <button type="button" className="open" onClick={() => onOpen(leaf)}><Photo leaf={leaf} /><strong className="words">{titleOf(leaf.species)}</strong></button>
+              <button type="button" className="sun" disabled={got} aria-label={got ? `${titleOf(leaf.species)}, found` : `I saw it: ${titleOf(leaf.species)}`} onClick={() => onSaw(leaf)}>{got ? <><Tick />Found</> : "I saw it!"}</button>
+              <Credit picture={leaf.species.picture!} />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function WholeList({ tree }: { tree: Tree }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>See the whole list</summary>
+      {open && (
+        <div className="table" tabIndex={0} role="region" aria-label="Every species on this park's list"><table>
+          <thead><tr><th>Name</th><th>Scientific name</th><th>Family</th><th>How common here</th><th>Parks</th></tr></thead>
+          <tbody>{tree.leaves.map(({ key, species: s }) => <tr key={key}><td>{s.common}</td><td lang="la">{s.scientific}</td><td>{s.family}</td><td>{s.abundance === "unknown" ? "Not recorded" : s.abundance}</td><td>{s.parks.length}</td></tr>)}</tbody>
+        </table></div>
+      )}
+    </details>
+  );
+}

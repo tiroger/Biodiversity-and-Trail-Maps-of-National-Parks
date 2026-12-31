@@ -1,0 +1,72 @@
+# Data model
+
+One model serves the site, the badges and the AI features. The code is in `packages/core`.
+
+## Two stores
+
+| | Park facts | Family records |
+|---|---|---|
+| Holds | Parks, trails, campgrounds, alerts, species | Members, visits, hikes, stays, sightings, photos, trips, drafts |
+| Store | SQLite file, rebuilt from source and read-only at runtime | DynamoDB, one partition per family |
+| Defined in | `src/facts/schema.sql` | `src/family/records.ts` |
+| Privacy | Public | Private. Never in the repository, which is public. |
+
+Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`, `species_id`.
+
+## Rules
+
+1. **Unknown is a value.** A missing timed-entry line is `unknown`, not `no`. A missing fee is null, not free. Tools add a note when unknown data kept a park out of a result.
+2. **Every fact has a source and a date.** Tools return both.
+3. **Code does the arithmetic.** Tools return totals, so Claude never adds up rows.
+4. **Claude proposes, an adult accepts.** `propose_trip` saves an `ai_draft` and checks every ID in it. `acceptDraft` turns it into a trip.
+5. **Tools return the least they can.** They return nicknames and distances, never login IDs or the home position.
+
+## Species
+
+- The lists come from [NPSpecies](https://irma.nps.gov/NPSpecies/), the Park Service's own database. `npm run sync:species` needs no key and does nothing when the lists are under a week old.
+- **The import stops on a value it does not know**, so a change at NPS is noticed and not guessed at. The last good lists stay in use. `CONSERVATION_BY_CODE` in `src/facts/species.ts` follows the [Fish and Wildlife Service's codes](https://ecos.fws.gov/ecp0/html/db-status.html).
+- Great Smoky Mountains lists about 22,000 living things, six times more than any other park, because scientists there are trying to record them all.
+- An ID is a slug of the scientific name, such as `bison-bison`.
+- Parks file one animal under different scientific names: grizzlies appear under several. `search_species` combines rows by common name for this reason.
+- Only `present` records count as living in a park. The rest are probable, unconfirmed, historical, absent or false reports.
+- **Counts measure what has been recorded, not only what lives there.** Some parks have surveyed insects or fungi closely and others hardly at all.
+
+## Species photos
+
+- Photos come from Wikimedia Commons, found through Wikidata. All may be reused if the author and licence are shown with a link, so never show one without its credit.
+- **Some old names now mean a different animal.** The lists file elk under *Cervus elaphus*, now the European red deer. `NOW_CALLED` in `src/facts/pictures.ts` maps these. Add to it when a photo shows the wrong animal.
+- Nobody has checked every photo. File names that mention bones, museums, maps or drawings are skipped.
+
+## Sightings and badges
+
+- `src/family/journal.ts` holds the rules. It also runs in the browser, so it imports only types.
+- `src/family/sync.ts` holds the rules for sharing one journal between devices. Browsers get members, visits, sightings and wishes (`SharedRecord`), and never the home position, a login ID or a draft.
+- **Badges are worked out from sightings, not stored by the page.** Undoing a mistaken sighting undoes its badge. `badge_award` records are for the site, to keep the date an award was first shown.
+- One living thing counts once, whatever scientific name each park uses.
+- Every sighting belongs to a visit. Finds in one park on neighbouring days join one visit. `started_by` says whether a person recorded the visit or a find did; only a visit that a find started is removed with its last find.
+
+## National Park Service data
+
+- **Campground months are a typical year, worked out from dated closures.** NPS publishes the coming winter's closure, not a yearly rule. `part` means open for some of the month. Floods, repairs and unclear entries become `unknown`. Show `season_note`, NPS's own words, beside the months, and check with the park before booking.
+- **Timed entry says where it applies.** `some_places` is a road, a cave or a tram, not the park gate.
+- **Sequoia and Kings Canyon share one NPS code.** Campgrounds are split by latitude, checked against the official boundaries. Descriptions, fees, photos and alerts are the same for both.
+- **`free_to_use = 0` marks a photo by an outside photographer, or one with no credit.** Ask permission before publishing it. Where that leaves a park with none, public domain photos from `data/source/park-photos.csv` fill in. Always show the credit.
+- **Outlines are in `park_boundary`**, simplified to suit each park's size. They are for drawing, not for deciding whether a place is inside a park.
+- **Alerts age quickly.** The site checks them hourly, apart from the other facts: see `apps/web/README.md`.
+
+## Commands
+
+```bash
+npm install
+npm run sync:nps      # downloads NPS data to data/build/nps.json; needs NPS_API_KEY in .env
+npm run sync:species  # park species lists; a minute or two, no key
+npm run sync:pictures # finds species photos; about 15 minutes the first time, and it can be stopped and resumed
+npm run sync:boundaries # park outlines from the NPS Land Resources Division; a few seconds
+npm run build:facts   # builds the park facts, with whichever downloads are there
+npm test
+npm run typecheck
+```
+
+`test/questions.test.ts` holds questions a family would ask. Add one there before adding a field or a tool.
+
+Not imported yet: trails and best months. Their tables exist and are tested with invented rows.

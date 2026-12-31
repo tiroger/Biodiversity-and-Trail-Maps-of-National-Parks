@@ -10,16 +10,16 @@ app = Flask(__name__)
 
 # Ming: I'm putting this up here because the function takes a few seconds to run and it's better to have it run once when the server starts than every single time the user visits the API. (As the API won't need to be updated in real time) I'm basically cacheing the data. 
 
-from Roger import rogers_func
-rogers_dic = rogers_func()
+from species_tree import build_species_tree
+species_tree = build_species_tree()
 
-# RL - The function below replaces Roger
+# RL - The function below replaces species_tree.py
 from python_to_parent_child_JSON import return_json
 species_data = return_json()
 
 
-from serge import serges_func
-jsons_from_function = serges_func()
+from parks_data import load_parks_data
+jsons_from_function = load_parks_data()
 parks_json = jsons_from_function["parks"]
 cat_json = jsons_from_function["cat"]
 

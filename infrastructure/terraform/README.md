@@ -1,0 +1,78 @@
+# Park Journal on AWS
+
+Online since December 31, 2026.
+
+```text
+bootstrap/                 The private bucket for Terraform's state, and the certificate. Applied once, by hand
+modules/family-accounts/   Cognito sign-in, the DynamoDB journal, and SES for the codes
+modules/website/           S3 and CloudFront for the pages, Lambda and API Gateway for /api
+modules/updates/           Hourly notices, the nightly build, and an email when one fails
+modules/publishing/        Lets GitHub publish the site after a merge, and nothing else
+environments/prod/         Puts the modules together, with a spending alert
+```
+
+```text
+visitor -> CloudFront -> S3                       every page, picture list and notice
+                      -> API Gateway -> Lambda    /api only: sign-in and the journal
+                                        -> Cognito, DynamoDB
+every hour   Lambda    -> NPS -> S3               closures and dangers
+every night  CodeBuild -> NPS -> build -> S3      everything else
+```
+
+## The address
+
+The site is at `nationalparks.cyclingscientist.com`. That domain's DNS is at Wix, not in AWS, so its two CNAME records are added there by hand: one proves to AWS that the address is ours, and one points to CloudFront. The address is in `bootstrap/main.tf` and `environments/prod/variables.tf`.
+
+## Why not Amplify, like windchaser-ai
+
+Checked on 2026-12-30: the Amplify Hosting that Terraform can manage supports Next.js up to version 15, and this site uses 16. AWS's newer Amplify supports 16, and its documentation shows no way to manage it with Terraform. This site also needs a server only for `/api`, so its pages can be files. Browsing never starts any code.
+
+## Checks that need no AWS account
+
+```bash
+terraform fmt -recursive -check
+(cd modules/website && terraform init -backend=false && terraform test)     # the same in the other two
+(cd environments/prod && terraform init -backend=false && terraform validate)
+```
+
+## The first time
+
+Sign in to AWS and choose the account with `AWS_PROFILE` first. `aws sts get-caller-identity` shows which one it is.
+
+1. `cd bootstrap && terraform init && terraform apply`. Keep the `terraform.tfstate` it leaves there. Git ignores it. It prints a DNS record: add it to the domain and leave it there. AWS then issues the certificate, usually within the hour, and the next steps need it.
+2. In `environments/prod`, copy `terraform.tfvars.example` and `backend.hcl.example` without `.example`, and fill them in. Git ignores the copies. They, and the state, hold the adults' email addresses.
+3. `npm run deploy` from the root of the repository. Terraform shows what it will make and waits for a yes. Then the command stops, because the live site needs its own Mapbox token, limited to the site's address. Put that in `.env` as `MAPBOX_TOKEN_LIVE`.
+4. Terraform stops at the Cognito user pool the first time, because AWS has not confirmed the sender yet. Click the links AWS emails: one from SES for the sender and for each adult, and one for alerts.
+5. `npm run deploy` again. It ends by naming the DNS record that sends the site's address to CloudFront. Add it, and run the command once more to check the site.
+6. In Billing, under Cost allocation tags, make sure `Application` is active. The spending alert counts by that tag, and AWS can take a day to offer it.
+
+7. For publishing from GitHub, make an environment there called `live` that only takes `master`, and give it the role's name as a secret: `terraform output -raw github_role | gh secret set AWS_ROLE_ARN --env live`.
+
+Nothing has to be run to keep the facts up to date.
+
+## Changes
+
+- **To the site:** open a pull request. GitHub tests it, and merging it to `master` tests it again and puts it online. When something fails, the last good version stays.
+- **To the AWS setup or its keys:** `npm run deploy`, from a computer. This repository is public, so its action logs are too, and Terraform's output shows the adults' email addresses. Terraform also needs far more access than publishing does.
+
+## What keeps publishing safe
+
+- GitHub holds no AWS key. AWS gives a short visit only to `publish.yml`, on `master`, in the repository with this number, in the `live` environment. `modules/publishing` has the rules.
+- Pull requests from strangers wait for approval, and their tests can reach no secret and no part of AWS.
+- The job with access to AWS installs no packages, and packages may not run programs while they are installed anywhere.
+- Every action is pinned to one exact version, and GitHub refuses any that is not. Updating one means changing its long number on purpose.
+- `master` takes only pull requests that passed the tests, and its history cannot be rewritten.
+- What is merged runs as the site, so it can reach the journal. The GitHub account that can merge needs two-step sign-in.
+
+## Still to check
+
+AWS's documentation does not settle these, and nobody has signed in to the live site yet:
+
+- An adult added without a password can sign in with an email code straight away, and no managed login domain is needed.
+- Codes arrive. If the sender's domain has a strict DMARC policy, mail sent through SES can be refused until the domain itself is verified in SES.
+
+## Cost
+
+For one family this should be under $1 a month: CloudFront's free 1 TB a month, 10,000 free Cognito users, 100 free CodeBuild minutes a month, and a few cents for storage and requests. An email goes out at half of `monthly_budget_usd`, which is $5. API Gateway takes at most 10 requests a second, which limits what a stranger's script can cost.
+
+The user pool and the journal table refuse to be deleted. Everything else can be made again.

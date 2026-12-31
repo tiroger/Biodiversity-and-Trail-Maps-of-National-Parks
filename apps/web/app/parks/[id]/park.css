@@ -1,0 +1,97 @@
+.hero { position: relative; }
+.hero.closes { height: 175svh; }
+.hero .screen { position: sticky; top: 0; height: 100svh; min-height: 34rem; overflow: clip; }
+.hero .picture { position: absolute; inset: 0; transform-origin: 0 0; background: var(--raised); }
+.hero .picture img { width: 100%; height: 100%; object-fit: cover; background: center / cover; }
+.hero .scrim { position: absolute; inset: 0; pointer-events: none; opacity: calc(1 - var(--closed, 0)); background: var(--under-links), linear-gradient(to top, color-mix(in oklab, var(--ground), transparent 45%), transparent 45%); }
+.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hero-words { isolation: isolate; position: absolute; inset: auto 0 0; display: grid; justify-items: start; gap: .9rem; width: min(49vw, 52rem); padding: 0 var(--edge) 2.5rem; pointer-events: none; }
+/* The page's own colour behind the words, strong enough for the brightest photo. It cannot be seen once the photo has closed in. */
+.hero-words::before { content: ""; position: absolute; z-index: -1; inset: -7rem -20rem 0 0; background: linear-gradient(transparent, color-mix(in oklab, var(--ground), transparent 42%) 7.5rem, color-mix(in oklab, var(--ground), transparent 24%) 14rem); mask: linear-gradient(to left, transparent, rgb(0 0 0 / .35) 9rem, #000 22rem); }
+.hero-words > .marks { pointer-events: auto; margin-top: .35rem; }
+/* As large as the longest word allows. */
+.hero .title { font-size: min(calc(76vw / var(--long)), 19svh, calc(48svh / var(--lines)), 11rem); line-height: .86; margin-left: -.04em; }
+.when-where { font-weight: 600; }
+.hero .screen > .credit { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 .3em; position: absolute; right: 0; bottom: 0; max-width: 40vw; padding: .5rem var(--edge) .75rem 1rem; background: color-mix(in oklab, var(--ground), transparent 25%); color: var(--ink); text-align: right; pointer-events: none; }
+.real { opacity: var(--closed, 0); }
+.park > .plain { display: grid; gap: .9rem; justify-items: start; padding: 3rem var(--edge); }
+
+.park > * { min-width: 0; }
+.park p { overflow-wrap: anywhere; }
+/* The heading stays beside its section while the section scrolls past. */
+.band { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 1.5rem 2rem; padding: var(--gap) var(--edge); }
+.band > h2 { position: sticky; top: 1.75rem; align-self: start; }
+.band > div { min-width: 0; }
+.alerts { background: var(--lift); color: var(--ground); --line: currentColor; }
+.alerts ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.75rem 2.5rem; }
+.alerts li strong { display: block; margin-bottom: .35rem; font: 700 1.1875rem/1.2 var(--sign); }
+.alerts :is(.soft, a) { color: inherit; text-decoration-color: currentColor; }
+.alerts > div > .soft { margin-top: 1.5rem; }
+.alerts summary::before { border-color: currentColor; }
+
+.plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 2rem 2.5rem; margin-bottom: 1.5rem; }
+.plan dt { margin-bottom: .5rem; font: 700 1.3125rem/1.2 var(--sign); }
+.plan dd { margin: 0; }
+.plan li + li { margin-top: .4rem; }
+.fee { font: 800 3.5rem/1 var(--sign); letter-spacing: -.04em; }
+
+.map-frame { position: relative; }
+.park-map { height: min(46rem, 82svh); background: var(--raised); color: #12222f; }
+/* Mapbox moves the button itself, so only the drawing inside it may be turned. */
+.camp-pin { width: 2rem; height: 2.25rem; padding: 0; border: 0; background: none; cursor: pointer; }
+.camp-pin::before { content: ""; display: block; width: 1.5rem; height: 1.5rem; margin: 0 auto .35rem; border: 3px solid #fff; background: #b3261e; box-shadow: 0 1px 4px rgb(0 0 0 / .5); transform: rotate(45deg); }
+.map-choices { position: absolute; z-index: 1; top: 0; left: 0; display: flex; background: var(--ground); }
+.map-choices .quiet { min-height: 3.25rem; padding-inline: 1.35rem; border: 0; }
+.map-choices .quiet:not([aria-pressed="true"]):hover { background: var(--raised); }
+.mapboxgl-popup-content { font: 700 1rem/1.3 var(--text); padding: .6rem .9rem; border-radius: 0 !important; }
+.mapboxgl-ctrl-group { border-radius: 0 !important; }
+
+.camps { margin-top: 1.75rem; }
+.camps > li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.5fr); gap: .5rem 2rem; padding: 1.35rem 0; border-top: 2px solid var(--line); }
+.facts { color: var(--ink-soft); }
+.months { display: grid; grid-template-columns: repeat(12, 1fr); align-self: start; }
+.months li { display: grid; place-items: center; height: 2.25rem; padding: 0; border: 0; font-size: .875rem; font-weight: 700; }
+.months .open, .block.open { background: var(--lift); color: var(--ground); }
+.months .part, .block.part { background: linear-gradient(135deg, var(--lift) 50%, var(--raised) 50%); color: var(--ink); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.months .closed, .block.closed { background: var(--raised); color: var(--ink-soft); }
+.months .unknown, .block.unknown { box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-soft); }
+.months-key { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin-top: .75rem; }
+.months-key > span { display: inline-flex; align-items: center; gap: .45rem; }
+.block { width: 1.2rem; height: 1.2rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.things { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0 2rem; margin: 1rem 0 1.5rem; }
+.things > li { padding: 1.25rem 0 1.75rem; border-top: 2px solid var(--line); }
+.things h3 a { text-decoration-color: transparent; transition: text-decoration-color .2s; }
+.things h3 a:hover { text-decoration-color: var(--lift); }
+
+/* One strip as wide as the screen. The more kinds in a group, the more of it that group takes. */
+.heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; padding: var(--gap) var(--edge) 1.75rem; }
+.indent { padding: 0 var(--edge) var(--gap); }
+.wildlife { display: flex; min-height: 21rem; }
+.wildlife li { display: flex; flex-direction: column; justify-content: end; flex: var(--n) 1 0; min-width: 9rem; padding: 1.1rem; background: var(--c); color: #0d141b; font-weight: 600; line-height: 1.2; --hole: var(--c); }
+.wildlife svg { width: 3.25rem; margin-bottom: auto; }
+.wildlife strong { font: 800 2.25rem/1.05 var(--sign); letter-spacing: -.03em; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .wildlife li { animation: spread linear both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+    @keyframes spread { from { flex-grow: calc(var(--n) * .02 + 200); } }
+  }
+}
+.wall figure { height: 100%; }
+.about { max-width: 62ch; font-size: clamp(1.1875rem, 1.7vw, 1.5rem); line-height: 1.5; }
+
+@media (max-width: 60rem) {
+  .band { grid-template-columns: minmax(0, 1fr); }
+  .band > h2 { position: static; }
+  .camps > li { grid-template-columns: minmax(0, 1fr); }
+  .hero .title { font-size: min(calc(150vw / var(--long)), 4.75rem, calc(26svh / var(--lines))); }
+  .hero-words { width: 100%; padding-bottom: 3.25rem; gap: .65rem; }
+  .hero .lead { font-size: 1.0625rem; line-height: 1.4; }
+  .hero .screen > .credit { left: 0; padding: .5rem var(--edge) 1rem; max-width: none; background: none; text-align: left; flex-direction: row-reverse; }
+  .hero-words::before { right: 0; mask: none; }
+  .wildlife { flex-direction: column; min-height: 40rem; }
+  .wildlife li { flex-direction: row; align-items: center; justify-content: start; gap: .75rem; min-width: 0; min-height: 3.75rem; padding: .35rem var(--edge); }
+  .wildlife svg { width: 2.25rem; margin: 0; }
+  .wildlife strong { min-width: 4.5rem; font-size: 1.625rem; }
+}

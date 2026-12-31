@@ -15,6 +15,8 @@ downloads/
 eggs/
 .eggs/
 lib/
+# That rule is for Python. The website keeps its code in a folder of the same name.
+!apps/web/lib/
 lib64/
 parts/
 sdist/
@@ -125,3 +127,29 @@ dmypy.json
 
 # Mac-specific files
 .DS_Store
+# Node
+node_modules/
+
+# Generated park facts database (npm run build:facts)
+data/build/
+
+# The family's journal when the site runs at home
+data/family/
+
+# Secrets and Terraform state
+.terraform/
+*.tfvars
+!*.tfvars.example
+backend.hcl
+.env
+.env.*
+!.env.example
+*.tfstate
+*.tfstate.*
+*.tfplan
+
+# Copies of a family's finds, which hold nicknames
+park-journal-*.json
+
+# Each environment pins its own providers
+infrastructure/terraform/modules/**/.terraform.lock.hcl

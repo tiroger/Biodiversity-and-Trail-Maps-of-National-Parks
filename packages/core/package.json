@@ -1,0 +1,40 @@
+{
+  "name": "@parks/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./journal": "./src/family/journal.ts",
+    "./sync": "./src/family/sync.ts",
+    "./records": "./src/family/records.ts",
+    "./vocab": "./src/vocab.ts",
+    "./site": "./src/facts/site.ts",
+    "./life": "./src/facts/life.ts",
+    "./notices": "./src/facts/notices.ts",
+    "./nps": "./src/facts/nps.ts",
+    "./colors": "./src/facts/colors.ts",
+    "./open": "./src/facts/open.ts"
+  },
+  "scripts": {
+    "sync:nps": "node --env-file-if-exists=../../.env src/facts/sync-nps.ts",
+    "sync:species": "node src/facts/sync-species.ts",
+    "sync:pictures": "node src/facts/build.ts && node src/facts/sync-pictures.ts",
+    "sync:boundaries": "node src/facts/sync-boundaries.ts",
+    "sync:colors": "node src/facts/sync-colors.ts",
+    "build:facts": "node src/facts/build.ts",
+    "build:life": "node src/facts/export-life.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "csv-parse": "^7.0.3",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,23 @@
+.shelf > header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.25rem 3rem; padding: .75rem var(--edge) 1.75rem; }
+.shelf .start { display: grid; justify-items: start; gap: 1rem; }
+.shelf .lead { max-width: 44ch; }
+/* Fourteen badges: two full rows of seven, or whatever divides the screen evenly. */
+.badge-list { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+/* Each waits in a quiet shade of its own colour, and fills with it once it is earned. */
+.badge-list li { background: color-mix(in oklab, var(--c) 24%, var(--ground)); --raised: color-mix(in oklab, var(--c) 34%, var(--ground)); --line: color-mix(in oklab, var(--c) 62%, var(--ground)); --ink-soft: color-mix(in oklab, var(--c) 45%, var(--ink)); }
+.badge-list .won { background: var(--c); color: #0d141b; --ink: #0d141b; --ink-soft: #0d141b; --ground: color-mix(in oklab, var(--c), #0d141b 82%); --line: rgb(0 0 0 / .3); }
+.badge-list .won .badge.earned .petals path { fill: color-mix(in oklab, var(--c), #fff calc(35% + var(--ring) * 18%)); }
+.badge-list button { display: grid; justify-items: center; align-content: center; gap: .1rem; width: 100%; height: 100%; min-height: clamp(14.5rem, calc(50svh - 7rem), 21rem); padding: 1rem .5rem 1.25rem; background: none; border: 0; cursor: pointer; text-align: center; transition: background-color .2s, color .2s; }
+.badge-list li:not(.won) button:is(:hover, :focus-visible) { background: var(--c); color: #0d141b; --ink-soft: #0d141b; --line: rgb(0 0 0 / .45); --ground: transparent; --raised: transparent; }
+.badge-list button:focus-visible { outline-offset: -4px; }
+.badge-list svg { width: min(10rem, 100%); margin-bottom: .5rem; }
+.badge-list strong { font: 700 1.1875rem/1.15 var(--sign); letter-spacing: -.01em; }
+.badge-list span { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .badge-list .petals { transition: transform 1s var(--smooth); }
+  .badge-list button:hover .petals { transform: rotate(calc(30deg + var(--ring) * 20deg)); }
+}
+.copies { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; padding: 2rem var(--edge) 0; color: var(--ink-soft); }
+.copies .quiet { color: var(--ink); }
+@media (min-width: 40rem) and (max-width: 64rem) { .badge-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } .badge-list button { min-height: 14.5rem; } .badge-list li:nth-last-child(-n + 2) { grid-column: span 2; } }
+@media (max-width: 39.99rem) { .badge-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .badge-list button { min-height: 14.5rem; } }

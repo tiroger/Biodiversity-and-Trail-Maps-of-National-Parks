@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tree of life</title>
+  <link rel="stylesheet" href="/node_modules/@fontsource/londrina-solid/400.css">
+  <link rel="stylesheet" href="/node_modules/@fontsource/londrina-solid/900.css">
+  <link rel="stylesheet" href="/node_modules/@fontsource/atkinson-hyperlegible/400.css">
+  <link rel="stylesheet" href="/node_modules/@fontsource/atkinson-hyperlegible/700.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="explorers">
+    <span id="who"></span>
+    <div id="explorer-list" role="group" aria-labelledby="who"></div>
+    <button id="change-explorer" class="quiet" type="button" hidden>Change</button>
+    <button id="aloud" class="quiet" type="button" hidden></button>
+  </div>
+
+  <header>
+    <label class="park-name">
+      <span class="visually-hidden">National park</span>
+      <span id="park-title" aria-hidden="true"></span>
+      <select id="park"></select>
+    </label>
+    <p id="intro"></p>
+  </header>
+
+  <main>
+    <figure id="stage">
+      <canvas id="tree" tabindex="0" role="img" aria-describedby="help"></canvas>
+      <div id="tip" hidden></div>
+      <p id="help" class="visually-hidden">Use the left and right arrow keys to move from leaf to leaf, and Enter to keep one open. Every species is also in the list below.</p>
+    </figure>
+
+    <aside>
+      <figure id="photo" hidden>
+        <button id="next-photo" type="button"><img id="photo-image" alt=""></button>
+        <figcaption><span id="photo-text"></span> <small id="photo-credit"></small></figcaption>
+      </figure>
+      <div class="tools">
+        <button id="surprise" type="button">Surprise me</button>
+        <input id="search" type="search" list="names" placeholder="Find a plant or animal" aria-label="Find a plant or animal" autocomplete="off">
+        <datalist id="names"></datalist>
+      </div>
+
+      <section id="card" aria-live="polite" hidden>
+        <div id="card-photo"></div>
+        <h2 id="card-name"></h2>
+        <p id="card-latin" lang="la"></p>
+        <div class="actions">
+          <button id="saw" class="saw" type="button">I saw it!</button>
+          <button id="read" type="button" hidden>Read it to me</button>
+        </div>
+        <div id="seen" hidden>
+          <label><span id="seen-by"></span> <input id="seen-on" type="date" required></label>
+          <button id="take-back" class="quiet" type="button">Take it back</button>
+        </div>
+        <ol id="card-path" aria-label="Its place on the tree"></ol>
+        <p id="card-facts"></p>
+        <svg id="card-map" viewBox="0 0 320 200" role="group" aria-label="Parks that have it on their list"></svg>
+        <p id="card-parks"></p>
+      </section>
+
+      <nav id="groups" aria-label="Branches"></nav>
+
+      <div id="lights" role="group" aria-label="Light up leaves"></div>
+    </aside>
+
+    <section id="spot" aria-labelledby="spot-title" hidden>
+      <div class="heading"><h2 id="spot-title">Look for these</h2><button id="new-deck" class="quiet" type="button">Show me others</button></div>
+      <p id="spot-note"></p>
+      <ul id="deck"></ul>
+    </section>
+
+    <section id="badges" aria-labelledby="badges-title">
+      <h2 id="badges-title">Badges</h2>
+      <p id="next-goal"></p>
+      <ul id="badge-list"></ul>
+      <div class="copies">
+        <p>Finds are kept only in this browser.</p>
+        <button id="keep-copy" class="quiet" type="button">Keep a copy</button>
+        <label class="quiet"><input id="load-copy" class="visually-hidden" type="file" accept="application/json,.json">Load a copy</label>
+        <p id="journal-note" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="badge-dialog" aria-labelledby="badge-name">
+    <div id="badge-art"></div>
+    <h2 id="badge-name"></h2>
+    <p id="badge-goal"></p>
+    <p id="badge-when"></p>
+    <p id="badge-finds"></p>
+    <button id="close-badge" class="saw" type="button">Close</button>
+  </dialog>
+
+  <dialog id="explorer-dialog" aria-labelledby="explorer-title">
+    <form id="explorer-form" method="dialog">
+      <h2 id="explorer-title">Add an explorer</h2>
+      <label>Nickname <input name="nickname" required maxlength="40" autocomplete="off"></label>
+      <fieldset><legend>Picture</legend><div id="pictures"></div></fieldset>
+      <label>Age <select name="age_band" required></select></label>
+      <label class="check"><input name="read_aloud" type="checkbox"> Read everything aloud</label>
+      <div class="actions">
+        <button class="saw" type="submit">Save</button>
+        <button id="cancel-explorer" class="quiet" type="button">Cancel</button>
+        <button id="remove-explorer" class="quiet" type="button">Remove</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer>
+    <p>These lists are from 2019. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
+    <details id="list">
+      <summary>See the whole list</summary>
+      <div class="table"><table>
+        <thead><tr><th>Name</th><th>Scientific name</th><th>Family</th><th>How common here</th><th>Parks</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </details>
+  </footer>
+
+  <script src="/node_modules/d3/dist/d3.min.js"></script>
+  <script src="/static/js/states.js"></script>
+  <script type="module" src="tree.js"></script>
+</body>
+</html>
