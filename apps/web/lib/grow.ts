@@ -24,7 +24,21 @@ export function grow(from: Box, to: Box, pictures: string[], real: HTMLElement, 
   copy.setAttribute("aria-hidden", "true");
   copy.className = "flying-photo";
   copy.style.cssText = `left:${big.left}px;top:${big.top}px;width:${big.width}px;height:${big.height}px`;
-  copy.style.backgroundImage = pictures.map((url) => `url(${JSON.stringify(url)})`).join(", ");
+  // The last picture is the one already on the page. A sharper one covers it once all of it is there.
+  const [sharp, ready = sharp] = [pictures[0]!, pictures.at(-1)];
+  copy.style.backgroundImage = `url(${JSON.stringify(ready)})`;
+  if (sharp !== ready) {
+    const layer = document.createElement("div");
+    layer.className = "sharp";
+    const photo = new Image();
+    photo.src = sharp;
+    const loaded = photo.complete;
+    void photo.decode().then(() => {
+      layer.style.backgroundImage = `url(${JSON.stringify(sharp)})`;
+      copy.prepend(layer);
+      if (!loaded) layer.animate({ opacity: [0, 1] }, 200);
+    }, () => {});
+  }
   const frame = (box: Box) => {
     const scale = Math.max(box.width / big.width, box.height / big.height);
     const x = box.left + box.width / 2 - big.left - big.width / 2;
@@ -43,8 +57,8 @@ export function grow(from: Box, to: Box, pictures: string[], real: HTMLElement, 
   real.style.visibility = "hidden";
   if (faint) copy.animate({ opacity: [0, 1] }, 140);
   // It stays until the real photo is ready to be drawn, then fades into it.
-  const ready = () => (real instanceof HTMLImageElement ? Promise.race([real.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 2500))]) : undefined);
+  const drawn = () => (real instanceof HTMLImageElement ? Promise.race([real.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 2500))]) : undefined);
   const gone = () => copy.remove();
   const land = () => { real.style.visibility = ""; copy.animate({ opacity: [1, 0] }, { duration: 200, fill: "both" }).finished.then(gone, gone); };
-  copy.animate([frame(from), frame(to)], time).finished.then(ready).then(land, land);
+  copy.animate([frame(from), frame(to)], time).finished.then(drawn).then(land, land);
 }

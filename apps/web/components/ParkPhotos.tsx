@@ -12,7 +12,7 @@ export function ParkPhotos({ photos, shots }: { photos: Photo[]; shots: Shot[] }
     <Wall items={photos} id={idOf}>
       {(photo, i, sizes) => (
         <figure>
-          <PhotoButton shots={shots} first={i + 1}><img src={parkPhoto(photo.url, 800)} srcSet={parkPhotos(photo.url)} sizes={sizes} alt={photo.alt} loading="lazy" /></PhotoButton>
+          <PhotoButton shots={shots} first={i + 1}><img src={parkPhoto(photo.url, 800)} srcSet={parkPhotos(photo.url)} sizes={sizes} alt={photo.alt} loading="lazy" className="arrives" /></PhotoButton>
           <figcaption className="words credit">{photoCredit(photo.credit)}</figcaption>
         </figure>
       )}

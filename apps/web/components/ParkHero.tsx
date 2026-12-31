@@ -3,8 +3,10 @@
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, ViewTransition } from "react";
 
 import { closingIn, type Shape } from "@/lib/closing-in";
+import { PLACES } from "@/lib/ahead";
 import { parkPhoto, parkPhotos } from "@/lib/format";
 import { calm } from "@/lib/grow";
+import { useTight } from "@/lib/tight";
 import { PhotoButton, type Shot } from "./PhotoViewer";
 
 type Props = { id: string; name: string; photo: { url: string; alt: string; credit: string }; shots: Shot[]; shape: Shape | null; children: ReactNode };
@@ -16,6 +18,8 @@ export function ParkHero({ id, name, photo, shots, shape, children }: Props) {
   const picture = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const words = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  useTight(title, name);
 
   useLayoutEffect(() => {
     if (!shape) return;
@@ -89,7 +93,7 @@ export function ParkHero({ id, name, photo, shots, shape, children }: Props) {
           <ViewTransition name={`park-photo-${id}`} share="travel widens" default="none">
             <PhotoButton shots={shots} first={0}>
               {/* The front page has already loaded the smaller one, so it is there while the photo travels. */}
-              <img src={parkPhoto(photo.url, 1200)} srcSet={parkPhotos(photo.url)} sizes="max(100vw, 130vh)" alt={photo.alt} fetchPriority="high" style={{ backgroundImage: `url(${JSON.stringify(parkPhoto(photo.url, 800))})` }} />
+              <img src={parkPhoto(photo.url, 1200)} srcSet={parkPhotos(photo.url)} sizes={PLACES.page} alt={photo.alt} fetchPriority="high" style={{ backgroundImage: `url(${JSON.stringify(parkPhoto(photo.url, 800))})` }} />
             </PhotoButton>
           </ViewTransition>
         </div>
@@ -97,7 +101,7 @@ export function ParkHero({ id, name, photo, shots, shape, children }: Props) {
         <canvas ref={canvas} aria-hidden="true" />
         <div ref={words} className="hero-words">
           <div className="words-shade" />
-          <ViewTransition name={`park-name-${id}`} share="travel-words" default="none"><h1 className="title">{name}</h1></ViewTransition>
+          <ViewTransition name={`park-name-${id}`} share="travel-words" default="none"><h1 ref={title} className="title">{name}</h1></ViewTransition>
           <div className="intro">{children}</div>
         </div>
         <p className="credit">{shape && <span className="real">The park&rsquo;s real shape{shape.trimmed && ", without its small far-off pieces"}. </span>}{photo.credit}</p>

@@ -7,8 +7,10 @@ import "./motion.css";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { preload } from "react-dom";
 
 import { Account, AccountLink } from "@/components/Account";
+import { NOTE_ARRIVALS } from "@/components/Arrivals";
 import { Awards } from "@/components/BadgeDialog";
 import { Explorers } from "@/components/Explorers";
 import { PhotoViewer } from "@/components/PhotoViewer";
@@ -20,10 +22,18 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: "#14202c", colorScheme: "dark" };
 
+// The two typefaces every page uses. Asked for first, they are there before the first words are drawn.
+const TYPE = [
+  new URL("../../../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2", import.meta.url).href,
+  new URL("../../../node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2", import.meta.url).href,
+];
+
 export default function Layout({ children }: { children: ReactNode }) {
+  for (const file of TYPE) preload(file, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: NOTE_ARRIVALS }} />
         <a className="skip" href="#main">Skip to the page</a>
         <header className="site">
           <Link href="/" className="brand">Park Journal</Link>

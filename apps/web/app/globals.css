@@ -34,7 +34,7 @@
   --gap: clamp(3rem, 6vw, 5.5rem);
 }
 * { box-sizing: border-box; margin: 0; }
-html { background: var(--ground); }
+html { background: var(--ground); -webkit-tap-highlight-color: transparent; }
 body { min-height: 100dvh; background: var(--ground); color: var(--ink); font: 1.0625rem/1.5 var(--text); overflow-x: clip; }
 button, input, select { font: inherit; color: inherit; border-radius: 0; }
 a { color: inherit; text-underline-offset: .22em; text-decoration-color: var(--lift); text-decoration-thickness: 2px; }
@@ -105,6 +105,8 @@ option { color: #111; background: #fff; }
 .no-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: var(--raised); color: var(--c); --hole: var(--raised); }
 .no-photo svg { width: 45%; }
 
+/* A photo that is still loading waits out of sight, over its own colour. */
+[data-arrivals] .arrives:not([data-here]) { opacity: 0; }
 /* While it is off the screen, the browser does not have to recolour it with the rest of the page. */
 .wall { content-visibility: auto; }
 /* Photos lie edge to edge. Each has a place for wide, middle and phone screens, measured in the width of the wall. */
@@ -118,8 +120,9 @@ option { color: #111; background: #fff; }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 @media (prefers-reduced-motion: no-preference) {
   /* Not transform: the chosen tile also grows, and that would push it off its place. */
-  .tile { transition: translate .7s var(--smooth), width .7s var(--smooth), height .7s var(--smooth), opacity .35s, visibility .35s; }
-  .wall .tile img { transition: scale 1.1s var(--smooth); }
+  .tile { transition: translate .7s var(--smooth) var(--wait, 0ms), width .7s var(--smooth) var(--wait, 0ms), height .7s var(--smooth) var(--wait, 0ms), scale .35s var(--smooth), outline-color .2s, opacity .3s, visibility .3s; }
+  .arrives { transition: opacity .4s ease-out; }
+  .wall .tile img { transition: scale 1.1s var(--smooth), opacity .4s ease-out; }
   @media (hover: hover) { .wall .tile:hover img { scale: 1.05; } }
 }
 .wall .words { position: absolute; inset: auto 0 0; padding: 4.5rem 1rem .85rem; background: linear-gradient(transparent, var(--shade, rgb(0 0 0 / .75)) 5.25rem); pointer-events: none; }
