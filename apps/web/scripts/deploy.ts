@@ -25,9 +25,12 @@ if (spawnSync("terraform", [...terraform, "apply"], { cwd: root, stdio: "inherit
 const output = (name: string) => read("terraform", ...terraform, "output", "-raw", name);
 const address = output("address");
 
-const { NPS_API_KEY, MAPBOX_TOKEN_LIVE } = process.env;
+const { NPS_API_KEY, MAPBOX_TOKEN, MAPBOX_TOKEN_LIVE } = process.env;
 if (!NPS_API_KEY) stop("Put NPS_API_KEY in .env first.");
 if (!MAPBOX_TOKEN_LIVE) stop(`The live site needs its own Mapbox token. At account.mapbox.com, make a public token limited to ${address}, put it in .env as MAPBOX_TOKEN_LIVE, and run this again.`);
+// Everyone can see the live token in the page, so it must not work anywhere else.
+const elsewhere = await fetch(`https://api.mapbox.com/styles/v1/mapbox/outdoors-v12?access_token=${MAPBOX_TOKEN_LIVE}`, { headers: { Referer: "https://example.com/" } });
+if (MAPBOX_TOKEN_LIVE === MAPBOX_TOKEN || elsewhere.ok) stop(`MAPBOX_TOKEN_LIVE also works on other sites. Make a new token limited to ${address}.`);
 for (const [name, type, value] of [["nps-api-key", "SecureString", NPS_API_KEY], ["mapbox-token", "String", MAPBOX_TOKEN_LIVE]] as const) {
   // Through standard input, so a key is never in the list of running programs.
   const input = JSON.stringify({ Name: `${output("settings_path")}/${name}`, Type: type, Value: value, Overwrite: true });

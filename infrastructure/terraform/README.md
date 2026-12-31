@@ -1,6 +1,6 @@
 # Park Journal on AWS
 
-**Nothing here has been applied yet.**
+Applied on December 31, 2026. The pages are not published yet.
 
 ```text
 bootstrap/                 The private bucket for Terraform's state, and the certificate. Applied once, by hand
