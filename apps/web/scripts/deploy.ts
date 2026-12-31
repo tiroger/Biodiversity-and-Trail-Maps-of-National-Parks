@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { Resolver } from "node:dns/promises";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { loadEnvFile } from "node:process";
 
@@ -33,10 +34,15 @@ if (!MAPBOX_TOKEN_LIVE) stop(`The live site needs its own Mapbox token. At accou
 const elsewhere = await Promise.all([1, 2, 3, 4].map(async () => (await fetch(`https://api.mapbox.com/v4/mapbox.mapbox-terrain-v2.json?secure&access_token=${MAPBOX_TOKEN_LIVE}&fresh=${Math.random()}`, { headers: { Referer: "https://example.com/" } })).status));
 if (MAPBOX_TOKEN_LIVE === MAPBOX_TOKEN || !elsewhere.includes(403)) stop(`MAPBOX_TOKEN_LIVE also works on other sites. Make a new token limited to ${address}.`);
 for (const [name, type, value] of [["nps-api-key", "SecureString", NPS_API_KEY], ["mapbox-token", "String", MAPBOX_TOKEN_LIVE]] as const) {
-  // Through standard input, so a key is never in the list of running programs. On a Mac, the
-  // AWS command cannot open the kind of input Node gives it, so `cat` passes it on.
-  const input = JSON.stringify({ Name: `${output("settings_path")}/${name}`, Type: type, Value: value, Overwrite: true });
-  execFileSync("sh", ["-c", "cat | aws ssm put-parameter --cli-input-json file:///dev/stdin"], { input, stdio: ["pipe", "ignore", "inherit"] });
+  // Through a file only this account can read, so a key is never in the list of running programs.
+  const folder = mkdtempSync(path.join(tmpdir(), "park-journal-"));
+  try {
+    const file = path.join(folder, "setting.json");
+    writeFileSync(file, JSON.stringify({ Name: `${output("settings_path")}/${name}`, Type: type, Value: value, Overwrite: true }), { mode: 0o600 });
+    execFileSync("aws", ["ssm", "put-parameter", "--cli-input-json", `file://${file}`], { stdio: ["ignore", "ignore", "inherit"] });
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 }
 
 const work = output("work_bucket");
