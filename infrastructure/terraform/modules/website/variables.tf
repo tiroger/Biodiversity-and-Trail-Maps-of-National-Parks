@@ -3,6 +3,16 @@ variable "environment" {
   type        = string
 }
 
+variable "domain_name" {
+  description = "The address people open, without https://."
+  type        = string
+}
+
+variable "certificate_arn" {
+  description = "An issued certificate for that address, in us-east-1."
+  type        = string
+}
+
 variable "server_file" {
   description = "The family's server as one file, made by npm run build:functions."
   type        = string

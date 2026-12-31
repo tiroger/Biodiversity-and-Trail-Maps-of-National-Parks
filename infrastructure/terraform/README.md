@@ -3,7 +3,7 @@
 **Nothing here has been applied yet.**
 
 ```text
-bootstrap/                 The private bucket for Terraform's state. Applied once, by hand
+bootstrap/                 The private bucket for Terraform's state, and the certificate. Applied once, by hand
 modules/family-accounts/   Cognito sign-in, the DynamoDB journal, and SES for the codes
 modules/website/           S3 and CloudFront for the pages, Lambda and API Gateway for /api
 modules/updates/           Hourly notices, the nightly build, and an email when one fails
@@ -17,6 +17,10 @@ visitor -> CloudFront -> S3                       every page, picture list and n
 every hour   Lambda    -> NPS -> S3               closures and dangers
 every night  CodeBuild -> NPS -> build -> S3      everything else
 ```
+
+## The address
+
+The site is at `nationalparks.cyclingscientist.com`. That domain's DNS is at Wix, not in AWS, so its two CNAME records are added there by hand: one proves to AWS that the address is ours, and one points to CloudFront. The address is in `bootstrap/main.tf` and `environments/prod/variables.tf`.
 
 ## Why not Amplify, like windchaser-ai
 
@@ -34,11 +38,11 @@ terraform fmt -recursive -check
 
 Sign in to AWS and choose the account with `AWS_PROFILE` first. `aws sts get-caller-identity` shows which one it is.
 
-1. `cd bootstrap && terraform init && terraform apply`. Keep the `terraform.tfstate` it leaves there. Git ignores it.
+1. `cd bootstrap && terraform init && terraform apply`. Keep the `terraform.tfstate` it leaves there. Git ignores it. It prints a DNS record: add it to the domain and leave it there. AWS then issues the certificate, usually within the hour, and the next steps need it.
 2. In `environments/prod`, copy `terraform.tfvars.example` and `backend.hcl.example` without `.example`, and fill them in. Git ignores the copies. They, and the state, hold the adults' email addresses.
-3. `npm run deploy` from the root of the repository. Terraform shows what it will make and waits for a yes. Then the command stops, because the live site needs its own Mapbox token, limited to the address it prints. Put that in `.env` as `MAPBOX_TOKEN_LIVE`.
+3. `npm run deploy` from the root of the repository. Terraform shows what it will make and waits for a yes. Then the command stops, because the live site needs its own Mapbox token, limited to the site's address. Put that in `.env` as `MAPBOX_TOKEN_LIVE`.
 4. Click the links AWS emails: one from SES for the sender and for each adult, and one for alerts. No sign-in code can be sent before that.
-5. `npm run deploy` again.
+5. `npm run deploy` again. It ends by naming the DNS record that sends the site's address to CloudFront. Add it, and run the command once more to check the site.
 6. In Billing, under Cost allocation tags, make sure `Application` is active. The spending alert counts by that tag, and AWS can take a day to offer it.
 
 After that, `npm run deploy` puts the last commit online. Nothing has to be run to keep the facts up to date.

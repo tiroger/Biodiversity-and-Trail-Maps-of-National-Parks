@@ -29,6 +29,8 @@ mock_provider "aws" {
 
 variables {
   environment        = "test"
+  domain_name        = "parks.test"
+  certificate_arn    = "arn:aws:acm:us-east-1:111122223333:certificate/parks"
   server_file        = "index.js"
   server_settings    = { FAMILY_TABLE = "family" }
   journal_policy_arn = "arn:aws:iam::111122223333:policy/journal"
@@ -48,7 +50,11 @@ run "website" {
     error_message = "The server's address must have no https:// in front."
   }
   assert {
-    condition     = output.address == "https://example.cloudfront.net"
+    condition     = output.address == "https://parks.test" && output.delivery_address == "example.cloudfront.net"
     error_message = "The address must be the one people open."
+  }
+  assert {
+    condition     = aws_cloudfront_distribution.site.aliases == toset(["parks.test"]) && aws_cloudfront_distribution.site.viewer_certificate[0].minimum_protocol_version == "TLSv1.2_2021"
+    error_message = "CloudFront must answer to that address, with the certificate made for it."
   }
 }

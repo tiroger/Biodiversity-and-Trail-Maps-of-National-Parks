@@ -6,10 +6,19 @@ module "family_accounts" {
   families     = var.families
 }
 
+# Made by the bootstrap folder. Nothing is found until the certificate has been issued.
+data "aws_acm_certificate" "site" {
+  domain      = var.domain_name
+  statuses    = ["ISSUED"]
+  most_recent = true
+}
+
 module "website" {
   source = "../../modules/website"
 
   environment        = "prod"
+  domain_name        = var.domain_name
+  certificate_arn    = data.aws_acm_certificate.site.arn
   server_file        = "${path.root}/../../../../apps/web/.aws/functions/server.js"
   server_settings    = module.family_accounts.environment_variables
   journal_policy_arn = module.family_accounts.journal_policy_arn

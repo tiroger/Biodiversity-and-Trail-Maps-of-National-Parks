@@ -1,6 +1,11 @@
 output "address" {
   description = "Where the website is."
-  value       = "https://${aws_cloudfront_distribution.site.domain_name}"
+  value       = "https://${var.domain_name}"
+}
+
+output "delivery_address" {
+  description = "Where the domain's CNAME record has to point."
+  value       = aws_cloudfront_distribution.site.domain_name
 }
 
 output "pages_bucket" {

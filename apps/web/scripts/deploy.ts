@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { Resolver } from "node:dns/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { loadEnvFile } from "node:process";
@@ -48,6 +49,13 @@ for (let status = "IN_PROGRESS"; status !== "SUCCEEDED";) {
 }
 const answer = read("aws", "lambda", "invoke", "--function-name", output("notices_function"), "--query", "FunctionError", "--output", "text", "/dev/null");
 if (answer !== "None") stop("The pages are online, but the notices could not be checked. See the function's log.");
+
+const host = new URL(address).hostname;
+const target = output("delivery_address");
+// Asks a public name server, because this computer may remember that the address did not exist.
+const names = new Resolver();
+names.setServers(["1.1.1.1"]);
+if (!(await names.resolveCname(host).catch((): string[] => [])).includes(target)) stop(`The site is ready. In the domain's DNS, add a CNAME record for ${host} that points to ${target}. Then run this again to check it.`);
 
 for (const [page, expected] of [["/", "Park Journal"], ["/parks/yell", "Yellowstone"], ["/life/data/yell", "Bison"], ["/live/notices.json", "checked_at"], ["/api/journal", '"account":"out"']] as const) {
   const response = await fetch(address + page);

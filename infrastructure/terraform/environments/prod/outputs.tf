@@ -4,6 +4,10 @@ output "address" {
   value = module.website.address
 }
 
+output "delivery_address" {
+  value = module.website.delivery_address
+}
+
 output "work_bucket" {
   value = module.updates.work_bucket
 }

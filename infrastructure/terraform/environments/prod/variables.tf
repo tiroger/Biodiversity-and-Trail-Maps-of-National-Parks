@@ -4,6 +4,12 @@ variable "aws_region" {
   default     = "us-east-1"
 }
 
+variable "domain_name" {
+  description = "The website's address, without https://. The bootstrap folder makes its certificate."
+  type        = string
+  default     = "nationalparks.cyclingscientist.com"
+}
+
 variable "sender_email" {
   description = "Address the sign-in codes come from, and where alerts about spending and failed updates go."
   type        = string

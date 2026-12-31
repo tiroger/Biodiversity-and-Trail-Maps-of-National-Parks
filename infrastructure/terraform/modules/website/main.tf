@@ -260,6 +260,7 @@ resource "aws_cloudfront_response_headers_policy" "site" {
 resource "aws_cloudfront_distribution" "site" {
   comment             = "Park Journal (${var.environment})"
   enabled             = true
+  aliases             = [var.domain_name]
   is_ipv6_enabled     = true
   http_version        = "http2and3"
   price_class         = "PriceClass_100"
@@ -324,6 +325,8 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   viewer_certificate {
-    cloudfront_default_certificate = true
+    acm_certificate_arn      = var.certificate_arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
   }
 }

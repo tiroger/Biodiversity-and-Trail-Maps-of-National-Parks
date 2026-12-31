@@ -1,5 +1,6 @@
-# Keeps Terraform's state. Applied once, by hand. Its own state stays on the
-# computer that ran it, because it makes the place the rest is kept.
+# What has to exist before the website: the place Terraform keeps its state, and
+# the certificate for the website's address. Applied once, by hand. Its own
+# state stays on the computer that ran it.
 
 terraform {
   required_version = ">= 1.11.0, < 2.0.0"
@@ -22,6 +23,12 @@ provider "aws" {
       ManagedBy   = "terraform"
     }
   }
+}
+
+variable "domain_name" {
+  description = "The website's address, without https://. The same one is in environments/prod/variables.tf."
+  type        = string
+  default     = "nationalparks.cyclingscientist.com"
 }
 
 data "aws_caller_identity" "current" {}
@@ -64,6 +71,22 @@ resource "aws_s3_bucket_lifecycle_configuration" "state" {
       noncurrent_days = 90
     }
   }
+}
+
+# AWS issues it once the record below is in the domain's DNS, which is at Wix.
+# The record has to stay there, because AWS looks for it again at every renewal.
+resource "aws_acm_certificate" "site" {
+  domain_name       = var.domain_name
+  validation_method = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+output "certificate_record" {
+  description = "Add this to the domain's DNS."
+  value       = [for record in aws_acm_certificate.site.domain_validation_options : { type = record.resource_record_type, name = record.resource_record_name, value = record.resource_record_value }]
 }
 
 output "state_bucket" {
