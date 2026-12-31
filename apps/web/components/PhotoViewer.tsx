@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 
 import { calm, fitInside, grow } from "@/lib/grow";
 import { useJournal } from "@/lib/journal";
+import { afterLeaving } from "@/lib/leaving";
 import { hush, say } from "@/lib/speak";
 
 export type Shot = { small: string; large: string; caption: string; credit: string; /** Where a licence asks us to link to. */ page?: string };
@@ -43,9 +44,18 @@ function Viewer({ shots, first, from, onClose }: Opened & { onClose: () => void 
     const picture = from instanceof HTMLImageElement ? from : null;
     const start = from.getBoundingClientRect();
     const ratio = picture?.naturalWidth ? picture.naturalWidth / picture.naturalHeight : start.width / start.height;
-    grow(start, fitInside(slide.getBoundingClientRect(), ratio), [shots[first]!.small], slide.firstElementChild as HTMLElement, dialog.current!);
+    grow(start, fitInside(slide.getBoundingClientRect(), ratio), [shots[first]!.small], slide.firstElementChild as HTMLElement, { host: dialog.current! });
   }, [shots, first, from]);
 
+  /** The photo goes back to where it came from, if that is still the one on show. */
+  function leave() {
+    hush();
+    const slide = strip.current!.children[at]?.querySelector("img");
+    if (slide && at === first && from instanceof HTMLElement && from.isConnected) {
+      grow(fitInside(slide.getBoundingClientRect(), slide.naturalWidth / slide.naturalHeight || 1), from.getBoundingClientRect(), [slide.currentSrc], from, { above: true });
+    }
+    afterLeaving(dialog.current!, onClose);
+  }
   const aloud = person?.read_aloud;
   useEffect(() => { if (aloud) say(shot.caption); }, [aloud, shot]);
 
@@ -54,7 +64,7 @@ function Viewer({ shots, first, from, onClose }: Opened & { onClose: () => void 
     if (slide) strip.current!.scrollTo({ left: slide.offsetLeft, behavior: calm() ? "auto" : "smooth" });
   }
   return (
-    <dialog ref={dialog} id="photo-viewer" aria-label="Photos" onClose={() => { hush(); onClose(); }}
+    <dialog ref={dialog} id="photo-viewer" aria-label="Photos" onClose={leave}
       onKeyDown={(event) => {
         const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
         if (step) { event.preventDefault(); go(step); }
@@ -86,7 +96,7 @@ function Slide({ shot }: { shot: Shot }) {
   return (
     <div className="slide">
       <img src={shot.small} alt={large ? "" : shot.caption} />
-      {large && <img src={shot.large} alt={shot.caption} onError={() => setLarge(false)} />}
+      {large && <img className="covering" src={shot.large} alt={shot.caption} onLoad={(event) => event.currentTarget.classList.add("in")} onError={() => setLarge(false)} />}
     </div>
   );
 }

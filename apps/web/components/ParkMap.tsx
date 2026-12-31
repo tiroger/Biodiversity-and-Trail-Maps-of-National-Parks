@@ -6,6 +6,8 @@ import type { Outline } from "@parks/core/site";
 import type { Map as MapboxMap } from "mapbox-gl";
 import { useEffect, useRef, useState } from "react";
 
+import { calm } from "@/lib/grow";
+
 type Camp = { id: string; name: string; longitude: number; latitude: number };
 type Props = { name: string; outline: Outline | null; box: [[number, number], [number, number]] | null; camps: Camp[]; centre: [number, number] };
 
@@ -36,6 +38,9 @@ export function ParkMap({ name, outline, box, camps, centre }: Props) {
         maxPitch: 75, cooperativeGestures: true,
       });
       map.current = made;
+      const ready = () => { if (!gone) holder.current!.dataset.ready = ""; };
+      made.once("load", ready);
+      setTimeout(ready, 3000); // On a slow line it is better to see the map fill in.
       made.addControl(new mapbox.NavigationControl({ visualizePitch: true }), "bottom-right");
       made.addControl(new mapbox.FullscreenControl(), "bottom-right");
       // Runs again after each change of style, which clears whatever was added.
@@ -68,8 +73,22 @@ export function ParkMap({ name, outline, box, camps, centre }: Props) {
   }, [outline, box, camps, centre]);
 
   function choose(next: Style) {
+    const made = map.current;
+    if (!made || next === style) return;
     setStyle(next);
-    map.current?.setStyle(STYLES[next]);
+    if (calm()) return void made.setStyle(STYLES[next]);
+    // A new style starts empty, so a picture of the old one stays on top until it is drawn.
+    made.once("render", () => {
+      const [from, to] = [made.getCanvas(), document.createElement("canvas")];
+      to.className = "last-map";
+      [to.width, to.height] = [from.width, from.height];
+      to.getContext("2d")!.drawImage(from, 0, 0);
+      from.after(to); // Under the campground pins.
+      const clear = () => { clearTimeout(late); made.off("idle", clear); made.off("movestart", clear); const gone = () => to.remove(); to.animate({ opacity: [1, 0] }, { duration: 500, easing: "ease-out", fill: "both" }).finished.then(gone, gone); };
+      const late = setTimeout(clear, 4000);
+      setTimeout(() => { made.setStyle(STYLES[next]); made.on("idle", clear); made.on("movestart", clear); });
+    });
+    made.triggerRepaint();
   }
   function tilt() {
     setFlat(!flat);

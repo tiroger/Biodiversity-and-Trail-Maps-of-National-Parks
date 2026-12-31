@@ -37,8 +37,24 @@
   dialog:not(#photo-viewer) { opacity: 0; transform: scale(.96); transition: opacity var(--quick) var(--smooth), transform var(--quick) var(--smooth), display var(--quick) allow-discrete, overlay var(--quick) allow-discrete; }
   dialog[open]:not(#photo-viewer) { opacity: 1; transform: none; transition-duration: var(--fast); }
   @starting-style { dialog[open]:not(#photo-viewer) { opacity: 0; transform: scale(.96); } }
-  dialog::backdrop { animation: dim var(--fast) var(--smooth); }
-  @keyframes dim { from { opacity: 0; } }
+  dialog::backdrop { opacity: 0; transition: opacity var(--fast) var(--smooth), display var(--fast) allow-discrete, overlay var(--fast) allow-discrete; }
+  dialog[open]::backdrop { opacity: 1; }
+  @starting-style { dialog[open]::backdrop { opacity: 0; } }
+  #photo-viewer { opacity: 0; transition: opacity var(--fast) var(--smooth), display var(--fast) allow-discrete, overlay var(--fast) allow-discrete; }
+  #photo-viewer[open] { opacity: 1; }
+  @starting-style { #photo-viewer[open] { opacity: 0; } }
+  #photo-viewer:not([open]) .slide { visibility: hidden; }
+
+  .fold { transition: grid-template-rows var(--slow) var(--smooth), margin var(--slow) var(--smooth); }
+  .fold > div { transition: opacity var(--fast) var(--smooth); }
+  .unfold { overflow: clip; transition: height var(--slow) var(--smooth), opacity var(--slow) var(--smooth); }
+  @starting-style { .unfold { height: 0; opacity: 0; } }
+  .fresh { display: inline-block; animation: fresh var(--fast) ease-out backwards; }
+  @keyframes fresh { from { opacity: .25; } }
+
+  .covering { opacity: 0; transition: opacity var(--slow) ease-out; }
+  .covering.in { opacity: 1; }
+  .tip { animation: fresh var(--quick) ease-out; }
 
   .shake { animation: shake 280ms linear; }
   @keyframes shake {
@@ -54,14 +70,43 @@
   @keyframes draw { from { stroke-dashoffset: 26; } to { stroke-dashoffset: 0; } }
 }
 
+/* What folds away. It opens by height, whatever is in it. */
+.fold { display: grid; grid-template-rows: 0fr; }
+.fold.open { grid-template-rows: 1fr; }
+.fold > div { min-height: 0; min-width: 0; overflow: clip; overflow-clip-margin: 8px; opacity: 0; }
+.fold.open > div { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .find .words strong { transition: none; } }
 
 /* A park's photo keeps its place in your mind as it moves from page to page. */
 ::view-transition { pointer-events: none; }
-::view-transition-group(.travel) { animation-duration: .6s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); z-index: 1; }
+::view-transition-group(.travel), ::view-transition-group(.travel-shade), ::view-transition-group(.travel-words) { animation-duration: .6s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
+/* The photo passes under the shade, the words and the links, as it lies on the page. */
+::view-transition-group(.travel) { z-index: 1; }
+::view-transition-group(.travel-shade), ::view-transition-group(words-shade) { z-index: 2; }
+::view-transition-group(.travel-words), ::view-transition-group(park-intro) { z-index: 3; }
+.hero .intro { view-transition-name: park-intro; }
+.hero .words-shade { view-transition-name: words-shade; }
+header.site { view-transition-name: site-links; }
+::view-transition-group(site-links) { z-index: 4; }
+::view-transition-old(.travel-shade), ::view-transition-new(.travel-shade) { width: 100%; height: 100%; animation-duration: .6s; }
+::view-transition-old(.travel-words), ::view-transition-new(.travel-words) { animation-duration: .35s; }
+::view-transition-old(park-intro) { animation: words-leave .2s ease-out both; }
+::view-transition-new(words-shade) { animation: fade-in .4s ease-out .2s both; }
+@keyframes fade-in { from { opacity: 0; } }
+::view-transition-new(park-intro) { animation: words-come .5s var(--smooth) .32s both; }
+@keyframes words-come { from { opacity: 0; transform: translateY(12px); } }
+@keyframes words-leave { to { opacity: 0; transform: translateY(-10px); } }
 /* A small tile and a full screen have different shapes, so the photo is cropped on the way and never stretched. */
-::view-transition-old(.travel), ::view-transition-new(.travel) { width: 100%; height: 100%; object-fit: cover; animation-duration: .6s; }
+::view-transition-old(.travel), ::view-transition-new(.travel) { width: 100%; height: 100%; object-fit: cover; overflow: clip; mix-blend-mode: normal; }
+/* Both are the same photo, cropped to different shapes. Fading one into the other would show everything twice, so the one with more to see is shown all the way. */
+::view-transition-new(.travel) { animation: none; }
+::view-transition-old(.travel) { z-index: 1; animation: fade-out .15s linear .45s both; }
+::view-transition-old(.widens) { display: none; }
+@keyframes fade-out { to { opacity: 0; } }
+/* From page to page. */
+::view-transition-old(.page) { animation: fade-out .2s ease-out both; }
+::view-transition-new(.page) { animation: fade-in .35s ease-out .05s both; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }
-.flying-photo { position: fixed; z-index: 20; background: center / cover; pointer-events: none; }
+.flying-photo { margin: 0; padding: 0; border: 0; overflow: visible; will-change: transform, clip-path; position: fixed; z-index: 20; background: center / cover; pointer-events: none; }

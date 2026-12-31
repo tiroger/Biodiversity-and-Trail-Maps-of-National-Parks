@@ -18,5 +18,10 @@ export default function Home() {
     id: park.id, name: park.name, states: park.states, acres: park.acres, established_on: park.established_on, summary: park.summary, photo: park.photo, color: park.color,
     camping: park.camping, activities: park.activities.filter((name) => known.has(name)), layout: layouts[i]!,
   }));
-  return <ParkExplorer parks={cards} land={land} insets={insets} frame={FRAME} decades={decades} activities={ACTIVITIES} />;
+  const first = (better: (a: HomePark, b: HomePark) => boolean) => cards.reduce((best, park) => (better(park, best) ? park : best)).id;
+  const starts = [
+    { label: "The biggest", id: first((a, b) => a.acres > b.acres) }, { label: "The smallest", id: first((a, b) => a.acres < b.acres) },
+    { label: "The oldest", id: first((a, b) => a.established_on < b.established_on) }, { label: "The newest", id: first((a, b) => a.established_on > b.established_on) },
+  ];
+  return <ParkExplorer parks={cards} starts={starts} land={land} insets={insets} frame={FRAME} decades={decades} activities={ACTIVITIES} />;
 }

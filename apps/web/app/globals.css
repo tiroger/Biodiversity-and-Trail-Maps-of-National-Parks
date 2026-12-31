@@ -105,6 +105,8 @@ option { color: #111; background: #fff; }
 .no-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: var(--raised); color: var(--c); --hole: var(--raised); }
 .no-photo svg { width: 45%; }
 
+/* While it is off the screen, the browser does not have to recolour it with the rest of the page. */
+.wall { content-visibility: auto; }
 /* Photos lie edge to edge. Each has a place for wide, middle and phone screens, measured in the width of the wall. */
 .wall { position: relative; container-type: inline-size; overflow: clip; aspect-ratio: 100 / var(--tall); transition: aspect-ratio .7s var(--smooth); --tall: var(--tall-wide); }
 .tile { position: absolute; top: 0; left: 0; overflow: clip; width: calc(var(--w) * 1cqw + 1px); height: calc(var(--h) * 1cqw + 1px); translate: calc(var(--x) * 1cqw) calc(var(--y) * 1cqw); }
@@ -123,6 +125,8 @@ option { color: #111; background: #fff; }
 .wall .words { position: absolute; inset: auto 0 0; padding: 4.5rem 1rem .85rem; background: linear-gradient(transparent, var(--shade, rgb(0 0 0 / .75)) 5.25rem); pointer-events: none; }
 
 .marks { display: grid; gap: .75rem; justify-items: start; }
+.marks > .fold { justify-self: stretch; }
+.marks > .fold:not(.open) { margin-top: -.75rem; }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .visits { display: grid; gap: .4rem; }
 .visits li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
@@ -174,8 +178,10 @@ dialog h2 { font: 800 2.25rem/1 var(--sign); letter-spacing: -.03em; overflow-wr
 .photo-button { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .photo-button:focus-visible { outline-offset: -5px; }
 #photo-viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: 0; background: color-mix(in oklab, var(--ground), #000 45%); overflow: hidden; }
-#photo-viewer[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+#photo-viewer { grid-template-rows: minmax(0, 1fr) auto; }
+#photo-viewer[open] { display: grid; }
 #photo-viewer ol { display: flex; min-width: 0; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+#photo-viewer ol:focus { outline: none; }
 #photo-viewer li { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
 #photo-viewer .slide { position: relative; height: 100%; }
 #photo-viewer .slide img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

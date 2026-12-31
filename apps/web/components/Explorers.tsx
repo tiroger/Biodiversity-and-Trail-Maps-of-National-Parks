@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { GROUPS } from "@/lib/life-names";
 import { journal, type Member, useJournal } from "@/lib/journal";
+import { afterLeaving } from "@/lib/leaving";
 import { newId } from "@/lib/new-id";
 import { hush, say } from "@/lib/speak";
 import { Face } from "./Icon";
@@ -38,7 +39,7 @@ function ExplorerDialog({ member, members }: { member: Member | null; members: M
     field.setCustomValidity(!name ? "Type a nickname." : taken ? "Someone already has that nickname." : "");
   };
   return (
-    <dialog ref={dialog} aria-labelledby="explorer-title" onClose={() => journal.edit(null)} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
+    <dialog ref={dialog} aria-labelledby="explorer-title" onClose={(event) => afterLeaving(event.currentTarget, () => journal.edit(null))} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);

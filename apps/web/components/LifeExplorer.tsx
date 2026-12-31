@@ -3,7 +3,7 @@
 import type { LifeSpecies } from "@parks/core/life";
 import * as d3 from "d3";
 import Link from "next/link";
-import { type FormEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
 import { dayName, photoCredit, parkPhoto, parkShot, shortName, today } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
@@ -12,8 +12,10 @@ import { hush, say } from "@/lib/speak";
 import { speciesIn } from "@/lib/species";
 import { growTree, type Leaf, type Tree } from "@/lib/tree-layout";
 import { TreeView } from "@/lib/tree-view";
+import { Fold } from "./Fold";
 import { Icon, tint } from "./Icon";
 import { PhotoButton, type Shot } from "./PhotoViewer";
+import { SwapPhoto } from "./SwapPhoto";
 import { Tick } from "./Tick";
 import { type SiteColor, Tone } from "./Tone";
 
@@ -37,9 +39,12 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
   const follow = useRef<LifeSpecies | null>(null);
 
   const park = parks.find((entry) => entry.id === parkId)!;
-  const tree = loaded?.parkId === parkId ? loaded.tree : null;
+  // Until the next park's list arrives, the last tree stays, and everything about it is still about that park.
+  const treeId = loaded?.parkId ?? parkId;
+  const tree = failed ? null : loaded?.tree ?? null;
+  const waiting = loaded !== null && treeId !== parkId;
   const pinned = tree?.leaves.find((leaf) => leaf.species.id === pinnedId) ?? null;
-  const found = useMemo(() => new Map(sightings.filter((entry) => entry.park_id === parkId).map((entry) => [entry.species_id!, entry])), [sightings, parkId]);
+  const found = useMemo(() => new Map(sightings.filter((entry) => entry.park_id === treeId).map((entry) => [entry.species_id!, entry])), [sightings, treeId]);
   const lights: Record<Light, (s: LifeSpecies) => boolean> = {
     protect: (s) => NEEDS_PROTECTION.has(s.conservation), found: (s) => found.has(s.id), only: (s) => s.parks.length === 1,
   };
@@ -77,6 +82,7 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
   function go(id: string, species: LifeSpecies | null = null) {
     hush();
     follow.current = species;
+    setFailed(false);
     setParkId(id);
     window.history.replaceState(null, "", `/life/${id}`);
   }
@@ -112,7 +118,7 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
     }
     if (leaf) { field.value = ""; show(leaf); }
   }
-  function saw(leaf: Leaf) { journal.saw(leaf.species, parkId, () => view.current?.celebrate(leaf.species.id)); }
+  function saw(leaf: Leaf) { journal.saw(leaf.species, treeId, () => view.current?.celebrate(leaf.species.id)); }
 
   const picture = park.photos[0];
   const count = (id: string) => tree?.root.children.find((n) => n.key === id)?.leaves ?? 0;
@@ -129,7 +135,7 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
         <Link href={`/parks/${parkId}`}>Plan a trip to {shortName(park.name)}</Link>
       </header>
 
-        <figure className="stage" ref={stage}>
+        <figure className={`stage ${waiting || failed ? "waiting" : ""}`} ref={stage} inert={waiting}>
           <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Tree of life for ${shortName(park.name)}`} aria-describedby="tree-help" />
           <div ref={tip} className="tip" hidden />
           <p id="tree-help" className="visually-hidden">Use the left and right arrow keys to move from leaf to leaf, and Enter to keep one open. Every species is also in the list below.</p>
@@ -139,13 +145,13 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
           {picture && (
             <figure className="photo">
               <ViewTransition name={`park-photo-${parkId}`} share="travel" default="none">
-                <PhotoButton shots={park.photos.map(parkShot)} first={0}><img key={picture.url} src={parkPhoto(picture.url, 800)} alt={picture.alt} /></PhotoButton>
+                <PhotoButton shots={park.photos.map(parkShot)} first={0}><SwapPhoto src={parkPhoto(picture.url, 800)} alt={picture.alt} /></PhotoButton>
               </ViewTransition>
               <figcaption className="credit">{photoCredit(picture.credit)}</figcaption>
             </figure>
           )}
           <div className="tools">
-            <button type="button" className="sun big" disabled={!tree} onClick={surprise}>Surprise me</button>
+            <button type="button" className="sun big" disabled={!tree || waiting} onClick={surprise}>Surprise me</button>
             <form onSubmit={search}>
               <input type="search" name="name" list="species-names" placeholder="Find a plant or animal" aria-label="Find a plant or animal" autoComplete="off" onChange={(event) => event.currentTarget.setCustomValidity("")} />
               <datalist id="species-names">{tree?.leaves.map((n) => n.species.common && <option key={n.key} value={n.species.common} />)}</datalist>
@@ -153,10 +159,10 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
               <button type="submit" className="quiet" disabled={!tree}>Find</button>
             </form>
           </div>
-          {pinned && (
-            <SpeciesCard key={`${parkId}/${pinned.species.id}`} ref={card} leaf={pinned} family={tree!.leaves.filter((leaf) => leaf.parent === pinned.parent && leaf.species.picture)} parks={parks} here={parkId} land={land} seen={found.get(pinned.species.id) ?? null}
-              nickname={person?.nickname ?? ""} onSaw={() => saw(pinned)} onFollow={(id) => go(id, pinned.species)} />
-          )}
+          <Fold open={pinned !== null} className="card-fold">
+            {pinned && <SpeciesCard key={`${treeId}/${pinned.species.id}`} ref={card} leaf={pinned} family={tree!.leaves.filter((leaf) => leaf.parent === pinned.parent && leaf.species.picture)} parks={parks} here={treeId} land={land} seen={found.get(pinned.species.id) ?? null}
+              nickname={person?.nickname ?? ""} onSaw={() => saw(pinned)} onFollow={(id) => go(id, pinned.species)} />}
+          </Fold>
           <nav className="rows" aria-label="Branches">
             <button type="button" aria-pressed={!focus} style={tint("#f2f6ea")} onClick={() => open(null)}><span className="swatch" /><span>Whole tree</span><span className="count">{park.species.toLocaleString("en-US")}</span></button>
             {GROUPS.map((group) => (
@@ -173,10 +179,10 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
           </div>
         </aside>
 
-        {tree && <Deck key={parkId} tree={tree} found={found} onOpen={show} onSaw={saw} />}
+        {tree && <Deck key={treeId} tree={tree} found={found} onOpen={show} onSaw={saw} />}
         <div className="life-foot">
           <p>Species lists as of {dayName(listsFrom)}. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
-          {tree && <WholeList key={parkId} tree={tree} />}
+          {tree && <WholeList key={treeId} tree={tree} />}
         </div>
     </div>
   );
@@ -277,10 +283,10 @@ function Deck({ tree, found, onOpen, onSaw }: { tree: Tree; found: Map<string, u
       <div className="heading"><h2 id="spot-title">Look for these</h2><button type="button" className="quiet" onClick={() => setDeck(deal(tree, found))}>Show me others</button></div>
       <p className="lead">{enough ? "All of these are common here." : "All of these are on this park's list."} Watch from far away, and leave plants and animals where they are.</p>
       <ul className="deck">
-        {cards.map((leaf) => {
+        {cards.map((leaf, i) => {
           const got = found.has(leaf.species.id);
           return (
-            <li key={leaf.key} className={got ? "got" : undefined} style={tint(leaf.group.color)}>
+            <li key={leaf.key} className={`rise ${got ? "got" : ""}`} style={{ ...tint(leaf.group.color), "--i": i } as CSSProperties}>
               <button type="button" className="open" onClick={() => onOpen(leaf)}><Photo leaf={leaf} /><strong className="words">{titleOf(leaf.species)}</strong></button>
               <button type="button" className="sun" disabled={got} aria-label={got ? `${titleOf(leaf.species)}, found` : `I saw it: ${titleOf(leaf.species)}`} onClick={() => onSaw(leaf)}>{got ? <><Tick />Found</> : "I saw it!"}</button>
               <Credit picture={leaf.species.picture!} />
