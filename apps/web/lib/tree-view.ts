@@ -11,6 +11,7 @@ const POSTER = '"Archivo Variable", sans-serif';
 const TEXT = '"Atkinson Hyperlegible Next Variable", sans-serif';
 const clip = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text);
 
+type Word = { text: string; x: number; y: number; turn: number; font: string; color: string; align: CanvasTextAlign };
 export type View = { focus: string | null; pinned: Leaf | null; lit: ((species: LifeSpecies) => boolean) | null; found: Set<string> };
 
 /** Draws one tree on a canvas. React decides what is chosen; this decides how it looks and moves. */
@@ -23,6 +24,18 @@ export class TreeView {
   /** The page's own colour, which changes from park to park. */
   private ground = "#14202c";
   private growth = 1;
+  /** The size the tree is on its way to. */
+  private goal = 0;
+  /** How far each change of light has come, from 0 to 1. */
+  private mood = { names: 0, lit: 0, active: 0 };
+  private moods: d3.Timer | null = null;
+  /** The last lights, which are still there while they go out. */
+  private lights: View["lit"] = null;
+  /** How far each branch has stepped back for the open one. */
+  private back = new Map<string, number>();
+  private words: Word[] = [];
+  /** What was drawn before the tree changed, on its way out. */
+  private old: { words: Word[]; picture: HTMLCanvasElement | null; at: number } | null = null;
   private timer: d3.Timer | null = null;
   private finder: d3.Delaunay<Leaf> | null = null;
   private burst: { leaf: Leaf; t: number; timer: d3.Timer } | null = null;
@@ -38,8 +51,11 @@ export class TreeView {
     canvas.addEventListener("click", (event) => this.choose(this.leafAt(event)), { signal });
     canvas.addEventListener("keydown", (event) => this.key(event), { signal });
     this.resize = new ResizeObserver(() => {
+      const { w, h } = this.size;
+      const box = canvas.getBoundingClientRect();
+      if (!box.width || (box.width === w && box.height === h)) return;
       this.measure();
-      if (this.tree) { this.size.r = this.radius(); this.move(false); }
+      if (this.tree) this.refit();
     });
     this.resize.observe(canvas);
   }
@@ -48,6 +64,7 @@ export class TreeView {
     this.stop.abort();
     this.resize.disconnect();
     this.timer?.stop();
+    this.moods?.stop();
     this.burst?.timer.stop();
   }
 
@@ -55,9 +72,12 @@ export class TreeView {
   show(tree: Tree, view: View) {
     const grow = tree !== this.tree;
     const moved = grow || view.focus !== this.view.focus;
+    if (moved && this.tree && !this.calm.matches) this.old = { words: this.mood.names ? this.words : [], picture: grow ? this.copy() : null, at: performance.now() };
     this.tree = tree;
     this.view = view;
+    if (view.lit) this.lights = view.lit;
     if (grow) {
+      this.back.clear();
       this.hover(null);
       this.burst?.timer.stop();
       this.burst = null;
@@ -66,6 +86,7 @@ export class TreeView {
     }
     if (moved) this.move(grow);
     else if (!this.timer) this.draw();
+    this.light();
   }
 
   celebrate(speciesId: string) {
@@ -89,6 +110,35 @@ export class TreeView {
     this.canvas.height = box.height * ratio;
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     this.size = { w: box.width, h: box.height, r: this.size.r };
+  }
+
+  private copy() {
+    const copy = document.createElement("canvas");
+    copy.width = this.canvas.width;
+    copy.height = this.canvas.height;
+    if (copy.width && copy.height) copy.getContext("2d")!.drawImage(this.canvas, 0, 0);
+    return copy;
+  }
+
+  /** Moves the lights and the names a little closer to how they should be, until they are there. */
+  private light() {
+    if (this.moods) return;
+    let last = 0;
+    const step = (elapsed: number) => {
+      const { mood } = this;
+      const by = this.calm.matches ? 1 : (elapsed - last) / 220;
+      last = elapsed;
+      const near = (now: number, goal: number) => (now < goal ? Math.min(goal, now + by) : Math.max(goal, now - by));
+      const still = this.growth === 1 && !this.timer;
+      const next = { names: still ? near(mood.names, 1) : 0, lit: near(mood.lit, this.view.lit ? 1 : 0), active: near(mood.active, this.hovered ?? this.view.pinned ? 1 : 0) };
+      const same = next.names === mood.names && next.lit === mood.lit && next.active === mood.active;
+      this.mood = next;
+      if (!same && !this.timer) this.draw();
+      if (same && still) { this.moods?.stop(); this.moods = null; }
+      return same;
+    };
+    if (this.calm.matches && !this.timer) { step(0); return; }
+    this.moods = d3.timer(step);
   }
 
   private radius() {
@@ -125,11 +175,9 @@ export class TreeView {
     return Math.max(r, most);
   }
 
-  private move(grow: boolean) {
-    this.timer?.stop();
-    this.finder = null;
+  /** Decides where everything belongs at this size. */
+  private plan() {
     const tree = this.tree!;
-    const r0 = this.size.r;
     let r1 = this.radius();
     arrange(tree, this.view.focus, r1);
     if (this.view.focus && this.size.w >= 520) {
@@ -139,18 +187,45 @@ export class TreeView {
       const fits = this.roomiest(this.radius());
       if (fits < r1) arrange(tree, this.view.focus, (r1 = fits));
     }
-    const starts = tree.nodes.map((n) => (grow || !n.now ? n.target : n.now));
+    this.goal = r1;
+  }
+
+  /** The canvas has a new size. The tree keeps up with it, and goes on with whatever it was doing. */
+  private refit() {
+    this.old = null;
+    this.plan();
+    if (this.timer) return this.draw();
+    this.size.r = this.goal;
+    for (const n of this.tree!.nodes) n.now = n.target;
+    this.draw();
+    this.find();
+  }
+
+  private find() {
+    this.finder = d3.Delaunay.from(this.tree!.leaves, (n) => this.point(n.at.a, n.at.r)[0], (n) => this.point(n.at.a, n.at.r)[1]);
+  }
+
+  private move(grow: boolean) {
+    this.timer?.stop();
+    this.finder = null;
+    const tree = this.tree!;
+    const r0 = this.size.r;
+    this.plan();
+    const starts = tree.nodes.map((n) => n.now ?? n.target);
+    const branches = tree.root.children.map(({ key }) => ({ key, from: this.back.get(key) ?? 0, to: this.view.focus && this.view.focus !== key ? 1 : 0 }));
     const step = (t: number) => {
       const e = d3.easeCubicInOut(t);
-      this.size.r = grow ? r1 : r0 + (r1 - r0) * e;
-      tree.nodes.forEach((n, i) => { n.now = { a: starts[i]!.a + (n.target.a - starts[i]!.a) * e, r: starts[i]!.r + (n.target.r - starts[i]!.r) * e }; });
+      this.size.r = grow ? this.goal : r0 + (this.goal - r0) * e;
+      for (const { key, from, to } of branches) this.back.set(key, from + (to - from) * e);
+      tree.nodes.forEach((n, i) => { n.now = grow ? n.target : { a: starts[i]!.a + (n.target.a - starts[i]!.a) * e, r: starts[i]!.r + (n.target.r - starts[i]!.r) * e }; });
       this.growth = grow ? t : 1;
       this.draw();
     };
     const settle = () => {
       this.timer = null;
-      this.finder = d3.Delaunay.from(tree.leaves, (n) => this.point(n.at.a, n.at.r)[0], (n) => this.point(n.at.a, n.at.r)[1]);
       this.draw();
+      this.find();
+      this.light();
     };
     const duration = this.calm.matches ? 0 : grow ? 1900 : 900;
     if (!duration) { this.timer = null; step(1); return settle(); }
@@ -175,7 +250,8 @@ export class TreeView {
       this.tip.style.left = `${Math.max(half, Math.min(this.size.w - half, x))}px`;
       this.tip.style.top = `${Math.max(this.tip.offsetHeight + 14, y)}px`;
     }
-    this.draw();
+    if (!this.timer) this.draw();
+    this.light();
   }
 
   private leafAt(event: MouseEvent): Leaf | null {
@@ -230,7 +306,11 @@ export class TreeView {
   private draw() {
     const { tree, ctx } = this;
     if (!tree?.root.now) return;
-    const { focus, lit, pinned, found } = this.view;
+    const { pinned, found } = this.view;
+    const { mood } = this;
+    const lit = mood.lit ? this.lights : null;
+    /** From full strength to the given one, as far as the light has come. */
+    const dim = (to: number, by: number) => 1 - (1 - to) * by;
     this.place(tree.root);
     if (!this.timer) this.ground = getComputedStyle(this.canvas).getPropertyValue("--ground") || this.ground;
     ctx.clearRect(0, 0, this.size.w, this.size.h);
@@ -238,7 +318,8 @@ export class TreeView {
     const active = this.hovered ?? pinned;
 
     for (const g of tree.root.children) {
-      const quiet = focus && focus !== g.key;
+      const back = this.back.get(g.key) ?? 0;
+      const shine = (whenLit: number, whenActive: number) => Math.min(dim(whenLit, mood.lit), dim(whenActive, mood.active));
       const byDepth: TreeNode[][] = [[], [], [], []];
       (function collect(n: TreeNode) { byDepth[n.depth - 1]!.push(n); n.children.forEach(collect); })(g);
       // Great Smoky Mountains lists 11,000 insects. Twigs far thinner than a pixel only cover each other, so some are left out.
@@ -247,7 +328,7 @@ export class TreeView {
       ctx.strokeStyle = g.group.color;
       byDepth.forEach((nodes, i) => {
         const leafy = i === 3;
-        ctx.globalAlpha = (quiet ? 0.35 : 1) * (leafy ? (g.leafRoom > 4 ? 0.5 : 0.2) : 0.85) * (lit ? 0.45 : active ? 0.7 : 1);
+        ctx.globalAlpha = dim(0.35, back) * (leafy ? (g.leafRoom > 4 ? 0.5 : 0.2) : 0.85) * shine(0.45, 0.7);
         // Branch thickness follows how many leaves it carries.
         for (const [width, same] of d3.group(leafy ? twigs : nodes, (n) => (leafy ? 0.8 : Math.max(1, Math.round(Math.sqrt(n.leaves) * 0.42))))) {
           ctx.lineWidth = Math.min(width, 14);
@@ -258,7 +339,7 @@ export class TreeView {
       });
       const radius = Math.max(g.leafSize, Math.min(5, g.leafRoom * 0.42)) * this.stagger(4);
       ctx.fillStyle = g.group.color;
-      ctx.globalAlpha = (quiet ? 0.45 : 1) * (lit ? 0.28 : active ? 0.8 : 1);
+      ctx.globalAlpha = dim(0.45, back) * shine(0.28, 0.8);
       ctx.beginPath();
       for (const leaf of byDepth[3]!) {
         const [x, y] = this.point(leaf.at.a, leaf.at.r);
@@ -268,7 +349,7 @@ export class TreeView {
       }
       ctx.fill();
       if (lit) {
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = mood.lit;
         for (const leaf of byDepth[3]!) if (lit(leaf.species!)) this.dot(leaf, Math.max(3.5, radius + 1), g.group.color, SUN);
       }
     }
@@ -276,7 +357,24 @@ export class TreeView {
     if (found.size) for (const leaf of tree.leaves) if (found.has(leaf.species.id)) this.dot(leaf, 5.5 * this.stagger(4), SUN, this.ground);
     if (active) this.lineage(active, found.has(active.species.id));
     if (this.burst) this.petals(this.burst);
-    if (this.growth === 1 && !this.timer) this.labels(active);
+    if (this.old) this.leave();
+    if (this.growth === 1 && !this.timer) {
+      this.words = this.labels(active);
+      ctx.globalAlpha = mood.names;
+      this.write(this.words);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /** What was there before fades where it stood. */
+  private leave() {
+    const { ctx, old, size } = this;
+    const left = 1 - (performance.now() - old!.at) / 220;
+    if (left <= 0) { this.old = null; return; }
+    ctx.globalAlpha = left;
+    if (old!.picture?.width) ctx.drawImage(old!.picture, 0, 0, size.w, size.h);
+    else this.write(old!.words);
+    ctx.globalAlpha = 1;
   }
 
   /** A puff of leaves where something was just found. */
@@ -325,45 +423,44 @@ export class TreeView {
     this.dot(leaf, 7, found ? SUN : leaf.group.color, INK);
   }
 
-  private outward(text: string, a: number, r: number, font: string, color: string) {
+  private write(words: Word[]) {
     const { ctx } = this;
-    const flip = Math.cos(a) < 0;
-    ctx.save();
-    ctx.translate(...this.point(a, r));
-    ctx.rotate(flip ? a + Math.PI : a);
-    ctx.font = font;
-    ctx.fillStyle = color;
-    ctx.textAlign = flip ? "right" : "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, 0, 0);
-    ctx.restore();
+    for (const { text, x, y, turn, font, color, align } of words) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(turn);
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.fillText(text, 0, 0);
+      ctx.restore();
+    }
   }
 
-  private labels(active: Leaf | null) {
-    const { ctx, size } = this;
+  private labels(active: Leaf | null): Word[] {
+    const { size } = this;
     const { root } = this.tree!;
-    if (size.w < 520) return; // On a phone the branch buttons name the colours.
-    const g = root.children.find((n) => n.key === this.view.focus);
-    if (!g) {
-      ctx.textBaseline = "middle";
-      for (const branch of root.children) {
+    if (size.w < 520) return []; // On a phone the branch buttons name the colours.
+    if (!root.children.some((n) => n.key === this.view.focus)) {
+      return root.children.flatMap((branch) => {
         const a = (branch.span[0] + branch.span[1]) / 2;
         const [x, y] = this.point(a, 1 + 20 / size.r);
         const side = Math.cos(a);
-        ctx.textAlign = side > 0.25 ? "left" : side < -0.25 ? "right" : "center";
+        const align = side > 0.25 ? "left" : side < -0.25 ? "right" : "center";
         const lift = Math.abs(side) <= 0.25 ? Math.sign(Math.sin(a)) * 8 : 0;
-        ctx.font = `700 19px ${POSTER}`;
-        ctx.fillStyle = INK;
         const words = branch.group.name.split(" and ");
         const lines = words.length > 1 ? [`${words[0]} and`, words[1]!] : words;
         const top = y + lift - (Math.sin(a) < -0.9 ? (lines.length - 1) * 21 : ((lines.length - 1) * 21) / 2);
-        lines.forEach((line, i) => ctx.fillText(line, x, top + i * 21));
-      }
-      return;
+        return lines.map((text, i): Word => ({ text, x, y: top + i * 21, turn: 0, font: `700 19px ${POSTER}`, color: INK, align }));
+      });
     }
-    for (const { node, text, gap, font } of this.names(size.r)) {
+    return this.names(size.r).map(({ node, text, gap, font }): Word => {
       const on = node === active;
-      this.outward(text, node.at.a, 1 + gap / size.r, on ? font.replace("400", "700") : font, on ? SUN : INK);
-    }
+      const { a } = node.at;
+      const flip = Math.cos(a) < 0;
+      const [x, y] = this.point(a, 1 + gap / size.r);
+      return { text, x, y, turn: flip ? a + Math.PI : a, font: on ? font.replace("400", "700") : font, color: on ? SUN : INK, align: flip ? "right" : "left" };
+    });
   }
 }

@@ -11,14 +11,17 @@
 .park-name:has(:focus-visible) { outline: 3px solid var(--sun); outline-offset: 6px; }
 
 .life > aside { grid-column: 2; grid-row: 1 / span 4; display: grid; align-content: start; gap: 1.5rem; margin-top: -4.25rem; padding-bottom: 2rem; background: var(--raised); }
-.life > aside > :not(.photo) { margin-inline: 1.5rem; }
+.life > aside > :not(.photo, .card-fold) { margin-inline: 1.5rem; }
 .stage { position: relative; height: clamp(34rem, calc(100svh - 13rem), 60rem); }
 .stage canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: manipulation; }
+/* While the next tree is on its way. */
+.stage canvas { transition: opacity .3s .15s; }
+.stage.waiting canvas { opacity: .3; }
 .tip { position: absolute; pointer-events: none; transform: translate(-50%, calc(-100% - 14px)); background: var(--ink); color: var(--ground); font-weight: 700; line-height: 1.25; padding: .4rem .75rem; max-width: 16rem; width: max-content; }
 
 .photo { position: relative; }
-.photo button { aspect-ratio: 5 / 4; overflow: hidden; background: var(--raised); }
-.photo img { width: 100%; height: 100%; object-fit: cover; }
+.photo button { position: relative; aspect-ratio: 5 / 4; overflow: hidden; background: var(--raised); }
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .photo::before { content: ""; position: absolute; inset: 0; background: var(--under-links), linear-gradient(to top, color-mix(in oklab, var(--ground), transparent 20%) 2rem, transparent 6rem); pointer-events: none; z-index: 1; }
 .photo figcaption { position: absolute; z-index: 1; inset: auto 1.5rem .6rem; color: var(--ink); }
 .tools { display: grid; gap: .5rem; }
@@ -45,12 +48,14 @@
 .ring { width: 1rem; height: 1rem; border: 3px solid var(--ink-soft); flex: none; }
 
 .card { display: grid; gap: .75rem; padding: 1.25rem; background: var(--ground); border-top: .5rem solid var(--c); scroll-margin-top: 1rem; }
-.life > aside > .card { margin-inline: 0; padding: 0 1.5rem 1.5rem; }
-.life > aside > .card:not(:has(.card-photo)) { padding-top: 1.25rem; }
+.card-fold .card { margin-inline: 0; padding: 0 1.5rem 1.5rem; }
+.card-fold .card:not(:has(.card-photo)) { padding-top: 1.25rem; }
 .card h2 { font-size: 2rem; }
 .card-photo { display: grid; gap: .3rem; margin-inline: -1.5rem; }
 .card-photo .credit { padding-inline: 1.5rem; }
 .card-photo img, .card-photo .no-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--raised); }
+/* A closed card takes no room, not even the space between it and the next thing. */
+.card-fold:not(.open) { margin-top: -1.5rem; }
 .latin { font-style: italic; color: var(--ink-soft); }
 .done { display: inline-flex; align-items: center; gap: .5rem; min-height: 3.25rem; padding-right: 1rem; color: var(--sun); font: 700 1.125rem/1 var(--sign); }
 .seen { display: grid; justify-items: start; gap: .5rem; }
@@ -95,11 +100,12 @@ td:last-child { font-variant-numeric: tabular-nums; }
 @media (max-width: 64rem) {
   .life { display: flex; flex-direction: column; }
   .life > aside { display: contents; }
-  .life > aside > :not(.photo, .rows, .card) { margin: 1.25rem var(--edge); }
+  .life > aside > :not(.photo, .rows, .card-fold) { margin: 1.25rem var(--edge); }
   .life > aside > .rows { margin: 0; background: var(--raised); padding-block: .75rem; }
   .spot-these, .life-foot { order: 1; }
   .deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .deck .words { font-size: 1.1875rem; padding-inline: .75rem; }
+  .card-fold:not(.open) { margin-top: 0; }
   .life-head { order: -2; padding-bottom: 1rem; }
   .photo { order: -1; }
   .photo button { aspect-ratio: 16 / 9; max-height: 60svh; }

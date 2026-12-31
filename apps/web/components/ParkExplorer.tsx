@@ -2,14 +2,16 @@
 
 import type { OpenStatus } from "@parks/core/vocab";
 import Link from "next/link";
-import { type CSSProperties, type MouseEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { type CSSProperties, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { flushSync } from "react-dom";
 
 import { MONTHS, parkPhoto, parkPhotos, shortName, stateNames } from "@/lib/format";
 import { useJournal } from "@/lib/journal";
-import { calm } from "@/lib/grow";
+import { calm, grow } from "@/lib/grow";
 import { useKept } from "@/lib/kept";
 import type { Layout } from "@/lib/layouts";
 import { ChosenPark, isSheet, type Pick, type Stage } from "./ChosenPark";
+import { type Start, Starts } from "./Starts";
 import { Tabs } from "./Tabs";
 import { shade, type SiteColor, Tone } from "./Tone";
 import { Wall } from "./Wall";
@@ -21,6 +23,7 @@ export type HomePark = {
 type Shape = "map" | "size" | "age";
 type Props = {
   parks: HomePark[];
+  starts: Start[];
   land: string;
   insets: { id: string; name: string; x: number; y: number; box: number; path: string }[];
   frame: { width: number; height: number };
@@ -36,10 +39,28 @@ const SHAPES: { id: Shape; label: string; note: string }[] = [
 const idOf = (park: HomePark) => park.id;
 const shadeOf = (park: HomePark) => shade(park.color);
 
-export function ParkExplorer({ parks, land, insets, frame, decades, activities }: Props) {
+/** The old words fade where they stand, so the new ones have something to follow. */
+function wordsLeave(panel: HTMLElement) {
+  if (calm()) return;
+  for (const words of panel.querySelectorAll<HTMLElement>(":scope > .rise")) {
+    const copy = words.cloneNode(true) as HTMLElement;
+    copy.classList.remove("rise");
+    copy.setAttribute("aria-hidden", "true");
+    copy.style.cssText = `position:absolute;grid-area:auto;margin:0;left:${words.offsetLeft}px;top:${words.offsetTop}px;width:${Math.ceil(words.getBoundingClientRect().width) + 1}px`; // Rounding down would break a line.
+    panel.append(copy);
+    const gone = () => copy.remove();
+    copy.animate({ opacity: [1, 0], transform: ["none", "translateY(-10px)"] }, { duration: 200, easing: "ease-out", fill: "both" }).finished.then(gone, gone);
+  }
+}
+
+/** Photos land on the map one after another, but only the first time it is shown. */
+let landed = false;
+
+export function ParkExplorer({ parks, starts, land, insets, frame, decades, activities }: Props) {
   const { person, marks } = useJournal();
   const [shape, setShape] = useKept<Shape>("shape", "map");
-  const [pick, setPick] = useKept<Pick>("pick", { id: "crla", from: null });
+  const [pick, setPick] = useKept<Pick | null>("pick", null);
+  /** Nothing is chosen while this is "closed". */
   const [stage, setStage] = useKept<Stage>("stage", "closed");
   const [name, setName] = useKept("name", "");
   const [month, setMonth] = useKept("month", "");
@@ -47,8 +68,14 @@ export function ParkExplorer({ parks, land, insets, frame, decades, activities }
   const [mark, setMark] = useKept("mark", "");
   /** The park whose card was just followed, so its photo travels from the card and not from the panel. */
   const [leaving, setLeaving] = useState<string | null>(null);
+  /** The park to light up on the map while someone points at a way in. */
+  const [lit, setLit] = useState<string | null>(null);
+  const [fresh] = useState(!landed);
+  /** Whether the panel was just opened, and not changed from one park to another. */
+  const [opening, setOpening] = useState(false);
   const top = useRef<HTMLDivElement>(null);
-  const chosen = pick.id;
+  const hops = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const chosen = stage === "closed" ? null : pick?.id;
 
   const { matching, notes } = useMemo(() => {
     const wanted = name.trim().toLowerCase();
@@ -65,21 +92,64 @@ export function ParkExplorer({ parks, land, insets, frame, decades, activities }
     };
   }, [parks, name, month, activity, mark, marks.been, marks.want]);
 
-  const park = parks.find((entry) => entry.id === chosen)!;
+  /** Still the last one while its panel is leaving. */
+  const park = parks.find((entry) => entry.id === pick?.id);
   const filtered = name || month || activity || mark;
 
-  function choose(id: string) {
-    const tile = top.current!.querySelector(`[data-park="${id}"]`)!;
-    setPick({ id, from: tile });
-    if (stage === "closed") setStage("peek");
+  const tileOf = (id: string) => top.current!.querySelector<HTMLElement>(`[data-park="${id}"]`)!;
+  function choose(id: string, from: HTMLElement = tileOf(id), byKeyboard = false) {
+    clearTimeout(hops.current);
+    setLit(null);
+    if (id === chosen) return close();
+    if (chosen) wordsLeave(top.current!.querySelector<HTMLElement>(".park-sheet")!);
+    flushSync(() => { setOpening(!chosen); setPick({ id, from }); if (stage === "closed") setStage("peek"); });
+    if (byKeyboard) top.current!.querySelector<HTMLElement>(".park-sheet")!.focus({ preventScroll: true });
+    if (!isSheet()) return;
     // Keeps the tile in sight above the sheet.
-    const hidden = tile.getBoundingClientRect().bottom - (innerHeight - 290);
-    if (isSheet() && hidden > 0) scrollBy({ top: hidden, behavior: calm() ? "auto" : "smooth" });
+    const behavior = calm() ? "auto" : "smooth";
+    const tile = tileOf(id);
+    const { top: above, bottom } = tile.getBoundingClientRect();
+    const hidden = above < 0 ? above - 90 : Math.max(0, bottom - (innerHeight - 290));
+    if (hidden) scrollBy({ top: hidden, behavior });
+    const map = tile.closest(".map-scroll")!;
+    map.scrollBy({ left: tile.getBoundingClientRect().left + tile.offsetWidth / 2 - innerWidth / 2, behavior });
   }
+  /** Back to the whole map. Beside the map, the photo returns to its place on it. */
+  function close() {
+    if (!chosen) return;
+    const panel = top.current!.querySelector(".park-sheet")!;
+    const photo = panel.querySelector("img");
+    const from = photo?.getBoundingClientRect();
+    const focused = panel.contains(document.activeElement);
+    const tile = tileOf(chosen);
+    flushSync(() => setStage("closed"));
+    if (focused) tile.focus({ preventScroll: true });
+    if (photo && from && !isSheet()) grow(from, tile.getBoundingClientRect(), [photo.currentSrc], tile.querySelector("img") ?? tile, { host: top.current!, veil: panel.querySelector(".panel-shade"), faint: true });
+  }
+  /** Hops around the map, slower and slower, and stays where it stops. */
+  function surprise(byKeyboard: boolean) {
+    clearTimeout(hops.current);
+    const some = parks.filter((entry) => matching.has(entry.id));
+    const from = some.length ? some : parks;
+    const any = () => from[Math.floor(Math.random() * from.length)]!.id;
+    const hop = (left: number) => {
+      const id = any();
+      if (!left) return choose(id, undefined, byKeyboard);
+      setLit(id);
+      hops.current = setTimeout(() => hop(left - 1), 70 + (9 - left) ** 2 * 4);
+    };
+    hop(calm() ? 0 : 9);
+  }
+  useEffect(() => { landed = true; return () => clearTimeout(hops.current); }, []);
+  // On a phone the map is wider than the screen. Coming back to it, the chosen park is in sight again.
+  useLayoutEffect(() => {
+    const tile = top.current!.querySelector<HTMLElement>('.tile[aria-pressed="true"]');
+    if (tile && isSheet()) tile.closest(".map-scroll")!.scrollLeft += tile.getBoundingClientRect().left + tile.offsetWidth / 2 - innerWidth / 2;
+  }, []);
   // The sheet belongs to the map, so it leaves when the map does.
   useEffect(() => {
     if (stage === "closed") return;
-    const watcher = new IntersectionObserver(([entry]) => { if (!entry!.isIntersecting && isSheet()) setStage("closed"); });
+    const watcher = new IntersectionObserver(([entry]) => { /* It also reports the map gone when the whole page is left. Then the park stays chosen for the way back. */ if (!entry!.isIntersecting && entry!.target.isConnected && isSheet()) setStage("closed"); });
     watcher.observe(top.current!);
     return () => watcher.disconnect();
   });
@@ -93,17 +163,18 @@ export function ParkExplorer({ parks, land, insets, frame, decades, activities }
     const gap = ({ layout: { [shape]: at } }: HomePark) => Math.hypot(Math.max(at.x - x, 0, x - at.x - at.w), Math.max(at.y - y, 0, y - at.y - at.h));
     const nearest = parks.reduce((best, entry) => (gap(entry) < gap(best) ? entry : best));
     if (gap(nearest) < 22) choose(nearest.id);
+    else close();
   }
 
   return (
     <>
-      <Tone color={park.color} />
-      <div className="explore over-wide">
-        <div className="ways" ref={top}>
+      <Tone color={chosen && park ? park.color : null} />
+      <div className={`explore over-wide ${chosen ? "with-park" : ""}`} ref={top} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+        <div className="ways">
           <h1 className="title">Where shall we go?</h1>
           <Tabs label="Arrange the parks" options={SHAPES} value={shape} onChange={setShape} />
           <div className="map-scroll">
-            <div className={`field as-${shape}`} role="group" aria-label="All 64 national parks" style={{ aspectRatio: `${frame.width} / ${frame.height}` }} onClick={tap}>
+            <div className={`field as-${shape} ${lit ? "lighting" : ""} ${fresh ? "landing" : ""}`} role="group" aria-label="All 64 national parks" style={{ aspectRatio: `${frame.width} / ${frame.height}` }} onClick={tap}>
               <svg viewBox={`0 0 ${frame.width} ${frame.height}`} aria-hidden="true">
                 <g className="land">
                   <path d={land} />
@@ -119,12 +190,12 @@ export function ParkExplorer({ parks, land, insets, frame, decades, activities }
               </svg>
               {parks.map((entry, i) => {
                 const { x, y, w, h } = entry.layout[shape];
-                const state = [marks.been.has(entry.id) && "been", marks.want.has(entry.id) && "want", !matching.has(entry.id) && "dim", entry.id === chosen && "chosen"].filter(Boolean).join(" ");
+                const state = [marks.been.has(entry.id) && "been", marks.want.has(entry.id) && "want", !matching.has(entry.id) && "dim", entry.id === chosen && "chosen", entry.id === lit && "lit"].filter(Boolean).join(" ");
                 const words = `${shortName(entry.name)}${marks.been.has(entry.id) ? ", been there" : ""}${marks.want.has(entry.id) ? ", on the wishlist" : ""}`;
                 return (
                   <button key={entry.id} type="button" data-park={entry.id} className={`tile spot ${state}`} aria-label={words} aria-pressed={entry.id === chosen} title={shortName(entry.name)}
-                    style={{ "--x": x / 10, "--y": y / 10, "--w": w / 10, "--h": h / 10, transitionDelay: `${(i % 16) * 14}ms`, ...shade(entry.color) } as CSSProperties}
-                    onClick={(event) => { if (event.detail === 0) choose(entry.id); /* From the keyboard. A tap is handled by the map. */ }}>
+                    style={{ "--x": x / 10, "--y": y / 10, "--w": w / 10, "--h": h / 10, "--land": `${Math.round(entry.layout.map.x * .55 + (i % 7) * 25)}ms`, transitionDelay: `${(i % 16) * 14}ms`, ...shade(entry.color) } as CSSProperties}
+                    onClick={(event) => { if (event.detail === 0) choose(entry.id, undefined, true); /* From the keyboard. A tap is handled by the map. */ }}>
                     {entry.photo && <img src={parkPhoto(entry.photo.url, 480)} alt="" />}
                     {shape === "size" && w > 115 && h > 55 && <span className="words">{shortName(entry.name)}</span>}
                   </button>
@@ -141,7 +212,10 @@ export function ParkExplorer({ parks, land, insets, frame, decades, activities }
           )}
         </div>
 
-        <ChosenPark park={park} pick={pick} stage={stage} travels={leaving !== park.id} onStage={setStage} />
+        <div className="side">
+          <Starts starts={starts} parks={parks} pointed={lit} onPoint={setLit} onChoose={choose} onSurprise={surprise} />
+          <div aria-live="polite">{park && pick && <ChosenPark park={park} pick={pick} stage={stage} opening={opening} travels={leaving !== park.id} onStage={setStage} onClose={close} />}</div>
+        </div>
       </div>
 
       <section className="find" aria-labelledby="find-title">
@@ -173,7 +247,7 @@ export function ParkExplorer({ parks, land, insets, frame, decades, activities }
         </div>
         <Wall items={parks} show={matching} id={idOf} style={shadeOf}>
           {(entry, _, sizes) => (
-            <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => { setLeaving(entry.id); setPick({ id: entry.id, from: null }); }}>
+            <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => { setLeaving(entry.id); setOpening(false); setPick({ id: entry.id, from: null }); if (!isSheet()) setStage("peek"); }}>
               {entry.photo && (
                 <ViewTransition name={leaving === entry.id ? `park-photo-${entry.id}` : undefined} share="travel" default="none">
                   <img src={parkPhoto(entry.photo.url, 800)} srcSet={parkPhotos(entry.photo.url)} sizes={sizes} alt="" loading="lazy" />

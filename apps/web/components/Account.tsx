@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { ask } from "@/lib/account";
 import { countFinds, journal, useJournal } from "@/lib/journal";
+import { afterLeaving } from "@/lib/leaving";
 
 /** Opens the family sign-in. Shown only on a site that has accounts, while the family is signed in or out. */
 export function AccountLink({ when }: { when: "in" | "out" }) {
@@ -23,7 +24,7 @@ function AccountDialog() {
   useEffect(() => { dialog.current?.showModal(); }, []);
   const close = () => dialog.current?.close();
   return (
-    <dialog id="account-dialog" ref={dialog} aria-labelledby="account-title" onClose={() => journal.showAccount(false)} onClick={(event) => { if (event.target === dialog.current) close(); }}>
+    <dialog id="account-dialog" ref={dialog} aria-labelledby="account-title" onClose={(event) => afterLeaving(event.currentTarget, () => journal.showAccount(false))} onClick={(event) => { if (event.target === dialog.current) close(); }}>
       {account === "in" && shared ? <SignedIn close={close} /> : <SignIn close={close} />}
     </dialog>
   );

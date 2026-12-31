@@ -86,18 +86,19 @@ export function ParkHero({ id, name, photo, shots, shape, children }: Props) {
     <header ref={track} className={`hero over${shape ? " closes" : ""}`} style={{ "--long": longest, "--lines": lines } as CSSProperties}>
       <div ref={screen} className="screen">
         <div ref={picture} className="picture">
-          <ViewTransition name={`park-photo-${id}`} share="travel" default="none">
+          <ViewTransition name={`park-photo-${id}`} share="travel widens" default="none">
             <PhotoButton shots={shots} first={0}>
               {/* The front page has already loaded the smaller one, so it is there while the photo travels. */}
               <img src={parkPhoto(photo.url, 1200)} srcSet={parkPhotos(photo.url)} sizes="max(100vw, 130vh)" alt={photo.alt} fetchPriority="high" style={{ backgroundImage: `url(${JSON.stringify(parkPhoto(photo.url, 800))})` }} />
             </PhotoButton>
           </ViewTransition>
         </div>
-        <div className="scrim" />
+        <ViewTransition name={`park-shade-${id}`} share="travel-shade" default="none"><div className="scrim" /></ViewTransition>
         <canvas ref={canvas} aria-hidden="true" />
         <div ref={words} className="hero-words">
-          <h1 className="title">{name}</h1>
-          {children}
+          <div className="words-shade" />
+          <ViewTransition name={`park-name-${id}`} share="travel-words" default="none"><h1 className="title">{name}</h1></ViewTransition>
+          <div className="intro">{children}</div>
         </div>
         <p className="credit">{shape && <span className="real">The park&rsquo;s real shape{shape.trimmed && ", without its small far-off pieces"}. </span>}{photo.credit}</p>
       </div>

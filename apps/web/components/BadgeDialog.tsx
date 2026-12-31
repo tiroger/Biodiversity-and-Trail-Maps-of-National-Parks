@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 
 import { dayName } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
+import { afterLeaving } from "@/lib/leaving";
 import { hush, say } from "@/lib/speak";
 import { Badge } from "./Badge";
 
@@ -25,9 +26,9 @@ export function BadgeDialog({ badge, award = false, more = false, onClose }: { b
   }, [title, goal, aloud]);
   return (
     <dialog ref={dialog} id="badge-dialog" className={award ? "award" : undefined} aria-labelledby="badge-name"
-      onClose={() => { hush(); onClose(); }} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
+      onClose={(event) => { hush(); afterLeaving(event.currentTarget, onClose); }} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
       <Badge key={badge.badge_id} badge={badge} />
-      <h2 id="badge-name">{title}</h2>
+      <h2 key={title} id="badge-name" className="rise">{title}</h2>
       <p>{goal}</p>
       {badge.earned_on && <p>Earned on {dayName(badge.earned_on)}.</p>}
       {names.length > 0 && <p className="soft">Found: {names.slice(-8).join(", ")}{names.length > 8 && ` and ${names.length - 8} more`}.</p>}

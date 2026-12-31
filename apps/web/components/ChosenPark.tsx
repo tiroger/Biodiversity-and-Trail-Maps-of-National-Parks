@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type CSSProperties, type PointerEvent, useLayoutEffect, useRef, ViewTransition } from "react";
+import { type CSSProperties, type PointerEvent, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 
 import { area, photoCredit, parkPhoto, parkPhotos, shortName, stateNames } from "@/lib/format";
 import { grow } from "@/lib/grow";
@@ -13,16 +13,21 @@ export type Pick = { id: string; /** The tile that was tapped, if one was. */ fr
 /** Matches the stylesheet: narrower than this, the panel slides up over the map. */
 export const isSheet = () => matchMedia("(max-width: 64rem)").matches;
 
-type Props = { park: HomePark; pick: Pick; stage: Stage; travels: boolean; onStage: (stage: Stage) => void };
+type Props = { park: HomePark; pick: Pick; stage: Stage; opening: boolean; travels: boolean; onStage: (stage: Stage) => void; onClose: () => void };
 
 /** The chosen park. Beside the map on wide screens; on phones, a sheet that can be dragged. */
-export function ChosenPark({ park, pick, stage, travels, onStage }: Props) {
+export function ChosenPark({ park, pick, stage, opening, travels, onStage, onClose }: Props) {
   const sheet = useRef<HTMLElement>(null);
   const photo = useRef<HTMLImageElement>(null);
   const button = useRef<HTMLAnchorElement>(null);
-  const flown = useRef(pick);
+  const last = useRef<HTMLDivElement>(null);
+  const shown = useRef<HTMLImageElement>(null);
+  const flown = useRef<Pick>(null);
   const drag = useRef<{ y: number; base: number; lastY: number; speed: number; time: number; moving: boolean } | null>(null);
   const dragged = useRef(false);
+  const [first] = useState(pick);
+  /** It was open when this page came back, so nothing in it needs to arrive again. */
+  const settled = pick === first && !opening;
 
   /** How far down the sheet sits at each stage, in pixels. */
   function down(at: Stage): number {
@@ -40,21 +45,36 @@ export function ChosenPark({ park, pick, stage, travels, onStage }: Props) {
   }
 
   useLayoutEffect(() => {
-    const before = sheet.current!.style.getPropertyValue("--down");
     let place: DOMRect | undefined;
-    // Measures where the photo will end up, then lets the sheet slide there.
-    still(() => { put(down(stage)); place = photo.current?.getBoundingClientRect(); if (before) sheet.current!.style.setProperty("--down", before); });
+    const flies = pick !== flown.current && pick.from !== null;
+    const { style } = sheet.current!;
+    if (flies || !style.getPropertyValue("--down")) {
+      // When it opens for the first time, it slides up from below the screen.
+      const before = style.getPropertyValue("--down") || `${down(opening ? "closed" : stage)}px`;
+      // Measures where the photo will end up, then lets the sheet slide there.
+      still(() => { put(down(stage)); place = photo.current?.getBoundingClientRect(); style.setProperty("--down", before); });
+    }
     put(down(stage));
-    if (pick !== flown.current && pick.from && photo.current && place) {
-      const small = pick.from.querySelector("img")?.src;
-      grow(pick.from.getBoundingClientRect(), place, [photo.current.src, ...(small ? [small] : [])], photo.current);
+    if (pick !== flown.current && !opening && shown.current && shown.current !== photo.current) last.current!.replaceChildren(shown.current); // The last photo stays under the new one until it is covered.
+    else if (opening && pick !== flown.current) last.current!.replaceChildren();
+    if (stage !== "closed") shown.current = photo.current;
+    if (flies && pick.from && photo.current && place) {
+      const small = pick.from.querySelector("img")?.currentSrc;
+      grow(pick.from.getBoundingClientRect(), place, [photo.current.src, ...(small ? [small] : [])], photo.current, isSheet() ? {} : { host: sheet.current!.closest<HTMLElement>(".explore")!, veil: sheet.current!.querySelector(".panel-shade") });
     }
     flown.current = pick;
-  }, [stage, pick]);
+  }, [stage, pick, opening]);
 
   // The sheet changes height when a visit is added or the phone is turned.
   useLayoutEffect(() => {
-    const watcher = new ResizeObserver(() => { if (!drag.current?.moving) still(() => put(down(stage))); });
+    let height = sheet.current!.offsetHeight;
+    const watcher = new ResizeObserver(() => {
+      const now = sheet.current!.offsetHeight;
+      // It also reports once when it starts. Moving the sheet then would cut short the slide it has just begun.
+      if (now === height) return;
+      height = now;
+      if (!drag.current?.moving) still(() => put(down(stage)));
+    });
     watcher.observe(sheet.current!);
     return () => watcher.disconnect();
   }, [stage]);
@@ -94,27 +114,28 @@ export function ChosenPark({ park, pick, stage, travels, onStage }: Props) {
 
   const name = shortName(park.name);
   return (
-    <section ref={sheet} className={`park-sheet ${stage}`} aria-live="polite" aria-label="Chosen park"
+    <section ref={sheet} className={`park-sheet ${stage} ${opening ? "opening" : ""} ${settled ? "settled" : ""}`} aria-label="Chosen park" tabIndex={-1}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onClickCapture={(event) => { if (dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; } }}
-      onDragStart={(event) => { if (isSheet()) event.preventDefault(); }}
-      onKeyDown={(event) => { if (event.key === "Escape" && isSheet()) onStage("closed"); }}>
+      onDragStart={(event) => { if (isSheet()) event.preventDefault(); }}>
       <button type="button" className="grab" aria-expanded={stage === "full"} aria-label={stage === "full" ? "Show less" : "Show more"} onClick={() => onStage(stage === "full" ? "peek" : "full")} />
-      <button type="button" className="close" aria-label="Close" onClick={() => onStage("closed")}>
+      <button type="button" className="close" aria-label="Close" onClick={onClose}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7L17 17M17 7L7 17" /></svg>
       </button>
+      <div ref={last} className="last" aria-hidden="true" />
       {park.photo && (
         <figure>
           <ViewTransition name={travels ? `park-photo-${park.id}` : undefined} share="travel" default="none">
             <img key={park.id} ref={photo} src={parkPhoto(park.photo.url, 800)} srcSet={parkPhotos(park.photo.url)} sizes="(max-width: 64rem) 8rem, 60vw" alt={park.photo.alt} />
           </ViewTransition>
+          <ViewTransition name={travels ? `park-shade-${park.id}` : undefined} share="travel-shade" default="none"><div className="panel-shade" /></ViewTransition>
           <figcaption className="credit">{photoCredit(park.photo.credit)}</figcaption>
         </figure>
       )}
-      <h2 key={`name-${park.id}`} className="rise">{name}</h2>
+      <ViewTransition key={`name-${park.id}`} name={travels ? `park-name-${park.id}` : undefined} share="travel-words" default="none"><h2 className="rise">{name}</h2></ViewTransition>
       <p key={`facts-${park.id}`} className="soft rise" style={{ "--i": 1 } as CSSProperties}>{stateNames(park.states)}. {area(park.acres)}. A national park since {park.established_on.slice(0, 4)}.</p>
-      <p key={`summary-${park.id}`} className="summary rise" style={{ "--i": 2 } as CSSProperties}>{park.summary}</p>
-      <Link ref={button} className="button" href={`/parks/${park.id}`}>Explore {name}</Link>
+      {park.summary && <p key={`summary-${park.id}`} className="summary rise" style={{ "--i": 2 } as CSSProperties}>{park.summary}</p>}
+      <Link ref={button} className="button" href={`/parks/${park.id}`}><span key={park.id} className="fresh">Explore {name}</span></Link>
       <ParkMarks key={`marks-${park.id}`} parkId={park.id} />
     </section>
   );

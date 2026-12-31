@@ -7,8 +7,9 @@
 .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .hero-words { isolation: isolate; position: absolute; inset: auto 0 0; display: grid; justify-items: start; gap: .9rem; width: min(49vw, 52rem); padding: 0 var(--edge) 2.5rem; pointer-events: none; }
 /* The page's own colour behind the words, strong enough for the brightest photo. It cannot be seen once the photo has closed in. */
-.hero-words::before { content: ""; position: absolute; z-index: -1; inset: -7rem -20rem 0 0; background: linear-gradient(transparent, color-mix(in oklab, var(--ground), transparent 42%) 7.5rem, color-mix(in oklab, var(--ground), transparent 24%) 14rem); mask: linear-gradient(to left, transparent, rgb(0 0 0 / .35) 9rem, #000 22rem); }
-.hero-words > .marks { pointer-events: auto; margin-top: .35rem; }
+.words-shade { position: absolute; z-index: -1; inset: -7rem -20rem 0 0; background: linear-gradient(transparent, color-mix(in oklab, var(--ground), transparent 42%) 7.5rem, color-mix(in oklab, var(--ground), transparent 24%) 14rem); mask: linear-gradient(to left, transparent, rgb(0 0 0 / .35) 9rem, #000 22rem); }
+.hero .intro { display: grid; justify-items: start; gap: inherit; }
+.intro > .marks { pointer-events: auto; margin-top: .35rem; }
 /* As large as the longest word allows. */
 .hero .title { font-size: min(calc(76vw / var(--long)), 19svh, calc(48svh / var(--lines)), 11rem); line-height: .86; margin-left: -.04em; }
 .when-where { font-weight: 600; }
@@ -37,6 +38,11 @@
 
 .map-frame { position: relative; }
 .park-map { height: min(46rem, 82svh); background: var(--raised); color: #12222f; }
+/* The map fades in, and one style fades into the next. */
+.park-map .mapboxgl-canvas-container { opacity: 0; }
+.park-map[data-ready] .mapboxgl-canvas-container { opacity: 1; }
+.last-map { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .park-map .mapboxgl-canvas-container { transition: opacity .6s; } }
 /* Mapbox moves the button itself, so only the drawing inside it may be turned. */
 .camp-pin { width: 2rem; height: 2.25rem; padding: 0; border: 0; background: none; cursor: pointer; }
 .camp-pin::before { content: ""; display: block; width: 1.5rem; height: 1.5rem; margin: 0 auto .35rem; border: 3px solid #fff; background: #b3261e; box-shadow: 0 1px 4px rgb(0 0 0 / .5); transform: rotate(45deg); }
@@ -89,7 +95,7 @@
   .hero-words { width: 100%; padding-bottom: 3.25rem; gap: .65rem; }
   .hero .lead { font-size: 1.0625rem; line-height: 1.4; }
   .hero .screen > .credit { left: 0; padding: .5rem var(--edge) 1rem; max-width: none; background: none; text-align: left; flex-direction: row-reverse; }
-  .hero-words::before { right: 0; mask: none; }
+  .words-shade { right: 0; mask: none; }
   .wildlife { flex-direction: column; min-height: 40rem; }
   .wildlife li { flex-direction: row; align-items: center; justify-content: start; gap: .75rem; min-width: 0; min-height: 3.75rem; padding: .35rem var(--edge); }
   .wildlife svg { width: 2.25rem; margin: 0; }
