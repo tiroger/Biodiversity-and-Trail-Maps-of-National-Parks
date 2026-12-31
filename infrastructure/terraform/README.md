@@ -1,6 +1,6 @@
 # Park Journal on AWS
 
-Applied on December 31, 2026. The pages are not published yet.
+Online since December 31, 2026.
 
 ```text
 bootstrap/                 The private bucket for Terraform's state, and the certificate. Applied once, by hand
@@ -41,7 +41,7 @@ Sign in to AWS and choose the account with `AWS_PROFILE` first. `aws sts get-cal
 1. `cd bootstrap && terraform init && terraform apply`. Keep the `terraform.tfstate` it leaves there. Git ignores it. It prints a DNS record: add it to the domain and leave it there. AWS then issues the certificate, usually within the hour, and the next steps need it.
 2. In `environments/prod`, copy `terraform.tfvars.example` and `backend.hcl.example` without `.example`, and fill them in. Git ignores the copies. They, and the state, hold the adults' email addresses.
 3. `npm run deploy` from the root of the repository. Terraform shows what it will make and waits for a yes. Then the command stops, because the live site needs its own Mapbox token, limited to the site's address. Put that in `.env` as `MAPBOX_TOKEN_LIVE`.
-4. Click the links AWS emails: one from SES for the sender and for each adult, and one for alerts. No sign-in code can be sent before that.
+4. Terraform stops at the Cognito user pool the first time, because AWS has not confirmed the sender yet. Click the links AWS emails: one from SES for the sender and for each adult, and one for alerts.
 5. `npm run deploy` again. It ends by naming the DNS record that sends the site's address to CloudFront. Add it, and run the command once more to check the site.
 6. In Billing, under Cost allocation tags, make sure `Application` is active. The spending alert counts by that tag, and AWS can take a day to offer it.
 
@@ -49,9 +49,9 @@ After that, `npm run deploy` puts the last commit online. Nothing has to be run 
 
 It is run from a computer and not from GitHub, because this repository is public, so its action logs are too, and Terraform's output shows the adults' email addresses.
 
-## To check on the first real run
+## Still to check
 
-AWS's documentation does not settle these, and nothing here could test them:
+AWS's documentation does not settle these, and nobody has signed in to the live site yet:
 
 - An adult added without a password can sign in with an email code straight away, and no managed login domain is needed.
 - Codes arrive. If the sender's domain has a strict DMARC policy, mail sent through SES can be refused until the domain itself is verified in SES.
