@@ -2,7 +2,8 @@ import "server-only";
 
 import type { z } from "zod";
 
-import type { Adult, FamilyHome, Tickets } from "./family";
+import type { Adult, FamilyHome, PhotoPass, Tickets } from "./family";
+import { PASS_COOKIES } from "./photo-pass";
 
 const PASS = "family-pass";
 const RENEW = "family-renew";
@@ -24,12 +25,15 @@ export class Visit {
   }
 
   /** Cookies that page scripts cannot read, sent only to this site's own requests. */
-  #keep(name: string, value: string, maxAge: number) {
+  #keep(name: string, value: string, maxAge: number, path = "/api") {
     if (!/^[\w.~+/=-]*$/.test(value)) throw new Error(`${name} cannot be kept in a cookie`);
-    this.#set.set(name, `${name}=${value}; Path=/api; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${this.home.secure ? "; Secure" : ""}`);
+    this.#set.set(name, `${name}=${value}; Path=${path}; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${this.home.secure ? "; Secure" : ""}`);
   }
   keepTickets({ pass, renew }: Tickets) { this.#keep(PASS, pass, YEAR); this.#keep(RENEW, renew, YEAR); }
   dropTickets() { this.#keep(PASS, "", 0); this.#keep(RENEW, "", 0); }
+  /** CloudFront reads these, and only the photos' own folder gets them. */
+  keepPhotoPass({ cookies, seconds }: PhotoPass) { for (const [name, value] of Object.entries(cookies)) this.#keep(name, value, seconds, "/photos"); }
+  dropPhotoPass() { if (this.home.secure) for (const name of PASS_COOKIES) this.#keep(name, "", 0, "/photos"); }
   keepCodeRequest(request: string) { this.#keep(CODE, request, request ? 15 * 60 : 0); }
   get codeRequest() { return this.#jar.get(CODE); }
   get renewTicket() { return this.#jar.get(RENEW); }

@@ -95,6 +95,18 @@ export const Photo = z.object({
   caption: z.string().max(300).nullable(),
 });
 
+/** The copies kept of each photo, smallest first. */
+export const PICTURE_SIZES = ["tiny", "small", "large"] as const;
+export type PictureSize = (typeof PICTURE_SIZES)[number];
+/**
+ * A photo whose copies are in the family's storage on AWS, whether or not it is
+ * in the album. It is apart from `photo`, so what the album or Claude later says
+ * about a photo never depends on where its copies are.
+ */
+export const PhotoCopy = Photo.pick({ id: true, park_id: true, taken_at: true, width: true, height: true, favorite: true }).extend({ type: z.literal("photo_copy") });
+/** Someone did not want this photo here. Only its ID is kept, so it is never sent again. */
+export const LeftOutPhoto = z.object({ type: z.literal("left_out_photo"), id: PhotoId });
+
 export const JournalEntry = z.object({
   type: z.literal("journal_entry"),
   id,
@@ -153,7 +165,7 @@ export const AiDraft = z.object({
 });
 
 export const FamilyRecord = z.discriminatedUnion("type", [
-  FamilySettings, Member, Visit, Hike, CampStay, Sighting, Photo, JournalEntry,
+  FamilySettings, Member, Visit, Hike, CampStay, Sighting, Photo, PhotoCopy, LeftOutPhoto, JournalEntry,
   Trip, PackingItem, WishlistItem, BadgeAward, AiDraft,
 ]);
 export type FamilyRecord = z.infer<typeof FamilyRecord>;

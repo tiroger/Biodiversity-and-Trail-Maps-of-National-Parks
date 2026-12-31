@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { Resolver } from "node:dns/promises";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { loadEnvFile } from "node:process";
 
@@ -21,29 +21,28 @@ const stop = (message: string): never => { console.error(`\n${message}`); proces
 
 if (read("git", "status", "--porcelain")) stop("Commit your changes first. Only what is committed goes online.");
 run("npm", "run", "build:functions", "-w", "web");
-run("terraform", ...terraform, "init", "-backend-config=backend.hcl");
-if (spawnSync("terraform", [...terraform, "apply"], { cwd: root, stdio: "inherit" }).status !== 0) stop("Terraform stopped, so nothing was put online.");
-const output = (name: string) => read("terraform", ...terraform, "output", "-raw", name);
-const address = output("address");
 
 const { NPS_API_KEY, MAPBOX_TOKEN, MAPBOX_TOKEN_LIVE } = process.env;
+const stated = /variable "domain_name" \{[^}]*default\s*=\s*"([^"]+)"/.exec(readFileSync(path.join(root, "infrastructure/terraform/environments/prod/variables.tf"), "utf8"))![1]!;
 if (!NPS_API_KEY) stop("Put NPS_API_KEY in .env first.");
-if (!MAPBOX_TOKEN_LIVE) stop(`The live site needs its own Mapbox token. At account.mapbox.com, make a public token limited to ${address}, put it in .env as MAPBOX_TOKEN_LIVE, and run this again.`);
+if (!MAPBOX_TOKEN_LIVE) stop(`The live site needs its own Mapbox token. At account.mapbox.com, make a public token limited to https://${stated}, put it in .env as MAPBOX_TOKEN_LIVE, and run this again.`);
 // Everyone can see the live token in the page, so it must not work anywhere else. Mapbox gives
 // everyone the same saved answer, so each try is made unique, and one refusal shows there is a limit.
 const elsewhere = await Promise.all([1, 2, 3, 4].map(async () => (await fetch(`https://api.mapbox.com/v4/mapbox.mapbox-terrain-v2.json?secure&access_token=${MAPBOX_TOKEN_LIVE}&fresh=${Math.random()}`, { headers: { Referer: "https://example.com/" } })).status));
-if (MAPBOX_TOKEN_LIVE === MAPBOX_TOKEN || !elsewhere.includes(403)) stop(`MAPBOX_TOKEN_LIVE also works on other sites. Make a new token limited to ${address}.`);
-for (const [name, type, value] of [["nps-api-key", "SecureString", NPS_API_KEY], ["mapbox-token", "String", MAPBOX_TOKEN_LIVE]] as const) {
-  // Through a file only this account can read, so a key is never in the list of running programs.
-  const folder = mkdtempSync(path.join(tmpdir(), "park-journal-"));
-  try {
-    const file = path.join(folder, "setting.json");
-    writeFileSync(file, JSON.stringify({ Name: `${output("settings_path")}/${name}`, Type: type, Value: value, Overwrite: true }), { mode: 0o600 });
-    execFileSync("aws", ["ssm", "put-parameter", "--cli-input-json", `file://${file}`], { stdio: ["ignore", "ignore", "inherit"] });
-  } finally {
-    rmSync(folder, { recursive: true });
-  }
-}
+if (MAPBOX_TOKEN_LIVE === MAPBOX_TOKEN || !elsewhere.includes(403)) stop(`MAPBOX_TOKEN_LIVE also works on other sites. Make a new token limited to https://${stated}.`);
+
+// Terraform hands these to AWS and keeps no copy, so it cannot see when one changes. The number, made from each key, tells it.
+const version = (key: string) => createHash("sha256").update(key).digest().readUInt32BE() >>> 1;
+process.env.TF_VAR_nps_api_key = NPS_API_KEY;
+process.env.TF_VAR_mapbox_token = MAPBOX_TOKEN_LIVE;
+process.env.TF_VAR_keys_version = JSON.stringify({ nps_api_key: version(NPS_API_KEY!), mapbox_token: version(MAPBOX_TOKEN_LIVE!) });
+
+run("terraform", ...terraform, "init", "-backend-config=backend.hcl");
+// "npm run deploy -- --plan" only shows what would change.
+if (process.argv.includes("--plan")) { run("terraform", ...terraform, "plan"); process.exit(0); }
+if (spawnSync("terraform", [...terraform, "apply"], { cwd: root, stdio: "inherit" }).status !== 0) stop("Terraform stopped, so nothing was put online.");
+const output = (name: string) => read("terraform", ...terraform, "output", "-raw", name);
+const address = output("address");
 
 const work = output("work_bucket");
 run("aws", "s3", "sync", "data/build", `s3://${work}/data`, "--exclude", "*", "--include", "nps.json", "--include", "boundaries.json", "--include", "species.json", "--include", "pictures.json", "--include", "colors.json", "--only-show-errors");

@@ -16,9 +16,13 @@ function set(next: State) {
   for (const listener of listeners) listener();
 }
 
+/** Where CloudFront keeps this family's pictures. Empty at home, where the server gives them itself. */
+let folder = "";
+
 async function fetchPhotos() {
-  const { body } = await ask<{ account?: string; photos?: LoosePhoto[] | null }>("album", "GET");
+  const { body } = await ask<{ account?: string; photos?: LoosePhoto[] | null; folder?: string }>("album", "GET");
   if (body?.account !== "in") return state.photos ? undefined : set({ photos: null, status: body ? "waiting" : "unreachable" });
+  folder = body.folder ?? "";
   // The same list again would only make the page work for nothing.
   if (body.photos && state.photos && JSON.stringify(body.photos) === JSON.stringify(state.photos)) return;
   set({ photos: body.photos ?? null, status: body.photos ? "ready" : "none" });
@@ -40,7 +44,7 @@ export type AlbumPhoto = LoosePhoto & { alt?: string; credit?: string };
 const WIDTHS = { tiny: 360, small: 1000, large: 1800 };
 /** The example's photos have an address for an ID. The family's own never do, and only the family's server gives them. */
 export const picture = ({ id, width, height }: Pick<LoosePhoto, "id" | "width" | "height">, size: keyof typeof WIDTHS) =>
-  id.startsWith("https://www.nps.gov/") ? `${id}?width=${WIDTHS[size]}&height=${Math.round((WIDTHS[size] * height) / width)}&mode=crop&quality=80` : `/api/picture?id=${id}&size=${size}`;
+  id.startsWith("https://www.nps.gov/") ? `${id}?width=${WIDTHS[size]}&height=${Math.round((WIDTHS[size] * height) / width)}&mode=crop&quality=80` : folder ? `${folder}${id}-${size}.jpg` : `/api/picture?id=${id}&size=${size}`;
 
 const asked = new Map<string, HTMLImageElement>();
 /** Fetches and unpacks a large photo before it is needed, and holds on to the last few so they stay ready. */
@@ -62,7 +66,9 @@ export function useAlbum(): State {
     const look = () => { if (document.visibilityState === "visible") void fetchPhotos(); };
     look();
     document.addEventListener("visibilitychange", look);
-    return () => document.removeEventListener("visibilitychange", look);
+    // Each answer also renews the pass to the pictures, which runs out after 12 hours.
+    const renew = setInterval(look, 60 * 60_000);
+    return () => { clearInterval(renew); document.removeEventListener("visibilitychange", look); };
   }, [account, shared]);
   return useSyncExternalStore(subscribe, () => state, () => NOTHING);
 }

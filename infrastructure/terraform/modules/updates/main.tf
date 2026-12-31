@@ -6,14 +6,29 @@
 # When either one fails, the last good version stays online and an email goes out.
 
 data "aws_caller_identity" "current" {}
-data "aws_region" "current" {}
 
 locals {
   name = "park-journal-${var.environment}"
+}
 
-  # npm run deploy puts the values here, so they are never in Terraform's state.
-  settings_path = "/park-journal/${var.environment}"
-  settings_arn  = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.settings_path}"
+# ----------------------------------------------------------------- keys --
+
+# Terraform sends the values and never keeps them, so they are not in its state.
+# overwrite lets it take over the ones npm run deploy used to make by itself.
+resource "aws_ssm_parameter" "nps_key" {
+  name             = "/park-journal/${var.environment}/nps-api-key"
+  type             = "SecureString"
+  value_wo         = var.nps_api_key
+  value_wo_version = var.keys_version.nps_api_key
+  overwrite        = true
+}
+
+resource "aws_ssm_parameter" "mapbox_token" {
+  name             = "/park-journal/${var.environment}/mapbox-token"
+  type             = "String"
+  value_wo         = var.mapbox_token
+  value_wo_version = var.keys_version.mapbox_token
+  overwrite        = true
 }
 
 # -------------------------------------------------------------- notices --
@@ -49,7 +64,7 @@ data "aws_iam_policy_document" "notices" {
     sid       = "ReadTheNpsKey"
     effect    = "Allow"
     actions   = ["ssm:GetParameter"]
-    resources = ["${local.settings_arn}/nps-api-key"]
+    resources = [aws_ssm_parameter.nps_key.arn]
   }
 
   statement {
@@ -93,7 +108,7 @@ resource "aws_lambda_function" "notices" {
   environment {
     variables = {
       NPS_CODES    = join(",", sort(tolist(var.park_codes)))
-      NPS_KEY_NAME = "${local.settings_path}/nps-api-key"
+      NPS_KEY_NAME = aws_ssm_parameter.nps_key.name
       PAGES_BUCKET = var.pages_bucket.name
     }
   }
@@ -187,7 +202,7 @@ data "aws_iam_policy_document" "build" {
     sid       = "ReadSettings"
     effect    = "Allow"
     actions   = ["ssm:GetParameters"]
-    resources = ["${local.settings_arn}/*"]
+    resources = [aws_ssm_parameter.nps_key.arn, aws_ssm_parameter.mapbox_token.arn]
   }
 
   statement {
@@ -255,13 +270,13 @@ resource "aws_codebuild_project" "site" {
     environment_variable {
       name  = "NPS_API_KEY"
       type  = "PARAMETER_STORE"
-      value = "${local.settings_path}/nps-api-key"
+      value = aws_ssm_parameter.nps_key.name
     }
 
     environment_variable {
       name  = "MAPBOX_TOKEN_LIVE"
       type  = "PARAMETER_STORE"
-      value = "${local.settings_path}/mapbox-token"
+      value = aws_ssm_parameter.mapbox_token.name
     }
   }
 

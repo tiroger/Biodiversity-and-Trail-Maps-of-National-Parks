@@ -3,10 +3,10 @@ import "server-only";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { Photo, PhotoId } from "@parks/core/records";
+import { Photo, PhotoId, PICTURE_SIZES } from "@parks/core/records";
 import { z } from "zod";
 
-import { type Album, PICTURE_SIZES } from "./family";
+import type { Album } from "./family";
 
 const List = z.object({ photos: z.array(Photo.pick({ id: true, park_id: true, taken_at: true, width: true, height: true, favorite: true })) });
 const LeftOut = z.array(PhotoId);

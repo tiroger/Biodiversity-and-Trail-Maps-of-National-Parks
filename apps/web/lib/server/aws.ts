@@ -5,6 +5,7 @@ import {
   RespondToAuthChallengeCommand, RevokeTokenCommand, UserNotFoundException,
 } from "@aws-sdk/client-cognito-identity-provider";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { S3Client } from "@aws-sdk/client-s3";
 import { BatchWriteCommand, type BatchWriteCommandInput, DynamoDBDocumentClient, paginateQuery } from "@aws-sdk/lib-dynamodb";
 import { recordKey, SHARED_TYPES, SharedRecord } from "@parks/core/records";
 import { addChanges, type Change } from "@parks/core/sync";
@@ -12,17 +13,20 @@ import { CognitoJwtVerifier } from "aws-jwt-verify";
 import { JwtInvalidClaimError, JwtInvalidSignatureError, JwtParseError } from "aws-jwt-verify/error";
 
 import type { FamilyHome } from "./family";
+import { photoPass, type PhotoSettings } from "./photo-pass";
+import { photoStore } from "./photo-store";
 
-type Settings = { table: string; userPool: string; client: string };
+type Settings = { table: string; userPool: string; client: string; /** Left out where Terraform has not made the storage. */ photos?: PhotoSettings };
 /** What reads a Cognito ID token. Tests pass their own. */
 type Reader = (token: string) => Promise<{ sub: string; "custom:family"?: unknown }>;
 
 /** Accounts in Cognito and the journal in DynamoDB. `infrastructure/terraform` makes both. */
 export function awsHome(
-  { table, userPool, client }: Settings,
+  { table, userPool, client, photos }: Settings,
   cognito = new CognitoIdentityProviderClient(),
   dynamo = DynamoDBDocumentClient.from(new DynamoDBClient()),
   read: Reader = reader(userPool, client),
+  s3 = new S3Client(),
 ): FamilyHome {
   const renewed = async (renew: string) => {
     try {
@@ -79,10 +83,14 @@ export function awsHome(
       if (AccessToken) await cognito.send(new GlobalSignOutCommand({ AccessToken }));
       else await cognito.send(new RevokeTokenCommand({ ClientId: client, Token: renew }));
     },
-    // The family's photos stay at home until there is a private place for them on AWS.
-    album: () => null,
+    album(familyId) {
+      if (!photos) return null;
+      const store = photoStore({ table, bucket: photos.bucket }, familyId, dynamo, s3);
+      // CloudFront shows the pictures, so this server never has one in its hands.
+      return { list: store.list, leaveOut: store.leaveOut, picture: async () => null, pass: () => photoPass(photos, familyId) };
+    },
     async read(familyId) {
-      // One question per kind, because the same partition will hold photos, trips and the home position.
+      // One question per kind, because the same partition also holds the list of photo copies, and will hold trips and the home position.
       const kinds = await Promise.all(SHARED_TYPES.map(async (type) => {
         const { pk, sk } = recordKey(familyId, { type, id: "" });
         const items: Record<string, unknown>[] = [];

@@ -220,6 +220,13 @@ resource "aws_cloudfront_origin_access_control" "pages" {
   signing_protocol                  = "sigv4"
 }
 
+resource "aws_cloudfront_origin_access_control" "photos" {
+  name                              = "${local.name}-photos"
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
+
 resource "aws_cloudfront_function" "page_address" {
   name    = "${local.name}-page-address"
   runtime = "cloudfront-js-2.0"
@@ -289,6 +296,12 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
+  origin {
+    origin_id                = "photos"
+    domain_name              = var.photos.bucket_domain
+    origin_access_control_id = aws_cloudfront_origin_access_control.photos.id
+  }
+
   default_cache_behavior {
     target_origin_id           = "pages"
     viewer_protocol_policy     = "redirect-to-https"
@@ -313,6 +326,19 @@ resource "aws_cloudfront_distribution" "site" {
     cached_methods             = ["GET", "HEAD"]
     cache_policy_id            = data.aws_cloudfront_cache_policy.never.id
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.server.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
+  }
+
+  # Only with a pass that the server signed for a signed-in family. Nothing is
+  # kept here, so a photo that is left out is gone at once.
+  ordered_cache_behavior {
+    path_pattern               = "/photos/*"
+    target_origin_id           = "photos"
+    viewer_protocol_policy     = "https-only"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    trusted_key_groups         = [var.photos.key_group]
+    cache_policy_id            = data.aws_cloudfront_cache_policy.never.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
   }
 
