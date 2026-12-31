@@ -7,6 +7,7 @@ bootstrap/                 The private bucket for Terraform's state, and the cer
 modules/family-accounts/   Cognito sign-in, the DynamoDB journal, and SES for the codes
 modules/website/           S3 and CloudFront for the pages, Lambda and API Gateway for /api
 modules/updates/           Hourly notices, the nightly build, and an email when one fails
+modules/publishing/        Lets GitHub publish the site after a merge, and nothing else
 environments/prod/         Puts the modules together, with a spending alert
 ```
 
@@ -45,9 +46,23 @@ Sign in to AWS and choose the account with `AWS_PROFILE` first. `aws sts get-cal
 5. `npm run deploy` again. It ends by naming the DNS record that sends the site's address to CloudFront. Add it, and run the command once more to check the site.
 6. In Billing, under Cost allocation tags, make sure `Application` is active. The spending alert counts by that tag, and AWS can take a day to offer it.
 
-After that, `npm run deploy` puts the last commit online. Nothing has to be run to keep the facts up to date.
+7. For publishing from GitHub, make an environment there called `live` that only takes `master`, and give it the role's name as a secret: `terraform output -raw github_role | gh secret set AWS_ROLE_ARN --env live`.
 
-It is run from a computer and not from GitHub, because this repository is public, so its action logs are too, and Terraform's output shows the adults' email addresses.
+Nothing has to be run to keep the facts up to date.
+
+## Changes
+
+- **To the site:** open a pull request. GitHub tests it, and merging it to `master` tests it again and puts it online. When something fails, the last good version stays.
+- **To the AWS setup or its keys:** `npm run deploy`, from a computer. This repository is public, so its action logs are too, and Terraform's output shows the adults' email addresses. Terraform also needs far more access than publishing does.
+
+## What keeps publishing safe
+
+- GitHub holds no AWS key. AWS gives a short visit only to `publish.yml`, on `master`, in the repository with this number, in the `live` environment. `modules/publishing` has the rules.
+- Pull requests from strangers wait for approval, and their tests can reach no secret and no part of AWS.
+- The job with access to AWS installs no packages, and packages may not run programs while they are installed anywhere.
+- Every action is pinned to one exact version, and GitHub refuses any that is not. Updating one means changing its long number on purpose.
+- `master` takes only pull requests that passed the tests, and its history cannot be rewritten.
+- What is merged runs as the site, so it can reach the journal. The GitHub account that can merge needs two-step sign-in.
 
 ## Still to check
 

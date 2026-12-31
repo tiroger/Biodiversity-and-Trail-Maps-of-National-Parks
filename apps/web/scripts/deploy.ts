@@ -6,9 +6,9 @@ import path from "node:path";
 import { loadEnvFile } from "node:process";
 
 /**
- * npm run deploy - puts the last commit on AWS. Terraform shows what it would
- * change and asks first. AWS then builds the pages itself, the same way it
- * does every night.
+ * npm run deploy - for changes to the AWS setup or its keys. Terraform shows
+ * what it would change and asks first, and then the last commit goes online.
+ * Changes to the site alone need none of this: GitHub publishes every merge.
  */
 const root = path.join(import.meta.dirname, "../../..");
 const terraform = ["-chdir=infrastructure/terraform/environments/prod"];
@@ -46,32 +46,13 @@ for (const [name, type, value] of [["nps-api-key", "SecureString", NPS_API_KEY],
 }
 
 const work = output("work_bucket");
-const code = path.join(root, "apps/web/.aws/code.zip");
-run("git", "archive", "--format=zip", `--output=${code}`, "HEAD");
-run("aws", "s3", "cp", code, `s3://${work}/code.zip`, "--only-show-errors");
 run("aws", "s3", "sync", "data/build", `s3://${work}/data`, "--exclude", "*", "--include", "nps.json", "--include", "boundaries.json", "--include", "species.json", "--include", "pictures.json", "--include", "colors.json", "--only-show-errors");
-
-const build = read("aws", "codebuild", "start-build", "--project-name", output("build_project"), "--query", "build.id", "--output", "text");
-console.log("AWS is building the pages. This takes a few minutes.");
-for (let status = "IN_PROGRESS"; status !== "SUCCEEDED";) {
-  await new Promise((resolve) => setTimeout(resolve, 10_000));
-  status = read("aws", "codebuild", "batch-get-builds", "--ids", build, "--query", "builds[0].buildStatus", "--output", "text");
-  if (!["IN_PROGRESS", "SUCCEEDED"].includes(status)) stop(`The build ended as ${status}. See ${build} in CodeBuild.`);
-}
-const answer = read("aws", "lambda", "invoke", "--function-name", output("notices_function"), "--query", "FunctionError", "--output", "text", "/dev/null");
-if (answer !== "None") stop("The pages are online, but the notices could not be checked. See the function's log.");
 
 const host = new URL(address).hostname;
 const target = output("delivery_address");
 // Asks a public name server, because this computer may remember that the address did not exist.
 const names = new Resolver();
 names.setServers(["1.1.1.1"]);
-if (!(await names.resolveCname(host).catch((): string[] => [])).includes(target)) stop(`The site is ready. In the domain's DNS, add a CNAME record for ${host} that points to ${target}. Then run this again to check it.`);
+if (!(await names.resolveCname(host).catch((): string[] => [])).includes(target)) stop(`Everything is ready. In the domain's DNS, add a CNAME record for ${host} that points to ${target}. Then run this again to put the site online.`);
 
-for (const [page, expected] of [["/", "Park Journal"], ["/parks/yell", "Yellowstone"], ["/life/data/yell", "Bison"], ["/live/notices.json", "checked_at"], ["/api/journal", '"account":"out"']] as const) {
-  const response = await fetch(address + page);
-  const good = response.ok && (await response.text()).includes(expected);
-  console.log(`${good ? "Works" : "DOES NOT WORK"}: ${page}`);
-  if (!good) process.exitCode = 1;
-}
-console.log(`\n${address}`);
+run("node", "apps/web/scripts/release.ts");

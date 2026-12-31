@@ -17,3 +17,8 @@ output "distribution" {
   description = "The CloudFront distribution that serves them."
   value       = { id = aws_cloudfront_distribution.site.id, arn = aws_cloudfront_distribution.site.arn }
 }
+
+output "server_function_arn" {
+  description = "The sign-in and journal function."
+  value       = aws_lambda_function.server.arn
+}

@@ -35,6 +35,18 @@ module "updates" {
   distribution = module.website.distribution
 }
 
+module "publishing" {
+  source = "../../modules/publishing"
+
+  environment          = "prod"
+  repository           = "tiroger/Biodiversity-and-Trail-Maps-of-National-Parks"
+  repository_id        = "204775616"
+  work_bucket_arn      = module.updates.work_bucket_arn
+  build_project_arn    = module.updates.build_project_arn
+  server_function_arn  = module.website.server_function_arn
+  notices_function_arn = module.updates.notices_function_arn
+}
+
 # Emails when this project's spending passes half the limit, or is heading past
 # it. It counts only what carries the Application tag, which has to be switched
 # on once for the account in Billing, under Cost allocation tags.

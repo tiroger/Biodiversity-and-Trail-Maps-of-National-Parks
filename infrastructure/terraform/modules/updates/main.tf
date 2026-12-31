@@ -98,6 +98,11 @@ resource "aws_lambda_function" "notices" {
     }
   }
 
+  # Terraform only puts the first version there. release.ts replaces it.
+  lifecycle {
+    ignore_changes = [filename, source_code_hash]
+  }
+
   depends_on = [aws_cloudwatch_log_group.notices, aws_iam_role_policy.notices]
 }
 
@@ -217,7 +222,7 @@ resource "aws_codebuild_project" "site" {
     buildspec = yamlencode({
       version = "0.2"
       phases = {
-        install = { "runtime-versions" = { nodejs = "24" }, commands = ["npm ci --no-audit --no-fund"] }
+        install = { "runtime-versions" = { nodejs = "24" }, commands = ["npm ci --ignore-scripts --no-audit --no-fund"] }
         build   = { commands = ["node apps/web/scripts/publish.ts"] }
       }
     })
