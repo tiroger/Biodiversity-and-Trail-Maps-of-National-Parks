@@ -7,6 +7,7 @@ import { flushSync } from "react-dom";
 
 import { MONTHS, parkPhoto, parkPhotos, shortName, stateNames } from "@/lib/format";
 import { useJournal } from "@/lib/journal";
+import { photoAhead } from "@/lib/ahead";
 import { calm, grow } from "@/lib/grow";
 import { useKept } from "@/lib/kept";
 import type { Layout } from "@/lib/layouts";
@@ -49,7 +50,7 @@ function wordsLeave(panel: HTMLElement) {
     copy.style.cssText = `position:absolute;grid-area:auto;margin:0;left:${words.offsetLeft}px;top:${words.offsetTop}px;width:${Math.ceil(words.getBoundingClientRect().width) + 1}px`; // Rounding down would break a line.
     panel.append(copy);
     const gone = () => copy.remove();
-    copy.animate({ opacity: [1, 0], transform: ["none", "translateY(-10px)"] }, { duration: 200, easing: "ease-out", fill: "both" }).finished.then(gone, gone);
+    copy.animate({ opacity: [1, 0], transform: ["none", "translateY(-10px)"] }, { duration: isSheet() ? 120 : 200, easing: "ease-out", fill: "both" }).finished.then(gone, gone);
   }
 }
 
@@ -154,6 +155,10 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
     return () => watcher.disconnect();
   });
 
+  /** The photo for the panel is on its way before the click. */
+  const soon = ({ photo }: HomePark) => { if (photo) photoAhead(photo.url, "panel"); };
+  const point = (id: string | null) => { setLit(id); const entry = parks.find((some) => some.id === id); if (entry) soon(entry); };
+
   /** Picks the nearest tile, so small ones are easy to hit with a thumb. */
   function tap(event: MouseEvent<HTMLElement>) {
     if (event.detail === 0) return;
@@ -194,10 +199,11 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
                 const words = `${shortName(entry.name)}${marks.been.has(entry.id) ? ", been there" : ""}${marks.want.has(entry.id) ? ", on the wishlist" : ""}`;
                 return (
                   <button key={entry.id} type="button" data-park={entry.id} className={`tile spot ${state}`} aria-label={words} aria-pressed={entry.id === chosen} title={shortName(entry.name)}
-                    style={{ "--x": x / 10, "--y": y / 10, "--w": w / 10, "--h": h / 10, "--land": `${Math.round(entry.layout.map.x * .55 + (i % 7) * 25)}ms`, transitionDelay: `${(i % 16) * 14}ms`, ...shade(entry.color) } as CSSProperties}
+                    style={{ "--x": x / 10, "--y": y / 10, "--w": w / 10, "--h": h / 10, "--land": `${Math.round(entry.layout.map.x * .3 + (i % 7) * 20)}ms`, "--wait": `${(i % 16) * 14}ms`, ...shade(entry.color) } as CSSProperties}
+                    onPointerEnter={() => soon(entry)}
                     onClick={(event) => { if (event.detail === 0) choose(entry.id, undefined, true); /* From the keyboard. A tap is handled by the map. */ }}>
-                    {entry.photo && <img src={parkPhoto(entry.photo.url, 480)} alt="" />}
-                    {shape === "size" && w > 115 && h > 55 && <span className="words">{shortName(entry.name)}</span>}
+                    {entry.photo && <img className="arrives" src={parkPhoto(entry.photo.url, shape === "size" && w > 115 ? 480 : 240)} alt="" />}
+                    {entry.layout.size.w > 115 && entry.layout.size.h > 55 && <span className="words">{shortName(entry.name)}</span>}
                   </button>
                 );
               })}
@@ -213,7 +219,7 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
         </div>
 
         <div className="side">
-          <Starts starts={starts} parks={parks} pointed={lit} onPoint={setLit} onChoose={choose} onSurprise={surprise} />
+          <Starts starts={starts} parks={parks} pointed={lit} onPoint={point} onChoose={choose} onSurprise={surprise} />
           <div aria-live="polite">{park && pick && <ChosenPark park={park} pick={pick} stage={stage} opening={opening} travels={leaving !== park.id} onStage={setStage} onClose={close} />}</div>
         </div>
       </div>
@@ -250,7 +256,7 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
             <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => { setLeaving(entry.id); setOpening(false); setPick({ id: entry.id, from: null }); if (!isSheet()) setStage("peek"); }}>
               {entry.photo && (
                 <ViewTransition name={leaving === entry.id ? `park-photo-${entry.id}` : undefined} share="travel" default="none">
-                  <img src={parkPhoto(entry.photo.url, 800)} srcSet={parkPhotos(entry.photo.url)} sizes={sizes} alt="" loading="lazy" />
+                  <img src={parkPhoto(entry.photo.url, 800)} srcSet={parkPhotos(entry.photo.url)} sizes={sizes} alt="" loading="lazy" className="arrives" />
                 </ViewTransition>
               )}
               {marks.been.has(entry.id) ? <span className="mark been">Been there</span> : marks.want.has(entry.id) && <span className="mark want">Wishlist</span>}

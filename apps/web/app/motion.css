@@ -75,7 +75,6 @@
 .fold.open { grid-template-rows: 1fr; }
 .fold > div { min-height: 0; min-width: 0; overflow: clip; overflow-clip-margin: 8px; opacity: 0; }
 .fold.open > div { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .find .words strong { transition: none; } }
 
 /* A park's photo keeps its place in your mind as it moves from page to page. */
 ::view-transition { pointer-events: none; }
@@ -89,7 +88,11 @@
 header.site { view-transition-name: site-links; }
 ::view-transition-group(site-links) { z-index: 4; }
 ::view-transition-old(.travel-shade), ::view-transition-new(.travel-shade) { width: 100%; height: 100%; animation-duration: .6s; }
-::view-transition-old(.travel-words), ::view-transition-new(.travel-words) { animation-duration: .35s; }
+/* The same words in the same letters, so only one of them has to be shown. */
+::view-transition-old(.travel-words) { display: none; }
+::view-transition-new(.travel-words) { animation: none; }
+[data-other-lines]::view-transition-old(.travel-words) { display: block; animation: fade-out .2s ease-out both; }
+[data-other-lines]::view-transition-new(.travel-words) { animation: fade-in .3s ease-out .15s both; }
 ::view-transition-old(park-intro) { animation: words-leave .2s ease-out both; }
 ::view-transition-new(words-shade) { animation: fade-in .4s ease-out .2s both; }
 @keyframes fade-in { from { opacity: 0; } }
@@ -104,9 +107,15 @@ header.site { view-transition-name: site-links; }
 ::view-transition-old(.widens) { display: none; }
 @keyframes fade-out { to { opacity: 0; } }
 /* From page to page. */
-::view-transition-old(.page) { animation: fade-out .2s ease-out both; }
-::view-transition-new(.page) { animation: fade-in .35s ease-out .05s both; }
+/* One leaves before the other comes, so their words never lie on top of each other. */
+::view-transition-old(.page) { animation: fade-out .13s ease-in both; }
+::view-transition-new(.page) { animation: fade-in .3s ease-out .11s both; }
+@media (max-width: 64rem) {
+  /* Here the photo starts as a small tile that shows more of its sides, so one crop does fade into the other. */
+  ::view-transition-old(.widens) { display: block; animation: fade-out .3s ease-out both; }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
 }
+.flying-photo .sharp { position: absolute; inset: 0; background: center / cover; }
 .flying-photo { margin: 0; padding: 0; border: 0; overflow: visible; will-change: transform, clip-path; position: fixed; z-index: 20; background: center / cover; pointer-events: none; }

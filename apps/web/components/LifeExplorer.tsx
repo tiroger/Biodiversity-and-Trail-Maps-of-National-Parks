@@ -204,7 +204,7 @@ function aboutLeaf(leaf: Leaf): string {
 function Photo({ leaf, alt = "" }: { leaf: Leaf; alt?: string }) {
   const [broken, setBroken] = useState(false);
   if (broken) return <span className="no-photo"><Icon name={leaf.group.id} /></span>;
-  return <img src={leaf.species.picture!.url} alt={alt} loading="lazy" onError={() => setBroken(true)} />;
+  return <img src={leaf.species.picture!.url} alt={alt} loading="lazy" className="arrives" onError={() => setBroken(true)} />;
 }
 
 function Credit({ picture }: { picture: NonNullable<LifeSpecies["picture"]> }) {

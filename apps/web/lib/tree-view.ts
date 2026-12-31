@@ -227,7 +227,7 @@ export class TreeView {
       this.find();
       this.light();
     };
-    const duration = this.calm.matches ? 0 : grow ? 1900 : 900;
+    const duration = this.calm.matches ? 0 : grow ? 1500 : 800;
     if (!duration) { this.timer = null; step(1); return settle(); }
     this.timer = d3.timer((elapsed) => {
       const t = Math.min(1, elapsed / duration);
