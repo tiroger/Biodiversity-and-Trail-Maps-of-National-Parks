@@ -35,16 +35,21 @@ export async function leaveOut(ids: string[]): Promise<boolean> {
   return false;
 }
 
-export const picture = (id: string, size: "tiny" | "small" | "large") => `/api/picture?id=${id}&size=${size}`;
+/** A photo in the album. The public ones in the example also say what they show and who took them. */
+export type AlbumPhoto = LoosePhoto & { alt?: string; credit?: string };
+const WIDTHS = { tiny: 360, small: 1000, large: 1800 };
+/** The example's photos have an address for an ID. The family's own never do, and only the family's server gives them. */
+export const picture = ({ id, width, height }: Pick<LoosePhoto, "id" | "width" | "height">, size: keyof typeof WIDTHS) =>
+  id.startsWith("https://www.nps.gov/") ? `${id}?width=${WIDTHS[size]}&height=${Math.round((WIDTHS[size] * height) / width)}&mode=crop&quality=80` : `/api/picture?id=${id}&size=${size}`;
 
 const asked = new Map<string, HTMLImageElement>();
 /** Fetches and unpacks a large photo before it is needed, and holds on to the last few so they stay ready. */
-export function pictureAhead(id: string) {
-  if (asked.has(id)) return;
+export function pictureAhead(next: LoosePhoto) {
+  if (asked.has(next.id)) return;
   const photo = new Image();
-  photo.src = picture(id, "large");
+  photo.src = picture(next, "large");
   void photo.decode().catch(() => {});
-  asked.set(id, photo);
+  asked.set(next.id, photo);
   if (asked.size > 4) asked.delete(asked.keys().next().value!);
 }
 
@@ -52,7 +57,7 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 export function useAlbum(): State {
   const { account, shared } = useJournal();
   useEffect(() => {
-    if (account === "out" || account === "off") return set(NOTHING);
+    if (account === "out" || account === "off") { asked.clear(); return set(NOTHING); }
     if (!shared) return;
     const look = () => { if (document.visibilityState === "visible") void fetchPhotos(); };
     look();

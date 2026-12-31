@@ -3,7 +3,7 @@
 import type { JournalRecord } from "@parks/core/journal";
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
-import { picture, pictureAhead } from "@/lib/album";
+import { type AlbumPhoto, picture, pictureAhead } from "@/lib/album";
 import { count, monthName } from "@/lib/format";
 import { calm } from "@/lib/grow";
 import { journal } from "@/lib/journal";
@@ -16,7 +16,7 @@ type Props = {
   parks: AlbumPark[]; land: string; insets: { id: string; name: string; x: number; y: number; box: number; path: string }[]; chapters: Chapter[]; records: JournalRecord[];
   account: "unknown" | "off" | "out" | "in"; status: "waiting" | "ready" | "none" | "unreachable"; way: Way; added: string | null; onShow: (key: string, place: Way["place"]) => void;
 };
-type Stack = { park: AlbumPark; chapters: Chapter[]; /** The one it opens: a new one first, then the last visit. */ first: Chapter; photos: { id: string }[] };
+type Stack = { park: AlbumPark; chapters: Chapter[]; /** The one it opens: a new one first, then the last visit. */ first: Chapter; photos: AlbumPhoto[] };
 
 /** Matches the stylesheet: on narrower screens the map follows the photos as they are swiped. */
 const isNarrow = () => matchMedia("(max-width: 64rem)").matches;
@@ -33,16 +33,18 @@ function journey(points: (readonly [number, number])[]): string {
 }
 
 /** The photos land in the order of the visits, but only the first time the map is shown. */
-let landed = false;
+const landed = new Set<boolean>();
 
 /** Every park the family has photos of, as a small pile of prints on the map. */
 export function AlbumMap({ parks, land, insets, chapters, records, account, status, way, added, onShow }: Props) {
   /** On a phone the map comes closer once somebody swipes through the photos, and is still there after a visit. */
   const [close, setClose] = useState(() => way.key !== null && isNarrow());
   const [lit, setLit] = useState(close ? way.key : null);
-  const [fresh] = useState(!landed);
+  /** Shown to visitors in place of a family's own photos. */
+  const example = account === "out" || account === "off";
+  const [fresh] = useState(!landed.has(example));
   const strip = useRef<HTMLOListElement>(null);
-  useEffect(() => { if (chapters.length) landed = true; }, [chapters.length]);
+  useEffect(() => { if (chapters.length) landed.add(example); }, [chapters.length, example]);
 
   const { stacks, wide, narrow, lines } = useMemo(() => {
     const all = [...Map.groupBy(chapters, (chapter) => chapter.park.id).values()].map((own): Stack => {
@@ -62,7 +64,7 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
   const waiting = chapters.filter((chapter) => chapter.waiting);
   // The large photo of the one pointed at, or in the middle on a phone, is likely to be next.
   const likely = chapters.find((chapter) => chapter.key === lit) ?? chapters[0];
-  useEffect(() => { if (!likely) return; const soon = setTimeout(() => pictureAhead(likely.cover.id), 120); return () => clearTimeout(soon); }, [likely]);
+  useEffect(() => { if (!likely) return; const soon = setTimeout(() => pictureAhead(likely.cover), 120); return () => clearTimeout(soon); }, [likely]);
   const total = visits.reduce((sum, { photos }) => sum + photos.length, 0);
   const pointed = chapters.find((chapter) => chapter.key === lit);
   const looked = close && pointed ? middle(narrow.get(pointed.park.id)!) : null;
@@ -96,12 +98,13 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
   }
   useEffect(() => () => cancelAnimationFrame(waits.current), []);
 
-  const words = account === "out" ? (
+  const words = example ? (
     <>
-      <p className="lead">Your own photos, on the map of where you took them. Only your family can see them.</p>
-      <button type="button" className="sun" onClick={() => journal.showAccount(true)}>Sign in to open it</button>
+      <p className="lead">{account === "out" ? "Your own photos, on the map of where you took them. Only your family can see them." : "This copy of the site keeps no family photos yet."}</p>
+      {account === "out" && <button type="button" className="sun" onClick={() => journal.showAccount(true)}>Sign in to open yours</button>}
+      <p className="soft note">This one is an example. Its visits are made up, with public photos of each park.</p>
     </>
-  ) : account === "off" || (status === "none" && !chapters.length) ? <p className="lead">This copy of the site keeps no family photos yet.</p>
+  ) : (status === "none" && !chapters.length) ? <p className="lead">This copy of the site keeps no family photos yet.</p>
     : status === "unreachable" && !chapters.length ? <p className="lead">The album could not be reached. Check your internet and try again.</p>
       : status !== "waiting" ? (
         <>
@@ -116,7 +119,7 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
       ) : null;
 
   return (
-    <div className={`album over-wide ${chapters.length ? "with-photos" : ""} ${fresh ? "landing" : ""}`}>
+    <div className={`album over-wide ${chapters.length && !example ? "with-photos" : ""} ${fresh ? "landing" : ""}`}>
       <Arrivals />
       <div className="journeys">
         <div className="album-words">
@@ -145,8 +148,8 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
                   style={{ "--x1": a.x / 10, "--y1": a.y / 10, "--s1": a.w / 10, "--x2": b.x / 10, "--y2": b.y / 10, "--s2": b.w / 10, "--land": `${Math.round(200 + turn * 1000)}ms` } as CSSProperties}
                   onPointerEnter={(event) => { if (event.pointerType === "mouse") setLit(first.key); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") setLit(null); }}
                   onClick={() => onShow(first.key, "map")}>
-                  {photos.slice(1).map((photo, i) => <span key={photo.id} className={`print under-${i + 1}`}><img className="arrives" src={picture(photo.id, "tiny")} alt="" /></span>)}
-                  <span className="print top"><ViewTransition name={named ? "album-cover" : undefined} share="travel" default="none"><img className="arrives" src={picture(first.cover.id, "tiny")} alt="" /></ViewTransition></span>
+                  {photos.slice(1).map((photo, i) => <span key={photo.id} className={`print under-${i + 1}`}><img className="arrives" src={picture(photo, "tiny")} alt="" /></span>)}
+                  <span className="print top"><ViewTransition name={named ? "album-cover" : undefined} share="travel" default="none"><img className="arrives" src={picture(first.cover, "tiny")} alt="" /></ViewTransition></span>
                   <span className="label" aria-hidden="true">{park.name}</span>
                 </button>
               );
@@ -167,7 +170,7 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
                   if (isNarrow() && Math.abs(off) > card.offsetWidth / 2 && event.detail) row.scrollBy({ left: off, behavior: calm() ? "auto" : "smooth" });
                   else onShow(chapter.key, "strip");
                 }}>
-                <ViewTransition name={way.place === "strip" && way.key === chapter.key ? "album-cover" : undefined} share="travel" default="none"><img className="arrives" src={picture(chapter.cover.id, "small")} alt="" /></ViewTransition>
+                <ViewTransition name={way.place === "strip" && way.key === chapter.key ? "album-cover" : undefined} share="travel" default="none"><img className="arrives" src={picture(chapter.cover, "small")} alt="" /></ViewTransition>
                 {chapter.waiting && <span className="mark">New</span>}
                 <span className="words"><strong>{chapter.park.name}</strong><span>{monthName(chapter.start_on)}</span><span>{count(chapter.photos.length, "photo")}</span></span>
               </button>

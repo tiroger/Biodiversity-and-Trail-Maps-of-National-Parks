@@ -17,7 +17,7 @@ npm run dev               # http://localhost:3000
 | `/` | All parks on a map, by size or by age, with filters |
 | `/parks/[id]` | Notices, fees, campgrounds, things to do, wildlife and photos |
 | `/life/[id]` | The park's tree of life, and "I saw it!" |
-| `/album` | The family's own photos on a map, visit by visit. Needs a sign-in |
+| `/album` | The family's own photos on a map, visit by visit. Without a sign-in it shows an example |
 | `/badges` | Badges, and keeping or loading a copy of the journal |
 
 To use it on tablets at home, run `npm run start:home` and open `http://<this computer's name>.local:3000`. Anyone on the same network can open it. Browsers switch some features off on plain `http` addresses, so test there after using a new one.
@@ -70,6 +70,7 @@ macOS asks for permission the first time, and again after a change to `tools/pho
 - A photo counts when it was taken inside a park, or within 5 km of one around a day the family was inside it. Videos and screenshots are skipped.
 - Copies are in `data/family/album/`, which git ignores. Only the helper writes `photos.json`, and only the site writes `left-out.json`. A photo that was left out is deleted there and never copied again. The library is never changed.
 - A photo that is later deleted from the library stays in the album. Take it out on the site.
+- Before anyone signs in, the page shows an example with made-up visits and public park photos (`lib/example.ts`).
 - `GET /api/picture` gives a picture only to the signed-in family. On AWS there is no place for photos yet, and the page says so.
 
 ## Good to know

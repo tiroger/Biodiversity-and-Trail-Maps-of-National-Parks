@@ -5,7 +5,7 @@ import type { JournalRecord } from "@parks/core/journal";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
-import { picture, pictureAhead } from "@/lib/album";
+import { type AlbumPhoto, picture, pictureAhead } from "@/lib/album";
 import { clockName, count, daysName, monthName, weekday } from "@/lib/format";
 import { journal, type Member, type Sighting } from "@/lib/journal";
 import { rows } from "@/lib/rows";
@@ -30,7 +30,7 @@ const place = (tile: Tile, n: number) => ({ [`--x${n}`]: tile.x, [`--y${n}`]: ti
 
 /** One visit: its cover fills the screen, and its photos follow day by day. A new one is looked through here first. */
 export function VisitAlbum({ chapter, members, records, next, way, onShow, onClose, onAdd, onTakeOut }: Props) {
-  const { park, photos, cover, visit, waiting } = chapter;
+  const { park, photos, cover, visit, waiting, example } = chapter;
   const [changing, setChanging] = useState(false);
   const [out, setOut] = useState(NOBODY);
   /** Everyone is taken to have been there, unless the visit already says who was. */
@@ -38,10 +38,10 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
   const title = useRef<HTMLHeadingElement>(null);
   const choosing = waiting || changing;
   const days = useMemo(() => byDay(photos), [photos]);
-  const shots = useMemo(() => photos.map((photo): Shot => ({ small: picture(photo.id, "small"), large: picture(photo.id, "large"), caption: clockName(photo.taken_at) })), [photos]);
+  const shots = useMemo(() => photos.map((photo): Shot => ({ small: picture(photo, "small"), large: picture(photo, "large"), caption: photo.alt ?? clockName(photo.taken_at), credit: photo.credit })), [photos]);
   const order = useMemo(() => new Map(photos.map((photo, i) => [photo.id, i])), [photos]);
   const finds = records.filter((record): record is Sighting => record.type === "sighting" && record.visit_id === visit?.id);
-  const isThere = (member: Member) => (waiting ? !absent.has(member.id) : visit!.member_ids.includes(member.id));
+  const isThere = (member: Member) => (waiting ? !absent.has(member.id) : visit?.member_ids.includes(member.id) ?? false);
   const there = members.filter(isThere);
   const kept = photos.length - out.size;
   /** Going on to the next visit, its photo is the one that travels, and this one stays behind. */
@@ -53,7 +53,7 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
   // The first photos come with the page. The rest follow once the cover has landed, so a big visit opens as smoothly as a small one.
   const [all, setAll] = useState(photos.length <= FIRST);
   useEffect(() => { const later = setTimeout(() => setAll(true), 750); return () => clearTimeout(later); }, []);
-  const nextCover = next?.cover.id;
+  const nextCover = next?.cover;
   useEffect(() => { if (!nextCover) return; const later = setTimeout(() => pictureAhead(nextCover), 2500); return () => clearTimeout(later); }, [nextCover]);
 
   const flip = (set: ReadonlySet<string>, id: string) => { const now = new Set(set); if (!now.delete(id)) now.add(id); return now; };
@@ -70,13 +70,13 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
       <Tone color={park.color} />
       <header className="cover over" style={shade(park.color)}>
         <ViewTransition name={leaving ? undefined : "album-cover"} share="travel widens" default="none">
-          <img src={picture(cover.id, "large")} alt="" fetchPriority="high" style={{ backgroundImage: `url(${JSON.stringify(picture(cover.id, "small"))})` }} />
+          <img src={picture(cover, "large")} alt="" fetchPriority="high" style={{ backgroundImage: `url(${JSON.stringify(picture(cover, "small"))})` }} />
         </ViewTransition>
         <div className="cover-shade" />
         <div className="cover-words">
           <button type="button" className="quiet back" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19" /></svg>All visits</button>
           <h1 ref={title} tabIndex={-1} className="title">{!waiting ? park.name : visit ? `More from ${park.name}` : `Were you at ${park.name}?`}</h1>
-          <p className="lead">{daysName(chapter.start_on, chapter.end_on)}. {count(photos.length, "photo")}.</p>
+          <p className="lead">{example && "Example visit. "}{daysName(chapter.start_on, chapter.end_on)}. {count(photos.length, "photo")}.</p>
           {choosing ? (
             <div className="who-was" role="group" aria-label="Who was there?">
               <p>Who was there?</p>
@@ -105,7 +105,7 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
                 return (
                   <>
                     <button type="button" className="photo-button" aria-haspopup="dialog" title="See it full screen" onClick={(event) => openPhotos(shots, i, event.currentTarget.querySelector("img"))}>
-                      <img className="arrives" src={picture(photo.id, "small")} alt={`Photo from ${taken}`} loading={i < 8 ? "eager" : "lazy"} />
+                      <img className="arrives" src={picture(photo, "small")} alt={photo.alt ?? `Photo from ${taken}`} loading={i < 8 ? "eager" : "lazy"} />
                     </button>
                     {choosing && <button type="button" className="keep" aria-pressed={!out.has(photo.id)} aria-label={`Keep the photo from ${taken}`} onClick={() => setOut(flip(out, photo.id))}><span>{!out.has(photo.id) && <Tick />}</span></button>}
                   </>
@@ -126,14 +126,14 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
       ) : (
         <div className="visit-more">
           <Link className="button" href={`/parks/${park.id}`}>Explore {park.name}</Link>
-          <button type="button" className="quiet" onClick={() => setChanging(true)}>Change this visit</button>
-          <button type="button" className="quiet" onClick={() => { if (confirm(`Take all ${photos.length} photos out of the album? They will wait to be looked through again.`)) onTakeOut(chapter, photos.map((photo) => photo.id), false); }}>Take it out of the album</button>
+          {!example && <><button type="button" className="quiet" onClick={() => setChanging(true)}>Change this visit</button>
+          <button type="button" className="quiet" onClick={() => { if (confirm(`Take all ${photos.length} photos out of the album? They will wait to be looked through again.`)) onTakeOut(chapter, photos.map((photo) => photo.id), false); }}>Take it out of the album</button></>}
         </div>
       )}
 
       {next && !choosing && (
         <button type="button" className="next-visit" style={shade(next.park.color)} onClick={() => onShow(next.key, "next")}>
-          <ViewTransition name={leaving ? "album-cover" : undefined} share="travel" default="none"><img className="arrives" src={picture(next.cover.id, "small")} alt="" loading="lazy" /></ViewTransition>
+          <ViewTransition name={leaving ? "album-cover" : undefined} share="travel" default="none"><img className="arrives" src={picture(next.cover, "small")} alt="" loading="lazy" /></ViewTransition>
           <span className="words"><span>Next in the album</span><strong>{next.park.name}</strong><span>{monthName(next.start_on)}</span></span>
         </button>
       )}
@@ -142,7 +142,7 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
 }
 
 /** Whole photos, edge to edge. */
-function Rows({ photos, children }: { photos: LoosePhoto[]; children: (photo: LoosePhoto) => React.ReactNode }) {
+function Rows({ photos, children }: { photos: AlbumPhoto[]; children: (photo: AlbumPhoto) => React.ReactNode }) {
   const [wide, middle, phone] = useMemo(() => {
     const ratios = photos.map(({ width, height }) => width / height);
     return [rows(ratios, "wide"), rows(ratios, "middle"), rows(ratios, "phone")] as const;
