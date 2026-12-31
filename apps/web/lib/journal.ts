@@ -4,6 +4,7 @@ import type { BadgeProgress, Find, JournalRecord } from "@parks/core/journal";
 import {
   addSighting, addVisit, badgeProgress, parkMarks, readJournal, removeMember, removeSighting, removeVisit, toggleWish,
 } from "@parks/core/journal";
+import { addPhotos, type LoosePhoto, type Suggestion, togglePresence } from "@parks/core/album";
 import { addChanges, type Change, changesBetween, dropSent, joinJournals, sameRecords, withUnsent } from "@parks/core/sync";
 import { useSyncExternalStore } from "react";
 
@@ -212,6 +213,18 @@ export const journal = {
   },
   forgetVisit(visit: Visit) { void save({ records: removeVisit(state.records, visit.id, state.memberId!) }); },
   wish(parkId: string) { asPerson((member) => void save({ records: toggleWish(state.records, { member_id: member.id, park_id: parkId }, newId) })); },
+
+  /** Puts photos in the album, and says which visit they are on. */
+  addPhotos(from: Pick<Suggestion, "park_id" | "visit">, photos: LoosePhoto[], member_ids: string[]): string {
+    const { records, visitId } = addPhotos(state.records, { ...from, photos, member_ids }, newId);
+    void save({ records });
+    return visitId;
+  },
+  takeOut(photoIds: string[]) {
+    const out = new Set(photoIds);
+    void save({ records: state.records.filter((record) => record.type !== "photo" || !out.has(record.id)) });
+  },
+  togglePresence(visitId: string, memberId: string) { void save({ records: togglePresence(state.records, visitId, memberId) }); },
 
   choose(memberId: string) { void save({ memberId, awards: [] }); },
   edit(editing: State["editing"]) { if (!editing) waiting = null; set({ editing }); },

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { speciesIn } from "@/lib/species";
 
-const LINKS = [{ href: "/", label: "Parks", of: /^\/($|parks)/ }, { href: "/life/yell", label: "Tree of life", of: /^\/life/ }, { href: "/badges", label: "Badges", of: /^\/badges/ }];
+const LINKS = [{ href: "/", label: "Parks", of: /^\/($|parks)/ }, { href: "/life/yell", label: "Tree of life", of: /^\/life/ }, { href: "/album", label: "Album", of: /^\/album/ }, { href: "/badges", label: "Badges", of: /^\/badges/ }];
 
 export function SiteNav() {
   const path = usePathname();

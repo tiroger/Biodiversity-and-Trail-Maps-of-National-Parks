@@ -8,7 +8,8 @@ type Member = RecordOf<"member">;
 type Visit = RecordOf<"visit">;
 type Sighting = RecordOf<"sighting">;
 type Wish = RecordOf<"wishlist_item">;
-export type JournalRecord = Member | Visit | Sighting | Wish;
+type Photo = RecordOf<"photo">;
+export type JournalRecord = Member | Visit | Sighting | Wish | Photo;
 
 /** What the badge rules need to know about one sighting. */
 export type Find = {
@@ -189,11 +190,17 @@ export function addVisit(records: JournalRecord[], visit: { member_id: string; p
 /** Takes one person off a visit. Refuses while they have finds there, because a find needs its visit. */
 export function removeVisit(records: JournalRecord[], visitId: string, memberId: string): JournalRecord[] {
   if (records.some((record) => record.type === "sighting" && record.visit_id === visitId && record.member_ids.includes(memberId))) return records;
-  return records.flatMap((record) => {
+  return withoutLostPhotos(records.flatMap((record) => {
     if (record.type !== "visit" || record.id !== visitId) return [record];
     const member_ids = record.member_ids.filter((id) => id !== memberId);
     return member_ids.length ? [{ ...record, member_ids }] : [];
-  });
+  }));
+}
+
+/** A photo leaves the album with its visit. Its copy is kept, so it can be suggested again. */
+export function withoutLostPhotos(records: JournalRecord[]): JournalRecord[] {
+  const visits = new Set(records.flatMap((record) => (record.type === "visit" ? [record.id] : [])));
+  return records.filter((record) => record.type !== "photo" || record.visit_id === null || visits.has(record.visit_id));
 }
 
 export function toggleWish(records: JournalRecord[], wish: { member_id: string; park_id: string }, newId: () => string): JournalRecord[] {
@@ -203,21 +210,27 @@ export function toggleWish(records: JournalRecord[], wish: { member_id: string; 
 
 /** Removes one person and everything that is theirs alone. */
 export function removeMember(records: JournalRecord[], memberId: string): JournalRecord[] {
-  return records.flatMap((record): JournalRecord[] => {
+  return withoutLostPhotos(records.flatMap((record): JournalRecord[] => {
+    if (record.type === "photo") return [record];
     if (record.type === "member") return record.id === memberId ? [] : [record];
     if (record.type === "wishlist_item") return record.member_id === memberId ? [] : [record];
     const member_ids = record.member_ids.filter((id) => id !== memberId);
     return member_ids.length ? [{ ...record, member_ids }] : [];
-  });
+  }));
 }
 
 const isDay = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+const isMoment = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
 const isText = (value: unknown, longest: number) => typeof value === "string" && value.length > 0 && value.length <= longest;
 const isIds = (value: unknown) => Array.isArray(value) && value.length > 0 && value.every((id) => isText(id, 80));
 
 function readable(record: any): record is JournalRecord {
   if (!isText(record?.id, 80)) return false;
   if (record.type === "member") return isText(record.nickname, 40) && isText(record.age_band, 20) && isText(record.picture, 20) && typeof record.read_aloud === "boolean";
+  if (record.type === "photo") {
+    return /^[0-9a-f]{24}$/.test(record.id) && isMoment(record.taken_at) && [record.width, record.height].every((side) => Number.isInteger(side) && side > 0)
+      && typeof record.favorite === "boolean" && [record.park_id, record.visit_id].every((id) => id === null || isText(id, 80)) && (record.caption === null || isText(record.caption, 300));
+  }
   if (!isText(record.park_id, 80)) return false;
   if (record.type === "wishlist_item") return isText(record.member_id, 80);
   if (!isIds(record.member_ids)) return false;

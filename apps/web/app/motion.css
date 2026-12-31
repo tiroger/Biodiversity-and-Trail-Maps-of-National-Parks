@@ -78,6 +78,17 @@
 
 /* A park's photo keeps its place in your mind as it moves from page to page. */
 ::view-transition { pointer-events: none; }
+/* Safari skips an animation that the page change before it also had. So each one has a twin, and they take turns. See NOTE_ARRIVALS. */
+:root { --fade-in: fade-in; --fade-out: fade-out; --words-come: words-come; --words-leave: words-leave; }
+:root[data-turn] { --fade-in: fade-in-2; --fade-out: fade-out-2; --words-come: words-come-2; --words-leave: words-leave-2; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-in-2 { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-out-2 { to { opacity: 0; } }
+@keyframes words-come { from { opacity: 0; transform: translateY(12px); } }
+@keyframes words-come-2 { from { opacity: 0; transform: translateY(12px); } }
+@keyframes words-leave { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes words-leave-2 { to { opacity: 0; transform: translateY(-10px); } }
 ::view-transition-group(.travel), ::view-transition-group(.travel-shade), ::view-transition-group(.travel-words) { animation-duration: .6s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
 /* The photo passes under the shade, the words and the links, as it lies on the page. */
 ::view-transition-group(.travel) { z-index: 1; }
@@ -91,28 +102,24 @@ header.site { view-transition-name: site-links; }
 /* The same words in the same letters, so only one of them has to be shown. */
 ::view-transition-old(.travel-words) { display: none; }
 ::view-transition-new(.travel-words) { animation: none; }
-[data-other-lines]::view-transition-old(.travel-words) { display: block; animation: fade-out .2s ease-out both; }
-[data-other-lines]::view-transition-new(.travel-words) { animation: fade-in .3s ease-out .15s both; }
-::view-transition-old(park-intro) { animation: words-leave .2s ease-out both; }
-::view-transition-new(words-shade) { animation: fade-in .4s ease-out .2s both; }
-@keyframes fade-in { from { opacity: 0; } }
-::view-transition-new(park-intro) { animation: words-come .5s var(--smooth) .32s both; }
-@keyframes words-come { from { opacity: 0; transform: translateY(12px); } }
-@keyframes words-leave { to { opacity: 0; transform: translateY(-10px); } }
+[data-other-lines]::view-transition-old(.travel-words) { display: block; animation: var(--fade-out) .2s ease-out both; }
+[data-other-lines]::view-transition-new(.travel-words) { animation: var(--fade-in) .3s ease-out .15s both; }
+::view-transition-old(park-intro) { animation: var(--words-leave) .2s ease-out both; }
+::view-transition-new(words-shade) { animation: var(--fade-in) .4s ease-out .2s both; }
+::view-transition-new(park-intro) { animation: var(--words-come) .5s var(--smooth) .32s both; }
 /* A small tile and a full screen have different shapes, so the photo is cropped on the way and never stretched. */
 ::view-transition-old(.travel), ::view-transition-new(.travel) { width: 100%; height: 100%; object-fit: cover; overflow: clip; mix-blend-mode: normal; }
 /* Both are the same photo, cropped to different shapes. Fading one into the other would show everything twice, so the one with more to see is shown all the way. */
 ::view-transition-new(.travel) { animation: none; }
-::view-transition-old(.travel) { z-index: 1; animation: fade-out .15s linear .45s both; }
+::view-transition-old(.travel) { z-index: 1; animation: var(--fade-out) .15s linear .45s both; }
 ::view-transition-old(.widens) { display: none; }
-@keyframes fade-out { to { opacity: 0; } }
 /* From page to page. */
 /* One leaves before the other comes, so their words never lie on top of each other. */
-::view-transition-old(.page) { animation: fade-out .13s ease-in both; }
-::view-transition-new(.page) { animation: fade-in .3s ease-out .11s both; }
+::view-transition-old(.page) { animation: var(--fade-out) .13s ease-in both; }
+::view-transition-new(.page) { animation: var(--fade-in) .3s ease-out .11s both; }
 @media (max-width: 64rem) {
   /* Here the photo starts as a small tile that shows more of its sides, so one crop does fade into the other. */
-  ::view-transition-old(.widens) { display: block; animation: fade-out .3s ease-out both; }
+  ::view-transition-old(.widens) { display: block; animation: var(--fade-out) .3s ease-out both; }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }

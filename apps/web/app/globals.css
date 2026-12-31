@@ -65,12 +65,15 @@ header.site nav { display: flex; gap: 1.5rem; }
 header.site nav a { padding: .65rem 0; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 calc(100% - .45rem) / 0 2px no-repeat; transition: background-size var(--fast) var(--smooth); }
 header.site nav a:is(:hover, [aria-current="page"]) { background-size: 100% 2px; }
 #explorers { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-left: auto; }
+/* The space it had last time, until the explorers are known. */
+[data-row] #explorers { min-width: var(--row-wide); min-height: var(--row-tall); visibility: hidden; }
 #explorers .who { display: flex; align-items: center; gap: .55rem; min-height: 2.75rem; padding: 0 .8rem 0 0; border: 0; background: none; cursor: pointer; }
 #explorers .who:is(:hover, [aria-pressed="true"]) { background: var(--ink); color: var(--ground); }
 header.site .quiet { border-color: transparent; background: none; }
 header.site .quiet:hover { background: var(--ink); color: var(--ground); }
 /* On a photo that fills the screen, the links lie on top of it. */
 body:has(.over) header.site { position: absolute; inset: 0 0 auto; }
+@media (min-width: 64.01rem) { body:has(.over-wide) header.site { position: absolute; inset: 0 0 auto; } }
 .page { display: grid; justify-items: start; gap: 1rem; padding: 1.5rem var(--edge) var(--gap); }
 footer.site { display: grid; gap: 1rem; padding: 2rem var(--edge); color: var(--ink-soft); }
 footer.site p { max-width: 90ch; }
@@ -204,8 +207,8 @@ dialog h2 { font: 800 2.25rem/1 var(--sign); letter-spacing: -.03em; overflow-wr
 @media (max-width: 48rem) {
   :root { --links: 5.75rem; }
   header.site { gap: 0; }
-  header.site .quiet { padding-inline: .6rem; }
-  header.site > .quiet { margin-right: -.6rem; }
-  header.site nav { order: 1; flex: 1 1 60%; }
+  header.site .quiet { padding-inline: .5rem; }
+  header.site > .quiet { margin-right: -.5rem; }
+  header.site nav { order: 1; flex: 1 1 auto; gap: .9rem; white-space: nowrap; }
   header.site > .quiet { order: 2; }
 }

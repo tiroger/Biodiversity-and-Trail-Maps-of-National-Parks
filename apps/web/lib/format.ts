@@ -18,6 +18,21 @@ export function area(acres: number): string {
 
 const long = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 export const dayName = (day: string) => long.format(new Date(`${day}T00:00:00Z`));
+const monthDay = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+/** "April 3 to 5, 2025", or one day if the visit was that short. */
+export function daysName(from: string, to: string): string {
+  if (from === to) return dayName(from);
+  if (from.slice(0, 4) !== to.slice(0, 4)) return `${dayName(from)} to ${dayName(to)}`;
+  const end = from.slice(0, 7) === to.slice(0, 7) ? String(Number(to.slice(8))) : monthDay.format(new Date(`${to}T00:00:00Z`));
+  return `${monthDay.format(new Date(`${from}T00:00:00Z`))} to ${end}, ${to.slice(0, 4)}`;
+}
+const written = (style: Intl.DateTimeFormatOptions) => { const format = new Intl.DateTimeFormat("en-US", { ...style, timeZone: "UTC" }); return (moment: string) => format.format(new Date(`${moment.slice(0, 10)}T${moment.slice(11) || "00:00:00"}Z`)); };
+/** These read a day or a moment as it was on the clock there. */
+export const weekday = written({ weekday: "long", month: "long", day: "numeric" });
+export const monthName = written({ month: "long", year: "numeric" });
+export const clockName = written({ weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
 /** A moment, in the visitor's own time: "today at 2:15 PM". */
 export function momentName(moment: string): string {
   const then = new Date(moment);

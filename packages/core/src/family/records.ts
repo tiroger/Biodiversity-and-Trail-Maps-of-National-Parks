@@ -74,16 +74,25 @@ export const Sighting = z.object({
   label: z.string().min(1).max(200),
 });
 
+/** The ID of a family photo. Its copies are files named after it, so nothing else may be in one. */
+export const PhotoId = z.string().regex(/^[0-9a-f]{24}$/);
+/**
+ * A photo in the family's album. The picture is kept apart from the journal, in
+ * copies without the place, the camera or anything else a photo file can say.
+ */
 export const Photo = z.object({
   type: z.literal("photo"),
-  id,
-  s3_key: z.string().min(1),
+  id: PhotoId,
+  /** Null for a photo from outside the parks, such as a campground elsewhere. */
   park_id: id.nullable(),
   visit_id: id.nullable(),
-  taken_on: day.nullable(),
-  caption: text.nullable(),
-  /** Photos are published only after their embedded location is removed. */
-  location_removed: z.boolean(),
+  /** By the clock where it was taken. */
+  taken_at: z.iso.datetime({ local: true }),
+  width: z.int().positive(),
+  height: z.int().positive(),
+  /** Marked as a favourite where it came from, so it is the first choice for a cover. */
+  favorite: z.boolean(),
+  caption: z.string().max(300).nullable(),
 });
 
 export const JournalEntry = z.object({
@@ -149,8 +158,8 @@ export const FamilyRecord = z.discriminatedUnion("type", [
 ]);
 export type FamilyRecord = z.infer<typeof FamilyRecord>;
 /** The records a browser keeps a copy of. The home position and Claude's drafts are not among them. */
-export const SharedRecord = z.discriminatedUnion("type", [Member, Visit, Sighting, WishlistItem]);
-export const SHARED_TYPES = ["member", "visit", "sighting", "wishlist_item"] as const;
+export const SharedRecord = z.discriminatedUnion("type", [Member, Visit, Sighting, WishlistItem, Photo]);
+export const SHARED_TYPES = ["member", "visit", "sighting", "wishlist_item", "photo"] as const;
 
 export type RecordOf<T extends FamilyRecord["type"]> = Extract<FamilyRecord, { type: T }>;
 

@@ -13,6 +13,8 @@
     "dev": "npm run dev -w web",
     "deploy": "node apps/web/scripts/deploy.ts",
     "start:home": "npm run start:home -w web",
+    "photos": "tools/photo-helper/run.sh",
+    "photos:check": "node tools/photo-helper/check.mjs",
     "build": "npm run build:facts && npm run build -w web",
     "sync:nps": "npm run sync:nps -w @parks/core",
     "sync:species": "npm run sync:species -w @parks/core --",
