@@ -117,6 +117,10 @@ header.site { view-transition-name: site-links; }
 /* One leaves before the other comes, so their words never lie on top of each other. */
 ::view-transition-old(.page) { animation: var(--fade-out) .13s ease-in both; }
 ::view-transition-new(.page) { animation: var(--fade-in) .3s ease-out .11s both; }
+/* Back from a visit: its page fades away over the map, which is there at once. */
+::view-transition-group(.lifts) { z-index: 1; }
+::view-transition-old(.lifts) { animation: var(--fade-out) .15s ease-out both; }
+::view-transition-new(.beneath) { animation: none; }
 @media (max-width: 64rem) {
   /* Here the photo starts as a small tile that shows more of its sides, so one crop does fade into the other. */
   ::view-transition-old(.widens) { display: block; animation: var(--fade-out) .3s ease-out both; }

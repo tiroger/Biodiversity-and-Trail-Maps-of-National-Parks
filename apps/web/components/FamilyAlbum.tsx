@@ -26,6 +26,19 @@ function Address({ onChange }: { onChange: (key: string | null) => void }) {
   return null;
 }
 
+/** Cuts a visit down to what is on the screen, in the same place. The browser fades a page as one picture, and a whole visit is a very tall one. */
+function trim() {
+  const page = document.querySelector<HTMLElement>(".visit");
+  const box = page?.parentElement;
+  if (!page || !box) return;
+  // Words that are out of sight would otherwise travel through the picture on their way to the next page's.
+  for (const part of page.querySelectorAll<HTMLElement>(".cover-words, .cover-shade")) if (part.getBoundingClientRect().bottom <= 0) part.style.viewTransitionName = "none";
+  const { top, bottom } = box.getBoundingClientRect();
+  Object.assign(page.style, { position: "relative", top: `${-scrollY}px` });
+  Object.assign(box.style, { height: `${Math.min(innerHeight, bottom) - top - scrollY}px`, overflow: "clip" });
+  scrollTo({ top: 0, behavior: "instant" });
+}
+
 export function FamilyAlbum({ parks, land, insets, example }: Props) {
   const { records, members, account } = useJournal();
   const { photos: loose, status } = useAlbum();
@@ -63,8 +76,10 @@ export function FamilyAlbum({ parks, land, insets, example }: Props) {
   // React shows no movement for a change made by the Back button itself, so each change waits one moment.
   const follow = useCallback((key: string | null) => {
     if (!started.current) { started.current = true; setOpen(key); return; }
-    setTimeout(() => startTransition(() => setOpen(key)));
+    setTimeout(() => { trim(); startTransition(() => setOpen(key)); });
   }, []);
+  // Otherwise the browser's Back button first jumps to the top of the visit, and only then does its photo leave.
+  useEffect(() => { history.scrollRestoration = "manual"; return () => { history.scrollRestoration = "auto"; }; }, []);
   // The page's place is set while the browser holds the old picture, so nobody sees it jump.
   useLayoutEffect(() => { scrollTo({ top: open ? 0 : mapAt.current, behavior: "instant" }); }, [open]);
   useEffect(() => { if (!open) return; const later = setTimeout(() => setAdded(null), 0); return () => clearTimeout(later); }, [open]);
@@ -96,10 +111,12 @@ export function FamilyAlbum({ parks, land, insets, example }: Props) {
   const at = chapters.findIndex((chapter) => chapter.key === open);
   const chapter = chapters[at] ?? (!visiting && held?.key === open ? held : null);
   const next = chapter && chapters.length > 1 ? chapters[(at + 1) % chapters.length]! : null;
+  /** Going back, the visit is lifted off the map, which lies there already. A whole map that fades in is too much for a phone. */
+  const goesOn = way.place === "next" && way.from === open;
   return (
     <>
       <Suspense><Address onChange={follow} /></Suspense>
-      <ViewTransition key={chapter ? open : "map"} enter="page" exit="page" default="none">
+      <ViewTransition key={chapter ? open : "map"} enter={chapter ? "page" : "beneath"} exit={chapter && !goesOn ? "lifts" : "page"} default="none">
         <div>
           {chapter
             ? <VisitAlbum chapter={chapter} members={members} records={records} next={next === chapter ? null : next} way={way} onShow={show} onClose={close} onAdd={add} onTakeOut={takeOut} />

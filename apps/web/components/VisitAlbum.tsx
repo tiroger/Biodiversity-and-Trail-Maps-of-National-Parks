@@ -3,7 +3,7 @@
 import { byDay, type LoosePhoto } from "@parks/core/album";
 import type { JournalRecord } from "@parks/core/journal";
 import Link from "next/link";
-import { type CSSProperties, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { type CSSProperties, startTransition, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
 import { type AlbumPhoto, picture, pictureAhead } from "@/lib/album";
 import { clockName, count, daysName, monthName, weekday } from "@/lib/format";
@@ -50,9 +50,17 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
   // Readers of the page hear where they are, and the keyboard starts here.
   useEffect(() => title.current?.focus({ preventScroll: true }), []);
 
-  // The first photos come with the page. The rest follow once the cover has landed, so a big visit opens as smoothly as a small one.
-  const [all, setAll] = useState(photos.length <= FIRST);
-  useEffect(() => { const later = setTimeout(() => setAll(true), 750); return () => clearTimeout(later); }, []);
+  // The first photos come with the page. The rest follow a few at a time once the cover has landed, so a big visit opens as smoothly as a small one.
+  const [shown, setShown] = useState(FIRST);
+  useEffect(() => {
+    if (shown >= photos.length) return;
+    const later = setTimeout(() => startTransition(() => setShown(shown + FIRST)), shown === FIRST ? 750 : 50);
+    return () => clearTimeout(later);
+  }, [shown, photos.length]);
+  // The photo that travels is the one already on the screen. The large one is unpacked aside and covers it after the landing.
+  const [landed, setLanded] = useState(false);
+  useEffect(() => { const later = setTimeout(() => setLanded(true), 700); return () => clearTimeout(later); }, []);
+  useEffect(() => pictureAhead(cover), [cover]);
   const nextCover = next?.cover;
   useEffect(() => { if (!nextCover) return; const later = setTimeout(() => pictureAhead(nextCover), 2500); return () => clearTimeout(later); }, [nextCover]);
 
@@ -70,7 +78,10 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
       <Tone color={park.color} />
       <header className="cover over" style={shade(park.color)}>
         <ViewTransition name={leaving ? undefined : "album-cover"} share="travel widens" default="none">
-          <img src={picture(cover, "large")} alt="" fetchPriority="high" style={{ backgroundImage: `url(${JSON.stringify(picture(cover, "small"))})` }} />
+          <div className="cover-photo">
+            <img src={picture(cover, "small")} alt="" fetchPriority="high" />
+            {landed && <img className="covering" src={picture(cover, "large")} alt="" onLoad={({ currentTarget: photo }) => { const show = () => photo.classList.add("in"); photo.decode().then(show, show); }} />}
+          </div>
         </ViewTransition>
         <div className="cover-shade" />
         <div className="cover-words">
@@ -101,7 +112,7 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
             <Rows photos={own}>
               {(photo) => {
                 const [i, taken] = [order.get(photo.id)!, clockName(photo.taken_at)];
-                if (!all && i >= FIRST) return null;
+                if (i >= shown) return null;
                 return (
                   <>
                     <button type="button" className="photo-button" aria-haspopup="dialog" title="See it full screen" onClick={(event) => openPhotos(shots, i, event.currentTarget.querySelector("img"))}>
