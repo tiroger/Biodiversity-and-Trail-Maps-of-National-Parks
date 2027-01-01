@@ -9,4 +9,4 @@
 
 Sequoia (`sequ`) and Kings Canyon (`kica`) are two parks that share the NPS API code `seki`.
 
-Species lists are downloaded from [NPSpecies](https://irma.nps.gov/NPSpecies/) by `npm run sync:species`. NPS publishes an empty list for `jeff`. `resources/species.csv`, compiled by the original project team in 2019, is no longer used here.
+Species lists are downloaded from [NPSpecies](https://irma.nps.gov/NPSpecies/) by `npm run sync:species`. NPS publishes an empty list for `jeff`.

@@ -54,7 +54,7 @@ A grown-up signs in once on each device with a code. Children have profiles in t
 - `lib/server/family.ts` says what a place for accounts must do. `at-home.ts` and `aws.ts` each do it. The sign-in tickets are in cookies that page scripts cannot read.
 - "Sign out everywhere" is for a lost phone or tablet. The lost device can keep showing its copy until it is next online.
 - Back up `data/family/home.sqlite` if the family uses the site at home. A copy of the journal has nicknames in it: never commit one.
-- Two addresses are two different places to a browser, so finds made in the prototype have to be moved with "Keep a copy" and "Load a copy". Explorers with the same nickname are joined together.
+- Two addresses are two different places to a browser, so finds made at one have to be moved to the other with "Keep a copy" and "Load a copy". Explorers with the same nickname are joined together.
 
 ## The family's album
 
