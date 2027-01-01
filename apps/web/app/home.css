@@ -35,7 +35,6 @@
 .as-map .spot.been { z-index: 1; }
 .as-map .spot:is(.chosen, .lit, :hover) { z-index: 2; }
 .as-map .spot:focus-visible { z-index: 3; }
-.key.crumb { width: .5rem; height: .5rem; border: 0; margin-left: 1rem; background: var(--sun); box-shadow: .8rem 0 var(--sun); margin-right: .8rem; }
 .key.want { border: 4px dashed var(--want); margin-left: 1rem; }
 
 /* Before a park is chosen, its side holds a few ways in. The chosen park's photo grows out of one of them, or out of the map. */

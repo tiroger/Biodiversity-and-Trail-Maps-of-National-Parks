@@ -34,9 +34,9 @@ type Props = {
   activities: { id: string; label: string }[];
 };
 
-const SHAPES: { id: Shape; label: string; note?: string }[] = [
-  { id: "map", label: "On the map", note: "Tap a park. Where they are close together, they have moved aside a little." },
-  { id: "size", label: "By size", note: "The bigger the photo, the bigger the park. The smallest are drawn a little too large." },
+const SHAPES: { id: Shape; label: string }[] = [
+  { id: "map", label: "On the map" },
+  { id: "size", label: "By size" },
   { id: "age", label: "By age" },
 ];
 const idOf = (park: HomePark) => park.id;
@@ -219,11 +219,9 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
               })}
             </div>
           </div>
-          <p className="soft note" style={{ minHeight: "1lh" }}>{SHAPES.find((entry) => entry.id === shape)!.note}</p>
           {(marks.been.size > 0 || marks.want.size > 0) && (
             <p className="legend">
               <span className="key been" /> {person ? `${person.nickname} has` : "You have"} been to {marks.been.size} of 64
-              {way && <><span className="key crumb" /> in the order of the visits</>}
               <span className="key want" /> {marks.want.size} on the wishlist
             </p>
           )}

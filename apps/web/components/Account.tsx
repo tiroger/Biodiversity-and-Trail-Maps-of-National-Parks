@@ -63,7 +63,7 @@ function SignIn({ close }: { close: () => void }) {
     return (
       <form className="stack" onSubmit={(event) => run(event, askForCode)}>
         <h2 id="account-title">Family sign-in</h2>
-        <p>See one journal on every phone and tablet. A grown-up signs in once on each device. Children never need an account.</p>
+        <p>One journal on all your devices. A grown-up signs in once on each.</p>
         {unsent.length > 0 && <p>{changes(unsent.length)} on this device will be sent after you sign in.</p>}
         <label className="field">A grown-up&rsquo;s email
           <input type="email" name="email" required maxLength={200} autoComplete="email" value={email} onChange={(event) => setEmail(event.currentTarget.value)} />

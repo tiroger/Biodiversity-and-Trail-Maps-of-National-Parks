@@ -87,7 +87,7 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
         <div className="cover-words">
           <button type="button" className="quiet back" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19" /></svg>All visits</button>
           <h1 ref={title} tabIndex={-1} className="title">{waiting && visit ? `More from ${park.name}` : park.name}</h1>
-          <p className="lead">{example && "Example visit. "}{daysName(chapter.start_on, chapter.end_on)}. {count(photos.length, "photo")}.</p>
+          <p className="lead">{daysName(chapter.start_on, chapter.end_on)}. {count(photos.length, "photo")}.</p>
           {choosing ? (
             <div className="who-was" role="group" aria-label="Who was there?">
               <p>Who was there?</p>
@@ -129,7 +129,7 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
 
       {choosing ? (
         <div className="choose-bar" role="group" aria-label="Your choice">
-          <p><strong key={kept} className="number">{kept}</strong> of {count(photos.length, "photo")}. <span>{out.size ? "This site deletes the ones you leave out. Your own photo library keeps them." : "Tap a tick to leave a photo out."}</span></p>
+          <p><strong key={kept} className="number">{kept}</strong> of {count(photos.length, "photo")}. <span>{out.size ? "The rest are deleted here, but not from your photo library." : "Tap a tick to leave a photo out."}</span></p>
           {!waiting && <button type="button" className="quiet" onClick={() => { setOut(NOBODY); setChanging(false); }}>Cancel</button>}
           {waiting && !members.length ? <button type="button" className="sun" onClick={() => journal.edit("new")}>Say who was there</button>
             : <button type="button" className="sun" disabled={!there.length || (waiting && !kept)} onClick={done}>{waiting ? "Add to the album" : "Done"}</button>}
