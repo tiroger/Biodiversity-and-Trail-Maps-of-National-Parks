@@ -64,7 +64,7 @@ npm run photos              # copies new park photos; add "-- --count" to only c
 npm run photos:check        # tests the copying on made-up pictures
 ```
 
-macOS asks for permission the first time, and again after a change to `tools/photo-helper`. The site then suggests each visit, and nothing joins the album until someone confirms it and says who was there.
+macOS asks for permission the first time, and again after a change to `tools/photo-helper`. A park with photos counts as visited at once, and joins the breadcrumb trail on both maps. The site also suggests each visit, and no photo joins the album until someone confirms it and says who was there.
 
 - **The copies hold no place, date or camera details.** They are drawn again, and every part of the file that could hold such details is dropped. The helper has no network code, but Photos itself may fetch an original from iCloud.
 - A photo counts when it was taken inside a park, or within 5 km of one around a day the family was inside it. Videos and screenshots are skipped.

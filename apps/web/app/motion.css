@@ -52,6 +52,9 @@
   .fresh { display: inline-block; animation: fresh var(--fast) ease-out backwards; }
   @keyframes fresh { from { opacity: .25; } }
 
+  .walking .walk { animation: walk 2.2s cubic-bezier(.4, 0, .4, 1) .9s backwards; }
+  @keyframes walk { from { stroke-dashoffset: 1; } }
+
   .covering { opacity: 0; transition: opacity var(--slow) ease-out; }
   .covering.in { opacity: 1; }
   .tip { animation: fresh var(--quick) ease-out; }

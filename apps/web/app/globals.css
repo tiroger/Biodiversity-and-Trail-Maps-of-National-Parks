@@ -108,6 +108,12 @@ option { color: #111; background: #fff; }
 .no-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 1; background: var(--raised); color: var(--c); --hole: var(--raised); }
 .no-photo svg { width: 45%; }
 
+/* Breadcrumbs from park to park. Each crumb has an edge, so it shows on a photo too. */
+.trail path { fill: none; }
+.crumbs { stroke: var(--sun); stroke-width: 6; stroke-dasharray: 6 9; }
+.crumb-edge { stroke: var(--ground); stroke-width: 10; stroke-dasharray: 10 5; stroke-dashoffset: 2; }
+.walk { stroke: #fff; stroke-width: 14; stroke-dasharray: 1; }
+
 /* A photo that is still loading waits out of sight, over its own colour. */
 [data-arrivals] .arrives:not([data-here]) { opacity: 0; }
 /* While it is off the screen, the browser does not have to recolour it with the rest of the page. */

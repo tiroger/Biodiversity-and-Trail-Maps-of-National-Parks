@@ -4,7 +4,7 @@ import type { BadgeProgress, Find, JournalRecord } from "@parks/core/journal";
 import {
   addSighting, addVisit, badgeProgress, parkMarks, readJournal, removeMember, removeSighting, removeVisit, toggleWish,
 } from "@parks/core/journal";
-import { addPhotos, type LoosePhoto, type Suggestion, togglePresence } from "@parks/core/album";
+import { addPhotos, daysInParks, type LoosePhoto, type ParkDay, type Stop, stopsOf, type Suggestion, togglePresence } from "@parks/core/album";
 import { addChanges, type Change, changesBetween, dropSent, joinJournals, sameRecords, withUnsent } from "@parks/core/sync";
 import { useSyncExternalStore } from "react";
 
@@ -22,6 +22,8 @@ import { speciesIn } from "./species";
  */
 const OWN = "park-journal";
 const FAMILY = "park-family-journal";
+/** The days the family took photos in a park, so the map knows at once, and with no signal. */
+const DAYS = "park-photo-days";
 export type Member = Extract<JournalRecord, { type: "member" }>;
 export type Sighting = Extract<JournalRecord, { type: "sighting" }>;
 export type Visit = Extract<JournalRecord, { type: "visit" }>;
@@ -41,11 +43,15 @@ type State = {
   unsent: Change[];
   /** What the server last said: no accounts on this site, signed out, or signed in. */
   account: "unknown" | "off" | "out" | "in";
+  /** The server gave no answer the last time it was asked. */
+  silent: boolean;
+  /** From the album: where the family took photos, and when. */
+  photoDays: ParkDay[];
   /** Whether the sign-in window is open. */
   signing: boolean;
 };
 
-const EMPTY: State = { records: [], memberId: null, badges: badgeProgress([]), awards: [], editing: null, note: "", shared: false, unsent: [], account: "unknown", signing: false };
+const EMPTY: State = { records: [], memberId: null, badges: badgeProgress([]), awards: [], editing: null, note: "", shared: false, unsent: [], account: "unknown", silent: false, photoDays: [], signing: false };
 let state = EMPTY;
 let waiting: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -62,15 +68,20 @@ const sightingsOf = (current: State) => current.records.filter((record): record 
 /** The chosen explorer, if they are still in the journal. */
 const present = (records: JournalRecord[], memberId?: string | null) => (members(records).find((member) => member.id === memberId) ?? members(records)[0])?.id ?? null;
 
+function readDays(): ParkDay[] {
+  try { return JSON.parse(localStorage.getItem(DAYS) ?? "[]") as ParkDay[]; } catch { return []; }
+}
+
 function restore(): Partial<State> {
   try {
     const family = localStorage.getItem(FAMILY);
     const saved = family ?? localStorage.getItem(OWN);
     const shared = family !== null;
-    if (!saved) return { records: [], memberId: null, shared, unsent: [] };
+    const photoDays = shared ? readDays() : [];
+    if (!saved) return { records: [], memberId: null, shared, unsent: [], photoDays };
     const { records } = readJournal(saved);
     const { member_id, unsent = [] } = JSON.parse(saved) as { member_id?: string; unsent?: Change[] };
-    return { records, memberId: present(records, member_id), shared, unsent };
+    return { records, memberId: present(records, member_id), shared, unsent, photoDays };
   } catch {
     return { note: "The saved journal could not be read. If you have a copy, load it on the badges page." };
   }
@@ -125,6 +136,7 @@ let departures = 0;
 function leave(note: string) {
   departures++;
   localStorage.removeItem(FAMILY);
+  localStorage.removeItem(DAYS);
   set({ ...restore(), account: "out", awards: [], editing: null, badges: badgeProgress([]), note });
   void count();
 }
@@ -149,7 +161,9 @@ async function exchange() {
     store();
   }
   const { body } = await ask<Reply>("journal", "GET");
-  if (!body?.account || departures !== before) return;
+  if (departures !== before) return;
+  if (state.silent !== !body?.account) set({ silent: !body?.account });
+  if (!body?.account) return;
   if (body.account !== "in" || !body.records) return body.account === "out" ? signedOut() : set({ account: body.account });
   // Signed in from another tab, or the browser lost its copy.
   const starting = !state.shared;
@@ -220,6 +234,14 @@ export const journal = {
     void save({ records });
     return visitId;
   },
+  /** The album has a new list of photos. A park with photos is a park the family has been to. */
+  tookPhotos(photos: LoosePhoto[]) {
+    const photoDays = daysInParks(photos);
+    const kept = JSON.stringify(photoDays);
+    if (!state.shared || kept === JSON.stringify(state.photoDays)) return;
+    set({ photoDays });
+    try { localStorage.setItem(DAYS, kept); } catch { /* It is fetched again next time. */ }
+  },
   takeOut(photoIds: string[]) {
     const out = new Set(photoIds);
     void save({ records: state.records.filter((record) => record.type !== "photo" || !out.has(record.id)) });
@@ -282,7 +304,7 @@ if (typeof window !== "undefined") {
   void count();
   // Another tab may have saved something.
   addEventListener("storage", (event) => { 
-    if (event.key !== OWN && event.key !== FAMILY) return;
+    if (event.key !== OWN && event.key !== FAMILY && event.key !== DAYS) return;
     if (event.key === FAMILY && event.newValue === null) departures++;
     set(restore());
     void count();
@@ -296,14 +318,25 @@ if (typeof window !== "undefined") {
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
+/** Worked out again only when something it is made from has changed. */
+let places: { from: State; stops: Stop[]; trail: Stop[]; marks: ReturnType<typeof parkMarks> } | undefined;
+function placesOf(current: State) {
+  const { records, photoDays, memberId } = current;
+  if (places && places.from.records === records && places.from.photoDays === photoDays && places.from.memberId === memberId) return places;
+  const stops = stopsOf(records, photoDays, memberId);
+  return (places = { from: current, stops, trail: stopsOf(records, photoDays, null), marks: parkMarks(records, memberId, stops) });
+}
+
 export function useJournal() {
   const current = useSyncExternalStore(subscribe, () => state, () => EMPTY);
+  const { stops, trail, marks } = placesOf(current);
   const all = members(current.records);
   return {
     ...current, members: all,
     person: all.find((member) => member.id === current.memberId) ?? null,
     sightings: sightingsOf(current),
     visits: current.records.filter((record): record is Visit => record.type === "visit" && record.member_ids.includes(current.memberId!)),
-    marks: parkMarks(current.records, current.memberId),
+    /** Where the current explorer has been, from the first time to the last. `trail` is where anyone in the family has. */
+    stops, trail, marks,
   };
 }

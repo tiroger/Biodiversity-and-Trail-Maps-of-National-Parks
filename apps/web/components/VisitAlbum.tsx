@@ -86,7 +86,7 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
         <div className="cover-shade" />
         <div className="cover-words">
           <button type="button" className="quiet back" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19" /></svg>All visits</button>
-          <h1 ref={title} tabIndex={-1} className="title">{!waiting ? park.name : visit ? `More from ${park.name}` : `Were you at ${park.name}?`}</h1>
+          <h1 ref={title} tabIndex={-1} className="title">{waiting && visit ? `More from ${park.name}` : park.name}</h1>
           <p className="lead">{example && "Example visit. "}{daysName(chapter.start_on, chapter.end_on)}. {count(photos.length, "photo")}.</p>
           {choosing ? (
             <div className="who-was" role="group" aria-label="Who was there?">

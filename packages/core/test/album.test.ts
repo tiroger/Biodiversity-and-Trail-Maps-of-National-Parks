@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addPhotos, byDay, coverOf, type LoosePhoto, photosOf, suggestVisits, togglePresence } from "../src/family/album.ts";
+import { addPhotos, byDay, coverOf, daysInParks, type LoosePhoto, photosOf, stopsOf, suggestVisits, togglePresence } from "../src/family/album.ts";
 import { addSighting, addVisit, type JournalRecord, readJournal, removeMember, removeVisit } from "../src/family/journal.ts";
 import { FamilyRecord } from "../src/family/records.ts";
 import { joinJournals } from "../src/family/sync.ts";
@@ -34,6 +34,31 @@ describe("suggested visits", () => {
     expect(records.map((record) => FamilyRecord.parse(record))).toEqual(records);
     expect(photosOf(records, visitId).map(({ id }) => id)).toEqual(loose.map(({ id }) => id));
     expect(suggestVisits(loose, records)).toEqual([]);
+  });
+});
+
+describe("where the family has been", () => {
+  const loose = [
+    photo(4, "2025-06-01T09:00:00", { park_id: "jotr" }), photo(1, "2025-04-03T09:00:00"), photo(2, "2025-04-03T12:00:00"), photo(3, "2025-04-05T10:00:00"),
+    photo(5, "2025-08-01T10:00:00"), photo(6, "2025-07-01T10:00:00", { park_id: null }),
+  ];
+  const short = (records: JournalRecord[], photos: LoosePhoto[], who: string | null = null) => stopsOf(records, daysInParks(photos), who).map(({ park_id, start_on, end_on, visit }) => [park_id, start_on, end_on, visit !== null]);
+  const fromPhotos = [["pinn", "2025-04-03", "2025-04-05", false], ["jotr", "2025-06-01", "2025-06-01", false], ["pinn", "2025-08-01", "2025-08-01", false]];
+  it("knows it from the photos alone, in order, for everyone", () => {
+    expect(short([], loose)).toEqual(fromPhotos);
+    expect(short([], loose, "m1")).toEqual(fromPhotos);
+  });
+  it("opens the same photos as the album does", () => {
+    expect(stopsOf([], daysInParks(loose), null).map(({ key }) => key)).toEqual(suggestVisits(loose, []).toReversed().map(({ key }) => key));
+  });
+  it("lets a visit in the journal say who was there, and counts it once", () => {
+    const { records } = addPhotos([], { ...suggestVisits(loose, []).at(-1)!, member_ids: ["m1"] }, newId);
+    expect(short(records, loose, "m1")).toEqual([["pinn", "2025-04-03", "2025-04-05", true], ...fromPhotos.slice(1)]);
+    expect(short(records, loose, "m2")).toEqual(fromPhotos.slice(1));
+    expect(short(records, loose)).toHaveLength(3);
+  });
+  it("forgets a park when its photos are left out", () => {
+    expect(short([], loose.filter(({ park_id }) => park_id !== "jotr")).map(([park]) => park)).toEqual(["pinn", "pinn"]);
   });
 });
 
