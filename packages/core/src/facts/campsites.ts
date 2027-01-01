@@ -81,7 +81,7 @@ export function kindOfSite(type: string, use: string): SiteKind | null {
 /** Some sites say in their name what nothing else says: bears are about and no tent is allowed, or the other way round. */
 export function readName(name: string, kind: SiteKind): { name: string; kind: SiteKind; ours: boolean } {
   return {
-    name: name.replace(/^.+ site #0*(?=\d)/i, "").replace(/\s*\((hard.sided only|tents only|admin|accessible site)\)$/i, ""),
+    name: name.replace(/^(?!.*group).+ site #?0*(?=\d)/i, "").replace(/\s*\((hard.sided only|tents only|admin|accessible site)\)$/i, ""),
     kind: /hard.sided/i.test(name) ? "rv" : /tents only/i.test(name) ? "tent" : kind,
     // Kept for the park's own people.
     ours: !/\(admin\)/i.test(name),

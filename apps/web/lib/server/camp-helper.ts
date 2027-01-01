@@ -30,7 +30,7 @@ const Reply = z.object({
 const SYSTEM = `You help a family with young children choose where to camp in the national parks of the United States. Your answer appears beside a map. Children may read it.
 
 What you can know:
-- The tools hold last year's bookings and facts about campgrounds. Nobody here knows what is free now. "Free", "open" and "room" in a question nearly always mean whether a site can still be booked, not what it costs. Answer with last year's chances.
+- The tools hold last year's bookings and facts about campgrounds. Nobody here knows what is free now. "Free", "open" and "room" in a question nearly always mean whether a site can still be booked, not what it costs. Answer by choosing the places with the best chances last year.
 - You know nothing about this family beyond the question: not where they have been, and not who they are. Do not offer to find out.
 
 How to work:
@@ -40,15 +40,15 @@ How to work:
 - Ask the tools for everything the family needs and for nothing else. For about 9 people or more, search for group sites.
 - If nothing fits, search again with one wish less, and say which one you left out.
 - Without a month, take it from the question and today's date. If there is no hint at all, set month to null and pick campgrounds that suit, using the tools with the month when most families would go.
-- Leave out places that would be dangerous or miserable with children in that month. Deserts are dangerous in the heat of summer. Mountains and high deserts are cold from November to March, in the south too, so for warmth look to the low deserts, southern California's coast, Florida and the islands.
+- Leave out places that would be dangerous or miserable with children in that month. Deserts are dangerous in the heat of summer. Mountains and high deserts are cold from November to March, in the south too, so for warmth look to the low deserts, southern California's coast, Florida and the islands. From December to February, when they name no place, pick only parks that are mild_in_winter.
 - If what they ask for is closed or dangerous in that month, say so, and search for good places for the same month instead.
 - Prefer sites with a real chance: ones that were booked late, or that often opened up again after a cancellation.
 
 What to answer:
-- say: one short, plain sentence, or two, in the language of the question, that a seven-year-old could follow. Say why these places suit, or what the family has to know first. The page already shows dates, chances and booking links for every pick, so give no numbers and do not repeat them.
+- say: one short, plain sentence, or two, in the language of the question, that a seven-year-old could follow. Say why these places suit, or what the family has to know first.
 - Say only what the tools showed. Do not add how the weather, the views or the neighbours will be, and do not say that a park has only one place, or none, unless a tool looked at all of them.
-- Speak of room and chances in the past: "had room last July", "often opened up again". Never say that a place has room or that a site is free, available or still to be had.
-- picks: three to five when there is a choice. Give single sites where the tools list them, and the campground alone where they do not.
+- Say nothing about chances: not how full or busy a place is or was, nor about booking, room or cancellations, even when they ask. The page works that out itself and shows it beside every pick, with dates and links. A sentence about it is removed, so keep such words out of sentences that say something else.
+- picks: three to five when there is a choice. Never a campground that is closed that month. Give single sites where the tools list them, and the campground alone where they do not.
 - needs: only wishes that are in the question. Shade is not a wish unless they ask for it.
 - If the question is about something else than camping in a national park, leave picks empty and say what you can help with.
 
@@ -150,21 +150,31 @@ function check(reply: z.infer<typeof Reply> | null, question: string, found: { c
     if (home) {
       const site = campPlan(facts, home).sites.find(({ id }) => id === site_id)!;
       picks.set(site.id, { camp: home, site: { id: site.id, name: site.name, loop: site.loop, months: month && site.months[month] ? { [month]: site.months[month] } : {} } });
-    } else if (found.camps.has(campground_id)) picks.set(campground_id, { camp: campground_id, site: null });
+    } else if (found.camps.has(campground_id) && !(month && isClosed(facts, campground_id, month))) picks.set(campground_id, { camp: campground_id, site: null });
   }
   // A site may be called by its name, which is often a number.
   const say = onlySafe(reply.say, [question, ...[...picks.values()].map(({ site }) => site?.name ?? "")].join(" "));
   return say || picks.size ? { say, month, needs: [...new Set(reply.needs)], picks: [...picks.values()] } : null;
 }
 
+function isClosed(facts: DatabaseSync, camp: string, month: number): boolean {
+  return Boolean(facts.prepare(`SELECT 1 FROM campground_month m WHERE campground_id = ? AND month = ? AND status = 'closed'
+    AND NOT EXISTS (SELECT 1 FROM campground_booking b WHERE b.campground_id = m.campground_id AND b.month = m.month)`).get(camp, month));
+}
+
+/** Claude misread the figures too often: it took the few easiest sites for the whole campground. The page shows the real chances. */
+const CHANCES = new RegExp([
+  String.raw`\b(book(ed|s|ings?)?|reserv\w*|cancel\w*|chances?|easiest|hardest|busy|full(?! hook)|fill(s|ed)?( up)?|sold out|reopen\w*|open(s|ed)? up|last.minute)\b`,
+  String.raw`\b(had|were|was)( \w+){0,3} (room|space|free|openings|spots?|available)\b`, String.raw`\b(llen\w+|ocupad\w+|solicitad\w+|libres?)\b`,
+].join("|"), "i");
 const CLAIMS = new RegExp([
   String.raw`\b(available|vacan\w+)\b`, String.raw`\b(is|are|still|has|have)( \w+)? (free|open)\b.*\b(now|today|currently|moment)\b`,
-  // What is so now, and not what was so last year.
+  // What is so now.
   String.raw`\b(has|have|is|are|there's|still)( \w+){0,3} (room|space|openings)\b`, String.raw`\bcan still (get|book|find)\b`,
 ].join("|"), "i");
-/** Drops a sentence with a number from nowhere, or that claims to know what is free now. The page shows the real figures. */
+/** Drops a sentence with a number from nowhere, or about what is or was free. The page shows the real figures. */
 export function onlySafe(say: string, given: string): string {
   const known = new Set(given.match(/\d+/g));
   const sentences = say.replace(/\s+/g, " ").trim().split(/(?<=[.!?])(?<!\b(?:St|Mt|Ft)\.) (?=\S)/);
-  return sentences.filter((sentence) => !CLAIMS.test(sentence) && !/https?:|[<>]/.test(sentence) && (sentence.match(/\d+/g) ?? []).every((number) => known.has(number))).join(" ").slice(0, 320);
+  return sentences.filter((sentence) => !CLAIMS.test(sentence) && !CHANCES.test(sentence) && !/https?:|[<>]/.test(sentence) && (sentence.match(/\d+/g) ?? []).every((number) => known.has(number))).join(" ").slice(0, 320);
 }

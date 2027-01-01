@@ -25,7 +25,7 @@ describe("single campsites", () => {
     expect(readName("13 (Hard sided only)", "any")).toEqual({ name: "13", kind: "rv", ours: true });
     expect(readName("B87 (TENTS ONLY)", "any")).toEqual({ name: "B87", kind: "tent", ours: true });
     expect(readName("B066-ADA (Admin)", "tent")).toEqual({ name: "B066-ADA", kind: "tent", ours: false });
-    expect(["Tower Fall site #03", "A017", "GRP1 (Group)", "Tent Site"].map((name) => readName(name, "any").name)).toEqual(["3", "A017", "GRP1 (Group)", "Tent Site"]);
+    expect(["Tower Fall site #03", "Houchin Ferry Site 11", "Group Site 2", "A017", "GRP1 (Group)", "Tent Site"].map((name) => readName(name, "any").name)).toEqual(["3", "11", "Group Site 2", "A017", "GRP1 (Group)", "Tent Site"]);
   });
   it("reads what a site says, and never turns silence into a no", () => {
     const read = toCampsite(site({ ATTRIBUTES: [{ AttributeName: "Shade", AttributeValue: "Yes" }, { AttributeName: "Max Num of People", AttributeValue: "6" }] }))!;
@@ -184,4 +184,13 @@ describe("campgrounds to compare", () => {
 it("names the campgrounds where nothing fits, so nobody takes the others for all there are", async () => {
   const outcome = await runTool("find_campsites", { park: "Sequoia", month: 7, camping_in: "cabin" }, { facts: openFacts(inject("factsPath")), family: [] } as any);
   expect(outcome).toMatchObject({ ok: true, result: { campgrounds: [], notes: expect.arrayContaining([expect.stringContaining("none that fits what was asked: Lodgepole Campground.")]) } });
+});
+
+it("says which parks are mild in winter, and only then", async () => {
+  const ask = async (month: number) => ((await runTool("find_campgrounds", { month }, { facts: openFacts(inject("factsPath")), family: [] } as any)) as any).result;
+  const winter = await ask(1);
+  expect(winter.campgrounds.length).toBeGreaterThan(0);
+  expect(winter.campgrounds.every((camp: any) => typeof camp.mild_in_winter === "boolean")).toBe(true);
+  expect(winter.notes).toContain("Nights are cold in winter in every park without mild_in_winter.");
+  expect((await ask(7)).campgrounds[0]).not.toHaveProperty("mild_in_winter");
 });

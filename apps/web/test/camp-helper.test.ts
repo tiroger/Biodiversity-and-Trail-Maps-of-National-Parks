@@ -81,13 +81,17 @@ describe("the camp helper", () => {
     expect(await helper(claude({ stop_reason: "end_turn", usage, content: [{ type: "text", text: "Hello!" }] }).client)).toBeNull();
     expect(await helper(claude({ stop_reason: "end_turn", usage, content: [] }).client)).toBeNull();
   });
+  it("offers no campground that is closed that month", async () => {
+    const pines = { campground_id: "romo-pines", site_id: null };
+    for (const [month, picks] of [[1, 0], [7, 1]] as const) expect((await helper(claude(search({ month: 7 }, "find_campgrounds"), says({ month, picks: [pines] })).client))!.picks).toHaveLength(picks);
+  });
   it("drops numbers and promises it cannot know", () => {
     expect(onlySafe("St. Mary has shade by the lake. It was 97 percent full.", "")).toBe("St. Mary has shade by the lake.");
     expect(onlySafe("Site 12 is available. It is quiet.", "")).toBe("It is quiet.");
     expect(onlySafe("These sites are free right now.", "")).toBe("");
-    for (const claim of ["Look Rock has room.", "There is still some space.", "Lots of campgrounds still have room next weekend.", "Glacier has spots that families can still get."]) expect(onlySafe(claim, "")).toBe("");
-    for (const fine of ["Look Rock had room last July.", "These often opened up again.", "Many Glacier is closed in January.", "Is open from May, and has shady sites.", "Estas parcelas tienen sombra."]) expect(onlySafe(fine, "")).toBe(fine);
-    expect(onlySafe("B010 was the easiest to get.", "Which one? B010")).toBe("B010 was the easiest to get.");
+    for (const claim of ["Look Rock has room.", "There is still some space.", "Lots of campgrounds still have room next weekend.", "Glacier has spots that families can still get.", "Last year these often had room.", "Sites there were usually booked only a day or two ahead.", "Some opened up again after cancellations.", "Slough Creek y Tower Fall se llenaron casi siempre."]) expect(onlySafe(claim, "")).toBe("");
+    for (const fine of ["Zion has sites with full hookups.", "We cannot see where your family camped last year.", "Many Glacier is closed in January.", "Is open from May, and has shady sites.", "Estas parcelas tienen sombra."]) expect(onlySafe(fine, "")).toBe(fine);
+    expect(onlySafe("B010 is in the shade.", "Which one? B010")).toBe("B010 is in the shade.");
     expect(onlySafe("They fit your 24 foot trailer.", "We have a 24 ft trailer")).toBe("They fit your 24 foot trailer.");
     expect(onlySafe("Look at https://example.com for more. Bring a <b>tent</b>.", "")).toBe("");
   });

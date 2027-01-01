@@ -58,6 +58,7 @@ export const findCampsites = defineTool({
     const gaps = unsure.length ? all<Record<string, number>>(facts, `SELECT ${unsure.join(", ")} FROM campsite WHERE campground_id IN (SELECT campground_id FROM campground WHERE park_id = ?)`, park.park_id)[0]! : {};
     for (const [label, sites] of Object.entries(gaps)) if (sites) notes.push(`${sites} sites in this park do not say anything about ${label} and could not match.`);
 
+    notes.push("The sites listed are the easiest to get, and not typical of their campground: last_year is about the whole campground. Where no sites are listed, nobody booked any that month.");
     const unfit: string[] = [];
     const found = grounds.filter(({ sites }) => sites > 0).flatMap((ground) => {
       const sites = all<{ site_id: string }>(facts,
@@ -69,7 +70,8 @@ export const findCampsites = defineTool({
       const booking = all(facts, "SELECT round(100.0 * nights_taken / nights_open) percent_booked, half_gone half_booked_days_ahead, again_percent percent_opened_up_again, late_percent percent_last_booked_in_final_week FROM campground_booking WHERE campground_id = ? AND month = ?", ground.campground_id, input.month)[0];
       return [{
         campground_id: ground.campground_id, campground: ground.name, open_this_month: ground.status, last_year: booking ?? null, sites_that_fit: sites.length,
-        sites: sites.slice(0, input.limit).map((site) => ({ ...site, book: `https://www.recreation.gov/camping/campsites/${site.site_id}` })),
+        // Without bookings that month its sites cannot be booked then, so only the campground is worth naming.
+        sites: (booking ? sites : []).slice(0, input.limit).map((site) => ({ ...site, book: `https://www.recreation.gov/camping/campsites/${site.site_id}` })),
       }];
     });
     if (unfit.length) notes.push(`These campgrounds have sites, but none that fits what was asked: ${unfit.join(", ")}.`);
