@@ -39,6 +39,53 @@ export function lifeParks(db: DatabaseSync): LifePark[] {
   return parks.map((park) => ({ ...park, photos: photos.all(park.id) as LifePhoto[] }));
 }
 
+/** Every living thing in any park, in branches: [group, [[order, [[family, number of kinds], …]], …]]. */
+export type AllLife = {
+  groups: [LifeGroup, [string, [string, number][]][]][];
+  /** The parks of each kind in turn, one character a park. The last park of a kind is moved up by LAST. */
+  parks: string;
+};
+const FIRST = 48;
+const LAST = 144;
+
+/** Counts a living thing once, by common name where there is one, as parkLife does. */
+export function allLife(db: DatabaseSync, parks: LifePark[]): AllLife {
+  const position = new Map(parks.map((park, index) => [park.id, index]));
+  const rows = db.prepare(
+    `SELECT s.category, coalesce(s.common_name, s.scientific_name) name, min(s.species_id) first,
+            coalesce(s.order_name, '') "order", coalesce(s.family_name, '') family, json_group_array(DISTINCT ps.park_id) park_ids
+       FROM park_species ps JOIN species s USING (species_id) WHERE ps.presence = 'present' GROUP BY s.category, name`,
+  ).all() as { category: SpeciesCategory; name: string; order: string; family: string; park_ids: string }[];
+  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const kinds = rows.map((row) => ({ ...row, group: LIFE_GROUP[row.category] }))
+    .sort((a, b) => compare(a.group, b.group) || compare(a.order, b.order) || compare(a.family, b.family) || compare(a.name, b.name));
+  const groups: AllLife["groups"] = [];
+  let text = "";
+  for (const { group, order, family, park_ids } of kinds) {
+    if (groups.at(-1)?.[0] !== group) groups.push([group, []]);
+    const orders = groups.at(-1)![1];
+    if (orders.at(-1)?.[0] !== order) orders.push([order, []]);
+    const families = orders.at(-1)![1];
+    if (families.at(-1)?.[0] !== family) families.push([family, 0]);
+    families.at(-1)![1]++;
+    const ids = (JSON.parse(park_ids) as string[]).map((id) => position.get(id)!).sort((a, b) => a - b);
+    ids.forEach((id, i) => { text += String.fromCharCode(FIRST + id + (i === ids.length - 1 ? LAST : 0)); });
+  }
+  return { groups, parks: text };
+}
+
+/** The park positions of each kind, in the same order as the branches. */
+export function readParks(text: string): number[][] {
+  const lists: number[][] = [];
+  let list: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i) - FIRST;
+    list.push(code % LAST);
+    if (code >= LAST) { lists.push(list); list = []; }
+  }
+  return lists;
+}
+
 /**
  * Every species present in a park. Its other parks are found by common name
  * where there is one, because parks file one animal under different

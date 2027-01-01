@@ -1,6 +1,7 @@
 import type { LifeSpecies } from "@parks/core/life";
 import * as d3 from "d3";
 
+import { type Great, GreatPicture, placesIn } from "./great-tree";
 import { orderName, titleOf } from "./life-names";
 import type { Leaf, Tree, TreeNode } from "./tree-layout";
 import { arrange } from "./tree-layout";
@@ -13,6 +14,16 @@ const clip = (text: string, length: number) => (text.length > length ? `${text.s
 
 type Word = { text: string; x: number; y: number; turn: number; font: string; color: string; align: CanvasTextAlign };
 export type View = { focus: string | null; pinned: Leaf | null; lit: ((species: LifeSpecies) => boolean) | null; found: Set<string> };
+
+/** The great tree, while it can be seen. */
+type Wood = {
+  great: Great; picture: GreatPicture | null;
+  /** How strongly it is drawn, and how far it has grown, from 0 to 1. */
+  shown: number; grown: number; names: number;
+  /** The park that shines, and every park that still does a little. */
+  park: number | null; shine: Map<number, number>;
+  timer: d3.Timer | null;
+};
 
 /** Draws one tree on a canvas. React decides what is chosen; this decides how it looks and moves. */
 export class TreeView {
@@ -37,6 +48,13 @@ export class TreeView {
   /** What was drawn before the tree changed, on its way out. */
   private old: { words: Word[]; picture: HTMLCanvasElement | null; at: number } | null = null;
   private timer: d3.Timer | null = null;
+  private wood: Wood | null = null;
+  /** The park whose own tree this is. */
+  private home: number | null = null;
+  /** The tree is on its way back into the great one. */
+  private leaving = false;
+  /** From the size of a leaf on the great tree, at 0, to the size on its own. */
+  private bud = 1;
   private finder: d3.Delaunay<Leaf> | null = null;
   private burst: { leaf: Leaf; t: number; timer: d3.Timer } | null = null;
   private stop = new AbortController();
@@ -50,13 +68,17 @@ export class TreeView {
     canvas.addEventListener("pointerleave", () => this.hover(null), { signal });
     canvas.addEventListener("click", (event) => this.choose(this.leafAt(event)), { signal });
     canvas.addEventListener("keydown", (event) => this.key(event), { signal });
-    this.resize = new ResizeObserver(() => {
+    // In the next frame, because a new size for the picture may not change the layout that is being watched.
+    this.resize = new ResizeObserver(() => requestAnimationFrame(() => {
+      if (signal.aborted) return;
       const { w, h } = this.size;
       const box = canvas.getBoundingClientRect();
       if (!box.width || (box.width === w && box.height === h)) return;
       this.measure();
+      if (this.wood) this.wood.picture = null;
       if (this.tree) this.refit();
-    });
+      else if (this.wood) { this.size.r = this.radius(); this.draw(); }
+    }));
     this.resize.observe(canvas);
   }
 
@@ -65,12 +87,33 @@ export class TreeView {
     this.resize.disconnect();
     this.timer?.stop();
     this.moods?.stop();
+    this.wood?.timer?.stop();
     this.burst?.timer.stop();
   }
 
-  /** Shows a tree. A new one grows from the middle; otherwise branches open in place. */
-  show(tree: Tree, view: View) {
+  /** Shows every park's living things on one tree, and makes those of one park shine. */
+  showAll(great: Great, park: number | null) {
+    const wood = (this.wood ??= { great, picture: null, shown: 0, grown: 0, names: 0, park: null, shine: new Map(), timer: null });
+    wood.park = park;
+    if (this.tree) this.goBack();
+    else {
+      if (!this.size.w) this.measure();
+      this.size.r = this.radius();
+      wood.shown = 1;
+    }
+    this.glow();
+  }
+
+  /** Shows a tree. One that is picked from the great tree gathers out of it; another new one grows from the middle; otherwise branches open in place. */
+  show(tree: Tree, view: View, home: number) {
     const grow = tree !== this.tree;
+    if (grow) {
+      this.home = home;
+      this.bud = 1;
+      if (this.wood?.shown && !this.calm.matches) return this.gather(tree, view);
+      if (this.wood) this.wood.shown = 0;
+      this.leaving = false;
+    }
     const moved = grow || view.focus !== this.view.focus;
     if (moved && this.tree && !this.calm.matches) this.old = { words: this.mood.names ? this.words : [], picture: grow ? this.copy() : null, at: performance.now() };
     this.tree = tree;
@@ -87,6 +130,126 @@ export class TreeView {
     if (moved) this.move(grow);
     else if (!this.timer) this.draw();
     this.light();
+  }
+
+  /** The park's leaves leave the great tree for their places on its own. */
+  private gather(tree: Tree, view: View) {
+    const wood = this.wood!;
+    this.timer?.stop();
+    this.back.clear();
+    this.hover(null);
+    this.leaving = false;
+    this.old = null;
+    this.tree = tree;
+    this.view = view;
+    this.growth = 1;
+    const places = placesIn(wood.great, this.home!, tree);
+    for (const n of tree.nodes) n.now = places.get(n)!;
+    wood.park = null;
+    const from = wood.shown;
+    this.move(false, 1200, (e) => { this.bud = e; wood.shown = from * Math.max(0, 1 - e * 1.5); });
+    this.glow();
+    this.light();
+  }
+
+  /** And back again. */
+  private goBack() {
+    if (this.leaving) return;
+    const tree = this.tree!;
+    const wood = this.wood!;
+    this.hover(null);
+    this.timer?.stop();
+    this.finder = null;
+    this.burst?.timer.stop();
+    this.burst = null;
+    if (this.calm.matches || this.home === null) { this.tree = this.timer = null; this.size.r = this.radius(); wood.shown = wood.grown = 1; return; }
+    this.leaving = true;
+    this.old = { words: this.mood.names ? this.words : [], picture: null, at: performance.now() };
+    this.view = { focus: null, pinned: null, lit: null, found: new Set() };
+    this.growth = wood.grown = 1;
+    wood.names = 0;
+    wood.shine = new Map([[this.home, 1]]);
+    const r1 = this.radius();
+    const r0 = this.size.r;
+    this.picture(wood, r1);
+    const places = placesIn(wood.great, this.home, tree);
+    const starts = tree.nodes.map((n) => n.now ?? n.target);
+    const steps = new Map(this.back);
+    this.timer = d3.timer((elapsed) => {
+      const t = Math.min(1, elapsed / 950);
+      const e = d3.easeCubicInOut(t);
+      tree.nodes.forEach((n, i) => { const to = places.get(n)!; n.now = { a: starts[i]!.a + (to.a - starts[i]!.a) * e, r: starts[i]!.r + (to.r - starts[i]!.r) * e }; });
+      for (const [key, from] of steps) this.back.set(key, from * (1 - e));
+      this.size.r = r0 + (r1 - r0) * e;
+      this.bud = 1 - e;
+      wood.shown = Math.max(0, e * 1.5 - 0.5);
+      if (t === 1) {
+        this.timer?.stop();
+        this.timer = this.tree = null;
+        this.leaving = false;
+        this.glow();
+      }
+      this.draw();
+    });
+  }
+
+  /** Moves every light on the great tree a little closer to how it should be, until all are there. */
+  private glow() {
+    const wood = this.wood!;
+    if (wood.timer) return;
+    let last = 0;
+    const step = (elapsed: number) => {
+      const calm = this.calm.matches;
+      const by = calm ? 1 : (elapsed - last) / 260;
+      last = elapsed;
+      // Until a tree has left or arrived, its own park goes on shining.
+      const park = this.tree ? this.home : wood.park;
+      let still = true;
+      let moved = false;
+      const near = (now: number, goal: number, much: number) => { const next = now < goal ? Math.min(goal, now + much) : Math.max(goal, now - much); if (next !== now) moved = true; if (next !== goal) still = false; return next; };
+      if (park !== null && !wood.shine.has(park)) wood.shine.set(park, 0);
+      for (const [id, now] of wood.shine) { const next = near(now, id === park ? 1 : 0, by); if (next || id === park) wood.shine.set(id, next); else wood.shine.delete(id); }
+      if (!this.tree) {
+        wood.grown = near(wood.grown, 1, calm ? 1 : by * 0.19);
+        wood.names = near(wood.names, wood.grown === 1 ? 1 : 0, by);
+      }
+      if (!this.timer && (moved || calm)) this.draw();
+      if (still || !wood.shown) { wood.picture?.keep([...wood.shine.keys()]); wood.timer?.stop(); wood.timer = null; }
+    };
+    if (this.calm.matches) { step(0); step(0); return; }
+    wood.timer = d3.timer(step);
+  }
+
+  private picture(wood: Wood, r: number) {
+    const { w, h } = this.size;
+    return (wood.picture ??= new GreatPicture(wood.great, w, h, r, Math.min(devicePixelRatio || 1, 2)));
+  }
+
+  private drawWood(wood: Wood) {
+    const { ctx, size } = this;
+    const { w, h } = size;
+    if (!w || !h) return;
+    const picture = this.picture(wood, this.radius());
+    const light = Math.min(1, d3.sum(wood.shine.values()));
+    ctx.save();
+    if (wood.grown < 1) {
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, d3.easeCubicInOut(wood.grown) * (picture.r + 4), 0, 7);
+      ctx.clip();
+    }
+    ctx.globalAlpha = wood.shown * (1 - 0.72 * light);
+    ctx.drawImage(picture.whole, 0, 0, w, h);
+    for (const [park, by] of wood.shine) {
+      if (!by) continue;
+      ctx.globalAlpha = wood.shown * by;
+      ctx.drawImage(picture.share(park), 0, 0, w, h);
+    }
+    ctx.restore();
+    if (wood.names && !this.tree) {
+      ctx.globalAlpha = wood.names;
+      this.write(this.groupNames(wood.great.root));
+    }
+    ctx.globalAlpha = 1;
   }
 
   celebrate(speciesId: string) {
@@ -205,7 +368,7 @@ export class TreeView {
     this.finder = d3.Delaunay.from(this.tree!.leaves, (n) => this.point(n.at.a, n.at.r)[0], (n) => this.point(n.at.a, n.at.r)[1]);
   }
 
-  private move(grow: boolean) {
+  private move(grow: boolean, long = 800, also: (e: number) => void = () => {}) {
     this.timer?.stop();
     this.finder = null;
     const tree = this.tree!;
@@ -219,6 +382,7 @@ export class TreeView {
       for (const { key, from, to } of branches) this.back.set(key, from + (to - from) * e);
       tree.nodes.forEach((n, i) => { n.now = grow ? n.target : { a: starts[i]!.a + (n.target.a - starts[i]!.a) * e, r: starts[i]!.r + (n.target.r - starts[i]!.r) * e }; });
       this.growth = grow ? t : 1;
+      also(e);
       this.draw();
     };
     const settle = () => {
@@ -227,7 +391,7 @@ export class TreeView {
       this.find();
       this.light();
     };
-    const duration = this.calm.matches ? 0 : grow ? 1500 : 800;
+    const duration = this.calm.matches ? 0 : grow ? 1500 : long;
     if (!duration) { this.timer = null; step(1); return settle(); }
     this.timer = d3.timer((elapsed) => {
       const t = Math.min(1, elapsed / duration);
@@ -304,7 +468,9 @@ export class TreeView {
   }
 
   private draw() {
-    const { tree, ctx } = this;
+    const { tree, ctx, wood } = this;
+    ctx.clearRect(0, 0, this.size.w, this.size.h);
+    if (wood?.shown) this.drawWood(wood);
     if (!tree?.root.now) return;
     const { pinned, found } = this.view;
     const { mood } = this;
@@ -313,7 +479,6 @@ export class TreeView {
     const dim = (to: number, by: number) => 1 - (1 - to) * by;
     this.place(tree.root);
     if (!this.timer) this.ground = getComputedStyle(this.canvas).getPropertyValue("--ground") || this.ground;
-    ctx.clearRect(0, 0, this.size.w, this.size.h);
     ctx.lineCap = "round";
     const active = this.hovered ?? pinned;
 
@@ -337,7 +502,8 @@ export class TreeView {
           ctx.stroke();
         }
       });
-      const radius = Math.max(g.leafSize, Math.min(5, g.leafRoom * 0.42)) * this.stagger(4);
+      const size = Math.max(g.leafSize, Math.min(5, g.leafRoom * 0.42)) * this.stagger(4);
+      const radius = Math.min(size, 1.2) + Math.max(0, size - 1.2) * this.bud;
       ctx.fillStyle = g.group.color;
       ctx.globalAlpha = dim(0.45, back) * shine(0.28, 0.8);
       ctx.beginPath();
@@ -441,26 +607,31 @@ export class TreeView {
   private labels(active: Leaf | null): Word[] {
     const { size } = this;
     const { root } = this.tree!;
-    if (size.w < 520) return []; // On a phone the branch buttons name the colours.
-    if (!root.children.some((n) => n.key === this.view.focus)) {
-      return root.children.flatMap((branch) => {
-        const a = (branch.span[0] + branch.span[1]) / 2;
-        const [x, y] = this.point(a, 1 + 20 / size.r);
-        const side = Math.cos(a);
-        const align = side > 0.25 ? "left" : side < -0.25 ? "right" : "center";
-        const lift = Math.abs(side) <= 0.25 ? Math.sign(Math.sin(a)) * 8 : 0;
-        const words = branch.group.name.split(" and ");
-        const lines = words.length > 1 ? [`${words[0]} and`, words[1]!] : words;
-        const top = y + lift - (Math.sin(a) < -0.9 ? (lines.length - 1) * 21 : ((lines.length - 1) * 21) / 2);
-        return lines.map((text, i): Word => ({ text, x, y: top + i * 21, turn: 0, font: `700 19px ${POSTER}`, color: INK, align }));
-      });
-    }
+    if (!root.children.some((n) => n.key === this.view.focus)) return this.groupNames(root);
+    if (size.w < 520) return [];
     return this.names(size.r).map(({ node, text, gap, font }): Word => {
       const on = node === active;
       const { a } = node.at;
       const flip = Math.cos(a) < 0;
       const [x, y] = this.point(a, 1 + gap / size.r);
       return { text, x, y, turn: flip ? a + Math.PI : a, font: on ? font.replace("400", "700") : font, color: on ? SUN : INK, align: flip ? "right" : "left" };
+    });
+  }
+
+  /** On a phone the branch buttons name the colours. */
+  private groupNames(root: TreeNode): Word[] {
+    const { size } = this;
+    if (size.w < 520) return [];
+    return root.children.flatMap((branch) => {
+      const a = (branch.span[0] + branch.span[1]) / 2;
+      const [x, y] = this.point(a, 1 + 20 / size.r);
+      const side = Math.cos(a);
+      const align = side > 0.25 ? "left" : side < -0.25 ? "right" : "center";
+      const lift = Math.abs(side) <= 0.25 ? Math.sign(Math.sin(a)) * 8 : 0;
+      const words = branch.group.name.split(" and ");
+      const lines = words.length > 1 ? [`${words[0]} and`, words[1]!] : words;
+      const top = y + lift - (Math.sin(a) < -0.9 ? (lines.length - 1) * 21 : ((lines.length - 1) * 21) / 2);
+      return lines.map((text, i): Word => ({ text, x, y: top + i * 21, turn: 0, font: `700 19px ${POSTER}`, color: INK, align }));
     });
   }
 }

@@ -114,6 +114,16 @@ option { color: #111; background: #fff; }
 .crumb-edge { stroke: var(--ground); stroke-width: 10; stroke-dasharray: 10 5; stroke-dashoffset: 2; }
 .walk { stroke: #fff; stroke-width: 14; stroke-dasharray: 1; }
 
+.park-name { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
+.park-name .title::after { content: ""; display: inline-block; width: .24em; height: .24em; margin-left: .32em; border: solid var(--lift); border-width: 0 .085em .085em 0; transform: translateY(-.2em) rotate(45deg); }
+/* The park name is the picker: an invisible select sits over the lettering. */
+.park-name select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.park-name:has(:focus-visible) { outline: 3px solid var(--sun); outline-offset: 6px; }
+
+.back { gap: .5rem; padding-left: .6rem; border-color: transparent; background: color-mix(in oklab, var(--ground), transparent 25%); }
+.back:hover { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.back svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: square; }
+
 /* A photo that is still loading waits out of sight, over its own colour. */
 [data-arrivals] .arrives:not([data-here]) { opacity: 0; }
 /* While it is off the screen, the browser does not have to recolour it with the rest of the page. */

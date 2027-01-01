@@ -51,9 +51,6 @@
 .cover .title { max-width: 14ch; font-size: clamp(3rem, 8.5vw, 8.5rem); line-height: .88; margin-left: -.03em; }
 .cover .title:focus { outline: none; }
 .choosing .title { font-size: clamp(2.75rem, 6.5vw, 6.5rem); max-width: 16ch; }
-.back { gap: .5rem; padding-left: .6rem; border-color: transparent; background: color-mix(in oklab, var(--ground), transparent 25%); }
-.back:hover { background: var(--ink); color: var(--ground); border-color: var(--ink); }
-.back svg { width: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: square; }
 .who-went { display: flex; flex-wrap: wrap; align-items: center; font-weight: 600; }
 .who-went > span:last-child { margin-left: .75rem; }
 .who-was { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

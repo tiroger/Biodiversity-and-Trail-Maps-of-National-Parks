@@ -1,23 +1,34 @@
 .life { display: grid; grid-template: auto auto auto 1fr / minmax(0, 1fr) 25rem; }
 .life > * { grid-column: 1; min-width: 0; }
 .life-head { display: grid; justify-items: start; gap: .6rem; padding: .75rem var(--edge) 0; }
+.life-head .back { margin: 0 0 -.4rem -.7rem; background: none; text-decoration: none; }
+.life-head .back:hover { background: var(--ink); }
 .life-head .title { font-size: clamp(2.75rem, 5.6vw, 5.5rem); }
 .life-head .lead { max-width: none; }
 .life-head .lead strong { font: 800 1.375rem/1 var(--sign); }
-.park-name { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
-.park-name .title::after { content: ""; display: inline-block; width: .24em; height: .24em; margin-left: .32em; border: solid var(--lift); border-width: 0 .085em .085em 0; transform: translateY(-.2em) rotate(45deg); }
-/* The park name is the picker: an invisible select sits over the lettering. */
-.park-name select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.park-name:has(:focus-visible) { outline: 3px solid var(--sun); outline-offset: 6px; }
-
 .life > aside { grid-column: 2; grid-row: 1 / span 4; display: grid; align-content: start; gap: 1.5rem; margin-top: -4.25rem; padding-bottom: 2rem; background: var(--raised); }
 .life > aside > :not(.photo, .card-fold) { margin-inline: 1.5rem; }
 .stage { position: relative; height: clamp(34rem, calc(100svh - 13rem), 60rem); }
+.all .stage canvas { cursor: default; }
 .stage canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: manipulation; }
 /* While the next tree is on its way. */
 .stage canvas { transition: opacity .3s .15s; }
 .stage.waiting canvas { opacity: .3; }
 .tip { position: absolute; pointer-events: none; transform: translate(-50%, calc(-100% - 14px)); background: var(--ink); color: var(--ground); font-weight: 700; line-height: 1.25; padding: .4rem .75rem; max-width: 16rem; width: max-content; }
+
+/* Every park: the great tree stays while the list goes by. */
+.life.all { grid-template-rows: auto 1fr; min-height: 100svh; }
+.all .stage { position: sticky; top: 0; align-self: start; }
+.life.all > aside { grid-row: 1 / span 2; padding: 5rem 0 1.5rem; }
+.park-list { display: grid; grid-template: repeat(var(--rows), auto) / minmax(0, 1.2fr) minmax(0, 1fr); grid-auto-flow: column; list-style: none; }
+.life.all > aside > .park-list { margin: 0; }
+/* All the parks fit on a laptop's screen. */
+.park-list a { display: flex; align-items: center; min-height: clamp(1.5rem, calc((100svh - 6.5rem) / var(--rows)), 2.5rem); padding: 0 .25rem 0 1.5rem; color: inherit; text-decoration: none; white-space: nowrap; font: 700 1rem/1.15 var(--sign); font-stretch: 80%; }
+.park-list .second a { padding-left: .75rem; }
+.park-list .on { background: var(--ink); color: var(--ground); }
+.park-list .on .count { color: inherit; }
+.park-list a:focus-visible { outline-offset: -3px; }
+.park-list .count { display: none; }
 
 .photo { position: relative; }
 .photo button { position: relative; aspect-ratio: 5 / 4; overflow: hidden; background: var(--raised); }
@@ -107,8 +118,19 @@ td:last-child { font-variant-numeric: tabular-nums; }
   .deck .words { font-size: 1.1875rem; padding-inline: .75rem; }
   .card-fold:not(.open) { margin-top: 0; }
   .life-head { order: -2; padding-bottom: 1rem; }
-  .photo { order: -1; }
   .photo button { aspect-ratio: 16 / 9; max-height: 60svh; }
   .photo::before { background: linear-gradient(to top, color-mix(in oklab, var(--ground), transparent 20%) 2rem, transparent 6rem); }
   .stage { height: min(100vw, 40rem); margin-top: 1rem; }
+  .all .stage { z-index: 1; margin-top: 0; background: var(--ground); }
+  /* So that the last park can reach the line too. */
+  .life.all > aside > .park-list { display: block; margin: 0; padding-bottom: 40svh; background: var(--raised); }
+  .park-list a, .park-list .second a { font-stretch: 88%; min-height: 3.25rem; padding: .3rem var(--edge); font-size: 1.25rem; }
+  .park-list .count { display: inline; font: 400 1.0625rem/1 var(--text); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .life > aside { animation: aside-comes .5s ease-out backwards; }
+  /* The tree slides past first. */
+  .turned > * { animation: aside-comes .4s ease-out .35s backwards; }
+  @keyframes aside-comes { from { opacity: 0; } }
+  .park-list a { transition: background-color .15s, color .15s; }
 }
