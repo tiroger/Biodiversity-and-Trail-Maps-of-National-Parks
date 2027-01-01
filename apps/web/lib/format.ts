@@ -8,6 +8,8 @@ const STATES: Record<string, string> = {
   SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VA: "Virginia", VI: "U.S. Virgin Islands", WA: "Washington",
   WV: "West Virginia", WY: "Wyoming",
 };
+/** The letters a state is known by, from its name. */
+export const stateCode = (name: string) => Object.keys(STATES).find((code) => STATES[code] === name);
 const list = new Intl.ListFormat("en", { type: "conjunction" });
 export const stateNames = (codes: string[]) => list.format(codes.map((code) => STATES[code] ?? code).sort());
 

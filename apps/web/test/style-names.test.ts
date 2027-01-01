@@ -22,3 +22,10 @@ it("gives every style name one meaning", () => {
   const twice = [...meanings].filter(([, places]) => new Set(places.values()).size > 1).map(([name, places]) => `.${name} in ${[...places.keys()].join(" and ")}`);
   expect(twice).toEqual([]);
 });
+
+/** Words that only say how something is at the moment, such as the chosen park's panel being half open. A style for the word alone would reach them all. */
+it("never styles a passing state by itself", () => {
+  const passing = ["closed", "peek", "full", "opening", "settled", "near", "on", "lit", "chosen", "been", "want", "dim", "home"];
+  const alone = files.flatMap((file) => [...readFileSync(path.join(app, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)].flatMap(([, selectors]) => selectors!.split(",").map((entry) => entry.trim())).filter((entry) => passing.includes(entry.slice(1)) && entry.startsWith(".")));
+  expect(alone).toEqual([]);
+});
