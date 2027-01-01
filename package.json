@@ -26,13 +26,6 @@
     "build:facts": "npm run build:facts -w @parks/core",
     "test": "npm run test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "build:life": "npm run build:life -w @parks/core",
-    "prototype:tree": "npm run build:facts && npm run build:life && echo \"Open http://localhost:4173/prototypes/tree-of-life/\" && python3 -m http.server 4173 --bind 127.0.0.1",
     "lint": "npm run lint -w web"
-  },
-  "devDependencies": {
-    "@fontsource/atkinson-hyperlegible": "^6.0.0",
-    "@fontsource/londrina-solid": "^6.0.0",
-    "d3": "^7.9.2"
   }
 }
