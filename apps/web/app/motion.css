@@ -21,6 +21,7 @@
   :is(.sun, .button, .outline, .quiet, .tab):hover { transition: scale var(--quick) var(--smooth), background-color .2s, color .2s, border-color .2s; }
   :is(.sun, .button, .outline, .quiet):active { scale: .97; transition-duration: 80ms; }
 
+  [data-bar] .nav-bar { transition: translate .5s var(--smooth), width .5s var(--smooth), opacity .3s; }
   .reveal > * { animation: reveal var(--very-slow) var(--smooth) calc(var(--i, 0) * 40ms) backwards; }
   .reveal > :nth-child(2) { --i: 1; }
   .reveal > :nth-child(3) { --i: 2; }
@@ -82,8 +83,8 @@
 /* A park's photo keeps its place in your mind as it moves from page to page. */
 ::view-transition { pointer-events: none; }
 /* Safari skips an animation that the page change before it also had. So each one has a twin, and they take turns. See NOTE_ARRIVALS. */
-:root { --fade-in: fade-in; --fade-out: fade-out; --words-come: words-come; --words-leave: words-leave; }
-:root[data-turn] { --fade-in: fade-in-2; --fade-out: fade-out-2; --words-come: words-come-2; --words-leave: words-leave-2; }
+:root { --fade-in: fade-in; --fade-out: fade-out; --words-come: words-come; --words-leave: words-leave; --sinks: sinks; --climbs: climbs; }
+:root[data-turn] { --fade-in: fade-in-2; --fade-out: fade-out-2; --words-come: words-come-2; --words-leave: words-leave-2; --sinks: sinks-2; --climbs: climbs-2; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-in-2 { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
@@ -91,16 +92,21 @@
 @keyframes words-come { from { opacity: 0; transform: translateY(12px); } }
 @keyframes words-come-2 { from { opacity: 0; transform: translateY(12px); } }
 @keyframes words-leave { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes sinks { to { transform: translateY(min(100%, 12rem)); opacity: 0; } }
+@keyframes sinks-2 { to { transform: translateY(min(100%, 12rem)); opacity: 0; } }
+@keyframes climbs { from { transform: translateY(min(100%, 12rem)); opacity: 0; } }
+@keyframes climbs-2 { from { transform: translateY(min(100%, 12rem)); opacity: 0; } }
 @keyframes words-leave-2 { to { opacity: 0; transform: translateY(-10px); } }
 ::view-transition-group(.travel), ::view-transition-group(.travel-shade), ::view-transition-group(.travel-words) { animation-duration: .6s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
 /* The photo passes under the shade, the words and the links, as it lies on the page. */
-::view-transition-group(.travel) { z-index: 1; }
-::view-transition-group(.travel-shade), ::view-transition-group(words-shade) { z-index: 2; }
-::view-transition-group(.travel-words), ::view-transition-group(park-intro), ::view-transition-group(visit-close) { z-index: 3; }
+::view-transition-group(.travel) { z-index: 2; }
+::view-transition-group(.travel-shade), ::view-transition-group(words-shade) { z-index: 3; }
+::view-transition-group(park-intro), ::view-transition-group(visit-close) { z-index: 4; }
+::view-transition-group(.travel-words) { z-index: 5; }
 .hero .intro { view-transition-name: park-intro; }
 .hero .words-shade { view-transition-name: words-shade; }
 header.site { view-transition-name: site-links; }
-::view-transition-group(site-links) { z-index: 4; }
+::view-transition-group(site-links) { z-index: 6; }
 ::view-transition-old(.travel-shade), ::view-transition-new(.travel-shade) { width: 100%; height: 100%; animation-duration: .6s; }
 /* The same words in the same letters, so only one of them has to be shown. */
 ::view-transition-old(.travel-words) { display: none; }
@@ -118,11 +124,38 @@ header.site { view-transition-name: site-links; }
 ::view-transition-old(.travel) { z-index: 1; animation: var(--fade-out) .15s linear .45s both; }
 ::view-transition-old(.widens) { display: none; }
 /* From page to page. */
-/* One leaves before the other comes, so their words never lie on top of each other. */
-::view-transition-old(.page) { animation: var(--fade-out) .13s ease-in both; }
-::view-transition-new(.page) { animation: var(--fade-in) .3s ease-out .11s both; }
+/* What pages share travels from its place on one to its place on the next: the large picture, be it the map or the tree, the side and the title. All the rest fades around it. */
+@media (min-width: 64.01rem) { :root:not([data-within]) :is(.explore:not(.with-park) .starts, .life > aside) { view-transition-name: side; } }
+/* On a phone the chosen park lies over the map, also on the way. */
+@media (max-width: 64rem) { .with-park .park-sheet { view-transition-name: sheet; } }
+::view-transition-group(sheet) { z-index: 1; } /* Above the map, under the photo that lands on it. */
+::view-transition-old(sheet) { animation: var(--sinks) .3s ease-in both; }
+::view-transition-new(sheet) { animation: var(--climbs) .5s var(--smooth) .1s both; }
+:root:not([data-within]) :is(.spread, .atlas, .stage canvas) { view-transition-name: world; }
+:root:not([data-within]) :is(.ways > .title, .all .title, .album-words > .title, .shelf .title) { view-transition-name: page-title; }
+:root:not([data-within]) :is(.strip, .badge-list) { view-transition-name: strip; }
+::view-transition-group(world), ::view-transition-group(side), ::view-transition-group(page-title), ::view-transition-group(strip) { animation-duration: .65s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
+::view-transition-old(world), ::view-transition-new(world) { width: 100%; height: 100%; object-fit: contain; }
+::view-transition-old(side), ::view-transition-new(side) { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; overflow: clip; }
+::view-transition-old(world), ::view-transition-old(side) { animation: var(--fade-out) .4s ease-in-out both; }
+::view-transition-new(world), ::view-transition-new(side) { animation: var(--fade-in) .5s ease-in-out .1s both; }
+::view-transition-old(page-title), ::view-transition-new(page-title) { width: auto; height: auto; }
+::view-transition-old(page-title) { animation: var(--words-leave) .22s ease-in both; }
+::view-transition-new(page-title) { animation: var(--words-come) .5s var(--smooth) .18s both; }
+::view-transition-old(strip), ::view-transition-new(strip) { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; overflow: clip; }
+::view-transition-old(strip) { animation: var(--fade-out) .4s ease-in-out both; }
+::view-transition-new(strip) { animation: var(--fade-in) .5s ease-in-out .1s both; }
+::view-transition-old(strip):only-child { animation: var(--sinks) .35s ease-in both; }
+::view-transition-new(strip):only-child { animation: var(--climbs) .6s var(--smooth) .05s both; }
+::view-transition-old(.page) { animation: var(--fade-out) .32s ease-in both; }
+::view-transition-new(.page) { animation: var(--fade-in) .45s ease-out .1s both; }
+/* The menu stays. Only its line moves. */
+::view-transition-old(site-links) { display: none; }
+::view-transition-new(site-links) { animation: none; }
+/* From or to a visit in the album, whose cover is another photo. */
+[data-trades]::view-transition-old(.of-park) { display: block; z-index: 1; animation: var(--fade-out) .45s ease-in-out both; }
 /* Back from a visit: its page fades away over the map, which is there at once. */
-::view-transition-group(.lifts) { z-index: 1; }
+::view-transition-group(.lifts) { z-index: 2; }
 ::view-transition-old(.lifts) { animation: var(--fade-out) .15s ease-out both; }
 ::view-transition-new(.beneath) { animation: none; }
 @media (max-width: 64rem) {

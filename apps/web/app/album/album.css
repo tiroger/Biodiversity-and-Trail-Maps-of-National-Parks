@@ -127,12 +127,14 @@
   .who-was .who:active, .keep:active > span { scale: .94; }
   .who-was .face { transition: opacity .2s; }
   .strip img, .next-visit > img { transition: scale 1.1s var(--smooth), opacity .4s ease-out; }
+  :is(.strip img, .next-visit > img)[data-here="still"] { transition: scale 1.1s var(--smooth); }
   .choose-bar { animation: bar .45s var(--smooth) .35s backwards; }
   @keyframes bar { from { transform: translateY(100%); } }
   /* The first time, the prints fall onto the map in the order of the visits, and the line follows them. */
-  .landing .pile { animation: print .6s var(--bounce) var(--land) backwards; }
+  .after-page { --hold: .5s; }
+  .landing .pile { animation: print .6s var(--bounce) calc(var(--land) + var(--hold, 0s)) backwards; }
   @keyframes print { from { opacity: 0; scale: 2.6; rotate: -14deg; } }
-  .landing .strip li { animation: reveal var(--very-slow) var(--smooth) calc(.25s + var(--i) * 60ms) backwards; }
+  .landing .strip li { animation: reveal var(--very-slow) var(--smooth) calc(.25s + var(--hold, 0s) + var(--i) * 60ms) backwards; }
   /* A visit that was just added is stamped once its photo has landed. */
   .pile.added::after { content: ""; position: absolute; inset: -3px; border: 4px solid var(--sun); opacity: 0; animation: stamp .9s ease-out .6s; }
   @keyframes stamp { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 2.3; } }

@@ -91,7 +91,7 @@ export function ParkHero({ id, name, photo, shots, shape, children }: Props) {
     <header ref={track} className={`hero over${shape ? " closes" : ""}`} style={{ "--long": longest, "--lines": lines } as CSSProperties}>
       <div ref={screen} className="screen">
         <div ref={picture} className="picture">
-          <ViewTransition name={`park-photo-${id}`} share="travel widens" default="none">
+          <ViewTransition name={`park-photo-${id}`} share="travel widens of-park" default="none">
             <PhotoButton shots={shots} first={0}>
               {/* The front page has already loaded the smaller one, so it is there while the photo travels. */}
               <img src={parkPhoto(photo.url, 1200)} srcSet={parkPhotos(photo.url)} sizes={PLACES.page} alt={photo.alt} fetchPriority="high" style={{ backgroundImage: `url(${JSON.stringify(parkPhoto(photo.url, 800))})` }} />

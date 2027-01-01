@@ -8,23 +8,25 @@ import { type CSSProperties, type FormEvent, useEffect, useLayoutEffect, useMemo
 
 import { dayName, photoCredit, parkPhoto, parkShot, shortName, today } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
-import { type Great, greatTree } from "@/lib/great-tree";
+import { type Great, greatTree, grownTree } from "@/lib/great-tree";
 import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
 import { choosePark, chosenPark, useChosenPark } from "@/lib/chosen";
 import { calm } from "@/lib/grow";
 import { hush, say } from "@/lib/speak";
-import { speciesIn } from "@/lib/species";
+import { speciesIn, speciesNow } from "@/lib/species";
 import { growTree, type Leaf, type Tree } from "@/lib/tree-layout";
+import { useTight } from "@/lib/tight";
 import { TreeView } from "@/lib/tree-view";
 import { CloseButton, useEscape } from "./CloseButton";
 import { Fold } from "./Fold";
 import { Icon, tint } from "./Icon";
+import { PageTone } from "./PageTone";
 import { ParkList } from "./ParkList";
 import { ParkPicker } from "./ParkPicker";
 import { PhotoButton, type Shot } from "./PhotoViewer";
 import { SwapPhoto } from "./SwapPhoto";
 import { Tick } from "./Tick";
-import { type SiteColor, Tone } from "./Tone";
+import type { SiteColor } from "./Tone";
 
 export type TreePark = { id: string; name: string; species: number; photos: { url: string; alt: string; credit: string }[]; color: SiteColor | null; x: number; y: number };
 type Light = "protect" | "found" | "only";
@@ -35,13 +37,16 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
   const router = useRouter();
   /** From the address. Null for the great tree of every park. */
   const parkId = usePathname().split("/")[2] ?? null;
-  const [great, setGreat] = useState<Great | null>(null);
+  const [great, setGreat] = useState<Great | null>(grownTree);
   /** The park that shines in the great tree. */
   const [near, setNear] = useState<string | null>(null);
   const [shown, setShown] = useState(parkId);
   /** Whether the tree has just changed places with the great one. */
   const [turned, setTurned] = useState(false);
-  const [loaded, setLoaded] = useState<{ parkId: string; tree: Tree } | null>(null);
+  const [loaded, setLoaded] = useState<{ parkId: string; tree: Tree } | null>(() => { const species = parkId && speciesNow(parkId); return species ? { parkId, tree: growTree(species) } : null; });
+  /** Its name came here from the last page, so it does not rise again. */
+  const [first] = useState(parkId);
+  const name = useRef<HTMLSpanElement>(null);
   const [failed, setFailed] = useState(false);
   const [focus, setFocus] = useState<string | null>(null);
   const [light, setLight] = useState<Light | null>(null);
@@ -52,6 +57,9 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
   const card = useRef<HTMLElement>(null);
   const view = useRef<TreeView | null>(null);
   const follow = useRef<LifeSpecies | null>(null);
+  const ready = useRef(loaded?.parkId ?? null);
+  /** Whether there is a tree on the screen. */
+  const drawn = useRef(false);
 
   if (shown !== parkId) {
     setShown(parkId);
@@ -78,28 +86,38 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
 
   // The canvas calls back long after it was made, so it goes through a ref.
   const choose = useRef<(leaf: Leaf | null) => void>(() => {});
-  useEffect(() => { choose.current = (leaf) => { hush(); setPinnedId(leaf?.species.id ?? null); if (leaf && person?.read_aloud) say(aboutLeaf(leaf)); }; });
-  useEffect(() => {
+  // React keeps back other effects until a page change has been seen to its end. The tree grows while the page is still changing.
+  useLayoutEffect(() => { choose.current = (leaf) => { hush(); setPinnedId(leaf?.species.id ?? null); if (leaf && person?.read_aloud) say(aboutLeaf(leaf)); }; });
+  useLayoutEffect(() => {
     const made = new TreeView(canvas.current!, tip.current!, (leaf) => choose.current(leaf));
     view.current = made;
     return () => { made.destroy(); view.current = null; hush(); };
   }, []);
 
   // From a park's page the great tree can wait until that park's own tree has grown.
-  useEffect(() => {
+  useLayoutEffect(() => {
     let current = true;
-    const wait = setTimeout(() => greatTree().then((all) => { if (current) setGreat(all); }, () => { if (current && parkId === null) setFailed(true); }), parkId === null || great ? 0 : 2500);
+    const wait = setTimeout(() => greatTree().then((all) => {
+      if (!current) return;
+      // The page itself only changes once the last change has been seen to its end. The tree does not wait for that.
+      if (parkId === null) view.current?.showAll(all, null);
+      setGreat(all);
+    }, () => { if (current && parkId === null) setFailed(true); }), parkId === null || great ? 0 : 2500);
     return () => { current = false; clearTimeout(wait); };
   }, [parkId, great]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (parkId === null) return;
     let current = true;
+    // It was ready when the page opened.
+    if (ready.current === parkId) { ready.current = null; return; }
+    ready.current = null;
     Promise.all([speciesIn(parkId), document.fonts.load('700 19px "Archivo Variable"'), document.fonts.load('400 13px "Atkinson Hyperlegible Next Variable"')]).then(([species]) => {
       if (!current) return;
       const next = growTree(species);
       const same = follow.current && next.leaves.find((leaf) => kindOf(leaf.species) === kindOf(follow.current!));
       follow.current = null;
+      if (!same && !drawn.current) view.current?.show(next, { focus: null, pinned: null, lit: null, found: new Set() }, parks.findIndex((entry) => entry.id === parkId));
       setLoaded({ parkId, tree: next });
       setFocus(same ? same.group.id : null);
       setPinnedId(same ? same.species.id : null);
@@ -107,13 +125,15 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
       setFailed(false);
     }, () => current && setFailed(true));
     return () => { current = false; };
-  }, [parkId]);
+  }, [parkId, parks]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (parkId && tree) view.current?.show(tree, { focus, pinned, lit: lit && lights[lit], found: new Set(found.keys()) }, place(treeId)!);
     // Until a park's list is here, it shines in the great tree.
     else if (great) view.current?.showAll(great, place(parkId ?? near));
+    drawn.current = Boolean((parkId && tree) || great);
   });
+  useTight(name, park ? shortName(park.name) : "");
   useStage(stage, parkId !== null);
 
   function go(id: string, species: LifeSpecies | null = null) {
@@ -165,7 +185,7 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
   const count = (id: string) => tree?.root.children.find((n) => n.key === id)?.leaves ?? 0;
   return (
     <div className={`life ${park ? "" : "all"}`}>
-      <Tone color={(park ?? treeless)?.color ?? null} />
+      <PageTone color={(park ?? treeless)?.color ?? null} />
       {(park || treeless) && <CloseButton onClose={park ? close : () => choosePark(null)} />}
       <header key={park ? "park" : "all"} className={`life-head ${turned ? "turned" : ""}`}>
         {!park ? (
@@ -174,7 +194,7 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
             <p className="lead">{failed ? "The tree did not load. Check your connection and open this page again." : treeless && !shining ? "This park has no species list yet." : <><strong>{(shining?.species ?? kinds).toLocaleString("en-US")}</strong> kinds of living things{shining && ` in ${shortName(shining.name)}`}</>}</p>
           </>
         ) : <>
-        <ParkPicker parks={parks} value={parkId} onChange={(id) => go(id)}><span key={park.id} className="title rise" aria-hidden="true">{shortName(park.name)}</span></ParkPicker>
+        <ParkPicker parks={parks} value={parkId} onChange={(id) => go(id)}><span key={park.id} className={`title ${park.id === first ? "" : "rise"}`} aria-hidden="true"><ViewTransition name={`park-name-${park.id}`} share="travel-words" default="none"><span ref={name} className="name-only">{shortName(park.name)}</span></ViewTransition></span></ParkPicker>
         <p className="lead">{failed ? "This park's list did not load. Check your connection and choose it again." : <><strong key={park.id} className="number">{park.species.toLocaleString("en-US")}</strong> kinds of living things are on this park&rsquo;s list. Every leaf is one of them.</>}</p>
         <Link href={`/parks/${parkId}`}>Plan a trip to {shortName(park.name)}</Link>
         </>}
@@ -190,7 +210,7 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
         {park && <aside>
           {picture && (
             <figure className="photo">
-              <ViewTransition name={`park-photo-${parkId}`} share="travel" default="none">
+              <ViewTransition name={`park-photo-${parkId}`} share="travel of-park" default="none">
                 <PhotoButton shots={park.photos.map(parkShot)} first={0}><SwapPhoto src={parkPhoto(picture.url, 800)} alt={picture.alt} /></PhotoButton>
               </ViewTransition>
               <figcaption className="credit">{photoCredit(picture.credit)}</figcaption>

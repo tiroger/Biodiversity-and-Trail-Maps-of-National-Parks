@@ -10,12 +10,15 @@ export type Great = { root: TreeNode; leaves: TreeNode[]; /** The leaves of each
 const TAU = 2 * Math.PI;
 
 let great: Promise<Great> | undefined;
+let grown: Great | null = null;
+/** The great tree, if it has been loaded before. */
+export const grownTree = () => grown;
 /** Downloaded once. */
 export function greatTree(): Promise<Great> {
   if (!great) {
     great = fetch("/life/data/all").then(async (response) => {
       if (!response.ok) throw new Error("Could not load the great tree");
-      return growGreat(await response.json() as AllLife);
+      return (grown = growGreat(await response.json() as AllLife));
     });
     great.catch(() => { great = undefined; });
   }
@@ -142,4 +145,12 @@ export class GreatPicture {
     }
     return canvas;
   }
+}
+
+/** The last one is kept, so that coming back to the tree costs nothing. */
+let last: { key: string; great: Great; picture: GreatPicture } | null = null;
+export function pictureOf(great: Great, w: number, h: number, r: number, ratio: number): GreatPicture {
+  const key = [w, h, r, ratio].join();
+  if (last?.key !== key || last.great !== great) last = { key, great, picture: new GreatPicture(great, w, h, r, ratio) };
+  return last.picture;
 }

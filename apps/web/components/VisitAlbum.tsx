@@ -3,20 +3,22 @@
 import { byDay, type LoosePhoto } from "@parks/core/album";
 import type { JournalRecord } from "@parks/core/journal";
 import Link from "next/link";
-import { type CSSProperties, startTransition, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { type CSSProperties, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
 import { type AlbumPhoto, picture, pictureAhead } from "@/lib/album";
 import { clockName, count, daysName, monthName, weekday } from "@/lib/format";
 import { journal, type Member, type Sighting } from "@/lib/journal";
 import { rows } from "@/lib/rows";
+import { useTight } from "@/lib/tight";
 import type { Tile } from "@/lib/wall";
 import { Arrivals } from "./Arrivals";
 import { CloseButton, useEscape } from "./CloseButton";
 import type { Chapter, Way } from "./FamilyAlbum";
 import { Face } from "./Icon";
+import { PageTone } from "./PageTone";
 import { openPhotos, type Shot } from "./PhotoViewer";
 import { Tick } from "./Tick";
-import { shade, Tone } from "./Tone";
+import { shade } from "./Tone";
 
 type Props = {
   chapter: Chapter; members: Member[]; records: JournalRecord[]; next: Chapter | null; way: Way;
@@ -74,21 +76,30 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
   }
 
   useEscape(onClose);
+  useTight(title, chapter.key);
+  useLayoutEffect(() => {
+    // Its cover is another photo than the park's own, so on the way to or from another page one fades into the other.
+    const { dataset } = document.documentElement;
+    dataset.trades = chapter.key;
+    return () => { setTimeout(() => { if (dataset.trades === chapter.key) delete dataset.trades; }, 1200); };
+  }, [chapter.key]);
   return (
     <article className={`visit ${choosing ? "choosing" : ""}`}>
       <Arrivals />
-      <Tone color={park.color} />
+      <PageTone color={park.color} />
       <header className="cover over" style={shade(park.color)}>
+        <ViewTransition name={`park-photo-${park.id}`} share="travel of-park" default="none"><div className="cover-photo">
         <ViewTransition name={leaving ? undefined : "album-cover"} share="travel widens" default="none">
           <div className="cover-photo">
             <img src={picture(cover, "small")} alt="" fetchPriority="high" />
             {landed && <img className="covering" src={picture(cover, "large")} alt="" onLoad={({ currentTarget: photo }) => { const show = () => photo.classList.add("in"); photo.decode().then(show, show); }} />}
           </div>
         </ViewTransition>
+        </div></ViewTransition>
         <div className="cover-shade" />
         <CloseButton onClose={onClose} />
         <div className="cover-words">
-          <h1 ref={title} tabIndex={-1} className="title">{waiting && visit ? `More from ${park.name}` : park.name}</h1>
+          <ViewTransition name={waiting && visit ? undefined : `park-name-${park.id}`} share="travel-words" default="none"><h1 ref={title} tabIndex={-1} className="title">{waiting && visit ? `More from ${park.name}` : park.name}</h1></ViewTransition>
           <p className="lead">{daysName(chapter.start_on, chapter.end_on)}. {count(photos.length, "photo")}.</p>
           {choosing ? (
             <div className="who-was" role="group" aria-label="Who was there?">

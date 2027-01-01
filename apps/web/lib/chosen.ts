@@ -17,6 +17,11 @@ export function choosePark(id: string | null) {
 export const onChosenPark = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const useChosenPark = () => useSyncExternalStore(onChosenPark, chosenPark, () => null);
 
+/** True once the site has opened, so a page that is shown later can read its address at once. */
+let inside = false;
+export const isInside = () => inside;
+export function arrived() { inside = true; }
+
 /**
  * Where a link in the menu leads: to the chosen park's part of that page. On
  * the page itself, the same link goes back to where the page starts.

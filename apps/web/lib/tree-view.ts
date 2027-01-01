@@ -1,7 +1,7 @@
 import type { LifeSpecies } from "@parks/core/life";
 import * as d3 from "d3";
 
-import { type Great, GreatPicture, placesIn } from "./great-tree";
+import { type Great, GreatPicture, pictureOf, placesIn } from "./great-tree";
 import { orderName, titleOf } from "./life-names";
 import type { Leaf, Tree, TreeNode } from "./tree-layout";
 import { arrange } from "./tree-layout";
@@ -100,6 +100,7 @@ export class TreeView {
       if (!this.size.w) this.measure();
       this.size.r = this.radius();
       wood.shown = 1;
+      if (this.size.w && this.size.h) this.picture(wood, this.size.r); // Painted before anything moves.
     }
     this.glow();
   }
@@ -222,7 +223,7 @@ export class TreeView {
 
   private picture(wood: Wood, r: number) {
     const { w, h } = this.size;
-    return (wood.picture ??= new GreatPicture(wood.great, w, h, r, Math.min(devicePixelRatio || 1, 2)));
+    return (wood.picture ??= pictureOf(wood.great, w, h, r, Math.min(devicePixelRatio || 1, 2)));
   }
 
   private drawWood(wood: Wood) {
