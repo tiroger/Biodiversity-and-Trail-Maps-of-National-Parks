@@ -9,6 +9,7 @@ import { MONTHS, parkPhoto, parkPhotos, shortName, stateNames } from "@/lib/form
 import { useJournal } from "@/lib/journal";
 import { photoAhead } from "@/lib/ahead";
 import { calm, grow } from "@/lib/grow";
+import { choosePark, chosenPark, onChosenPark } from "@/lib/chosen";
 import { useKept } from "@/lib/kept";
 import type { Layout } from "@/lib/layouts";
 import { trail, wayOf } from "@/lib/trail";
@@ -58,13 +59,17 @@ function wordsLeave(panel: HTMLElement) {
 
 /** Photos land on the map one after another, but only the first time it is shown. */
 let landed = false;
+/** How far the sheet was open when this page was left. */
+let lastStage: Stage = "peek";
 
 export function ParkExplorer({ parks, starts, land, insets, frame, decades, activities }: Props) {
   const { person, marks, stops } = useJournal();
   const [shape, setShape] = useKept<Shape>("shape", "map");
-  const [pick, setPick] = useKept<Pick | null>("pick", null);
+  /** Chosen here before, or on another page. */
+  const [wanted] = useState(chosenPark);
+  const [pick, setPick] = useState<Pick | null>(wanted ? { id: wanted, from: null } : null);
   /** Nothing is chosen while this is "closed". */
-  const [stage, setStage] = useKept<Stage>("stage", "closed");
+  const [stage, setStage] = useState<Stage>(wanted ? lastStage : "closed");
   const [name, setName] = useKept("name", "");
   const [month, setMonth] = useKept("month", "");
   const [activity, setActivity] = useKept("activity", "");
@@ -150,6 +155,9 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
     };
     hop(calm() ? 0 : 9);
   }
+  // The menu can let go of the park too.
+  useEffect(() => onChosenPark(() => { if (!chosenPark()) close(); }));
+  useEffect(() => { choosePark(chosen ?? null); lastStage = stage === "full" ? "full" : "peek"; }, [chosen, stage]);
   useEffect(() => { landed = true; return () => clearTimeout(hops.current); }, []);
   // On a phone the map is wider than the screen. Coming back to it, the chosen park is in sight again.
   useLayoutEffect(() => {
@@ -262,7 +270,7 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
         </div>
         <Wall items={parks} show={matching} id={idOf} style={shadeOf}>
           {(entry, _, sizes) => (
-            <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => { setLeaving(entry.id); setOpening(false); setPick({ id: entry.id, from: null }); if (!isSheet()) setStage("peek"); }}>
+            <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => setLeaving(entry.id)}>
               {entry.photo && (
                 <ViewTransition name={leaving === entry.id ? `park-photo-${entry.id}` : undefined} share="travel" default="none">
                   <img src={parkPhoto(entry.photo.url, 800)} srcSet={parkPhotos(entry.photo.url)} sizes={sizes} alt="" loading="lazy" className="arrives" />

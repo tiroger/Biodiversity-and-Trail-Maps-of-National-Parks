@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
 
 import { Icon, tint } from "@/components/Icon";
+import { LetGo } from "@/components/LetGo";
 import { Months, MonthsKey } from "@/components/Months";
 import { Notices } from "@/components/Notices";
 import { ParkHero } from "@/components/ParkHero";
@@ -52,7 +53,7 @@ export default async function ParkPage({ params }: Props) {
   return (
     <article className="park">
       <Tone color={park.color} />
-      {main ? <ParkHero id={park.id} name={name} photo={{ ...main, credit: photoCredit(main.credit) }} shots={shots} shape={closes}>{intro}</ParkHero> : <header className="plain"><h1 className="title">{name}</h1>{intro}</header>}
+      {main ? <ParkHero id={park.id} name={name} photo={{ ...main, credit: photoCredit(main.credit) }} shots={shots} shape={closes}>{intro}</ParkHero> : <header className="plain"><LetGo park={park.id} /><h1 className="title">{name}</h1>{intro}</header>}
 
       <Notices code={park.nps_code} notices={park.alerts} checkedOn={park.nps_checked_on} site={site} />
 

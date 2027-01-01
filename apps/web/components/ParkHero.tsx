@@ -7,6 +7,7 @@ import { PLACES } from "@/lib/ahead";
 import { parkPhoto, parkPhotos } from "@/lib/format";
 import { calm } from "@/lib/grow";
 import { useTight } from "@/lib/tight";
+import { LetGo } from "./LetGo";
 import { PhotoButton, type Shot } from "./PhotoViewer";
 
 type Props = { id: string; name: string; photo: { url: string; alt: string; credit: string }; shots: Shot[]; shape: Shape | null; children: ReactNode };
@@ -104,6 +105,7 @@ export function ParkHero({ id, name, photo, shots, shape, children }: Props) {
           <ViewTransition name={`park-name-${id}`} share="travel-words" default="none"><h1 ref={title} className="title">{name}</h1></ViewTransition>
           <div className="intro">{children}</div>
         </div>
+        <LetGo park={id} />
         <p className="credit">{shape && <span className="real">The park&rsquo;s real shape{shape.trimmed && ", without its small far-off pieces"}. </span>}{photo.credit}</p>
       </div>
     </header>

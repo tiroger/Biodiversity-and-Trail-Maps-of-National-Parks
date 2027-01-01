@@ -9,13 +9,14 @@ import { journal, useJournal } from "@/lib/journal";
 import { FRAME, settle, type Spot } from "@/lib/settle";
 import { trail, wayOf } from "@/lib/trail";
 import { Arrivals } from "./Arrivals";
+import { CloseButton, useEscape } from "./CloseButton";
 import type { AlbumPark, Chapter, Way } from "./FamilyAlbum";
-import { shade } from "./Tone";
+import { shade, Tone } from "./Tone";
 import { Trail } from "./Trail";
 
 type Props = {
   parks: AlbumPark[]; land: string; insets: { id: string; name: string; x: number; y: number; box: number; path: string }[]; chapters: Chapter[];
-  account: "unknown" | "off" | "out" | "in"; status: "waiting" | "ready" | "none" | "unreachable"; way: Way; added: string | null; onShow: (key: string, place: Way["place"]) => void;
+  account: "unknown" | "off" | "out" | "in"; status: "waiting" | "ready" | "none" | "unreachable"; way: Way; added: string | null; /** Chosen on another page. */ here: AlbumPark | null; onClose: () => void; onShow: (key: string, place: Way["place"]) => void;
 };
 type Stack = { park: AlbumPark; chapters: Chapter[]; /** The one it opens: a new one first, then the last visit. */ first: Chapter; photos: AlbumPhoto[] };
 
@@ -27,7 +28,7 @@ const middle = ({ x, y, w, h }: Spot) => [x + w / 2, y + h / 2] as const;
 const landed = new Set<boolean>();
 
 /** Every park the family has photos of, as a small pile of prints on the map. */
-export function AlbumMap({ parks, land, insets, chapters, account, status, way, added, onShow }: Props) {
+export function AlbumMap({ parks, land, insets, chapters, account, status, way, added, here, onShow, onClose }: Props) {
   /** On a phone the map comes closer once somebody swipes through the photos, and is still there after a visit. */
   const [close, setClose] = useState(() => way.key !== null && isNarrow());
   const [lit, setLit] = useState(close ? way.key : null);
@@ -63,7 +64,10 @@ export function AlbumMap({ parks, land, insets, chapters, account, status, way, 
   useEffect(() => { if (!likely) return; const soon = setTimeout(() => pictureAhead(likely.cover), 120); return () => clearTimeout(soon); }, [likely]);
   const total = visits.reduce((sum, { photos }) => sum + photos.length, 0);
   const pointed = chapters.find((chapter) => chapter.key === lit);
-  const looked = close && pointed ? middle(narrow.get(pointed.park.id)!) : null;
+  /** The chosen park, when there is no photo of it to open. */
+  const bare = here && !wide.has(here.id) ? here : null;
+  const looked = close && pointed ? middle(narrow.get(pointed.park.id)!) : bare && isNarrow() ? [bare.x, bare.y] as const : null;
+  useEscape(() => { if (here) onClose(); });
   const zoom = looked ? 1.75 : 1;
   const towards = (at: number, size: number) => Math.max(88 - 100 * zoom, Math.min(12, 50 - (at / size) * 100 * zoom));
 
@@ -104,7 +108,7 @@ export function AlbumMap({ parks, land, insets, chapters, account, status, way, 
     : status === "unreachable" && !chapters.length ? <p className="lead">The album could not be reached. Check your internet and try again.</p>
       : status !== "waiting" ? (
         <>
-          {visits.length > 0 && <p className="lead"><strong key={total} className="number">{total.toLocaleString("en-US")}</strong> {total === 1 ? "photo" : "photos"} from {count(visits.length, "visit")} to {count(new Set(visits.map(({ park }) => park.id)).size, "park")}, since {visits.at(-1)!.start_on.slice(0, 4)}.</p>}
+          {bare && chapters.length > 0 ? <p className="lead">No photos of {bare.name} yet.</p> : visits.length > 0 && <p className="lead"><strong key={total} className="number">{total.toLocaleString("en-US")}</strong> {total === 1 ? "photo" : "photos"} from {count(visits.length, "visit")} to {count(new Set(visits.map(({ park }) => park.id)).size, "park")}, since {visits.at(-1)!.start_on.slice(0, 4)}.</p>}
           {waiting.length > 0 && <>
             <p className={visits.length ? "soft" : "lead"}>{count(waiting.length, "visit")} {waiting.length === 1 ? "is" : "are"} waiting for you to look through.</p>
             <button type="button" className="sun" onClick={() => onShow(waiting[0]!.key, isNarrow() ? "strip" : "map")}>{visits.length ? "See the new photos" : "Start the album"}</button>
@@ -116,6 +120,8 @@ export function AlbumMap({ parks, land, insets, chapters, account, status, way, 
   return (
     <div className={`album over-wide ${chapters.length && !example ? "with-photos" : ""} ${fresh ? "landing" : ""}`}>
       <Arrivals />
+      <Tone color={here?.color ?? null} />
+      {here && <CloseButton onClose={onClose} />}
       <div className="journeys">
         <div className="album-words">
           <h1 className="title">Family album</h1>
@@ -131,6 +137,7 @@ export function AlbumMap({ parks, land, insets, chapters, account, status, way, 
               <g className="others">{parks.map(({ id, x, y }) => !wide.has(id) && <rect key={id} className={been.has(id) ? "been" : undefined} x={x - 4.5} y={y - 4.5} width={9} height={9} />)}</g>
               {lines.map((line, i) => <Trail key={`${i} ${line}`} path={line} className={i ? "for-narrow" : "for-wide"} />)}
             </svg>
+            {bare && <span className="whereabouts" style={{ left: `${bare.x / 10}cqw`, top: `${bare.y / 10}cqw` }}>{bare.name}</span>}
             {stacks.map(({ park, first, photos, chapters: own }) => {
               const [a, b] = [wide.get(park.id)!, narrow.get(park.id)!];
               // From 0 for the first visit to 1 for the last.

@@ -43,6 +43,8 @@ export const allCodes = () => facts().prepare("SELECT DISTINCT nps_api_code code
 let trees: (ReturnType<typeof lifeParks>[number] & { color: SiteColor | null })[] | undefined;
 export const treeParks = () => (trees ??= plain(lifeParks(facts())).map((park) => ({ ...park, color: colorOf(park.photos[0]?.url) })));
 let everything: AllLife | undefined;
+/** Parks the National Park Service has no species list for. */
+export const treeless = () => allParks().filter((park) => !treeParks().some(({ id }) => id === park.id)).map(({ id, name, color }) => ({ id, name, color }));
 export const allSpecies = () => (everything ??= allLife(facts(), treeParks()));
 /** How many kinds of living things there are in all the parks together. */
 export const allKinds = () => allSpecies().groups.reduce((sum, [, orders]) => sum + orders.reduce((n, [, families]) => n + families.reduce((m, [, kinds]) => m + kinds, 0), 0), 0);

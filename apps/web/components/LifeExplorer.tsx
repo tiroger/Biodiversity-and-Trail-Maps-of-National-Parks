@@ -10,6 +10,7 @@ import { dayName, photoCredit, parkPhoto, parkShot, shortName, today } from "@/l
 import { journal, useJournal } from "@/lib/journal";
 import { type Great, greatTree } from "@/lib/great-tree";
 import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
+import { choosePark, chosenPark, useChosenPark } from "@/lib/chosen";
 import { calm } from "@/lib/grow";
 import { hush, say } from "@/lib/speak";
 import { speciesIn } from "@/lib/species";
@@ -29,7 +30,7 @@ export type TreePark = { id: string; name: string; species: number; photos: { ur
 type Light = "protect" | "found" | "only";
 const LIGHTS: { id: Light; name: string }[] = [{ id: "protect", name: "Needs protection" }, { id: "found", name: "Found by you" }, { id: "only", name: "On no other park's list" }];
 
-export function LifeExplorer({ parks, kinds, land, listsFrom }: { parks: TreePark[]; /** How many kinds of living things all the parks have together. */ kinds: number; land: string; listsFrom: string }) {
+export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: TreePark[]; /** Parks without a list, and so without a tree. */ bare: { id: string; name: string; color: SiteColor | null }[]; /** How many kinds of living things all the parks have together. */ kinds: number; land: string; listsFrom: string }) {
   const { person, sightings } = useJournal();
   const router = useRouter();
   /** From the address. Null for the great tree of every park. */
@@ -59,6 +60,10 @@ export function LifeExplorer({ parks, kinds, land, listsFrom }: { parks: TreePar
     if (parkId === null) { setNear(null); setLoaded(null); setPinnedId(null); }
   }
   const park = parks.find((entry) => entry.id === parkId) ?? null;
+  /** Chosen on another page, but it has no tree. */
+  const stored = useChosenPark();
+  const treeless = park ? null : bare.find((entry) => entry.id === stored) ?? null;
+  useEffect(() => { if (parkId || !bare.some((entry) => entry.id === chosenPark())) choosePark(parkId); }, [parkId, bare]);
   const place = (id: string | null) => { const at = parks.findIndex((entry) => entry.id === id); return at < 0 ? null : at; };
   // Until the next park's list arrives, the last tree stays, and everything about it is still about that park.
   const treeId = loaded?.parkId ?? parkId ?? "";
@@ -120,7 +125,7 @@ export function LifeExplorer({ parks, kinds, land, listsFrom }: { parks: TreePar
   }
   function close() { hush(); router.push("/life", { scroll: false }); }
   useEffect(() => { if (parkId) router.prefetch("/life"); }, [parkId, router]);
-  useEscape(() => { if (pinned) choose.current(null); else if (parkId) close(); });
+  useEscape(() => { if (pinned) choose.current(null); else if (parkId) close(); else if (treeless) choosePark(null); });
   function show(leaf: Leaf) {
     setFocus(leaf.group.id);
     choose.current(leaf);
@@ -160,13 +165,13 @@ export function LifeExplorer({ parks, kinds, land, listsFrom }: { parks: TreePar
   const count = (id: string) => tree?.root.children.find((n) => n.key === id)?.leaves ?? 0;
   return (
     <div className={`life ${park ? "" : "all"}`}>
-      <Tone color={park?.color ?? null} />
-      {park && <CloseButton onClose={close} />}
+      <Tone color={(park ?? treeless)?.color ?? null} />
+      {(park || treeless) && <CloseButton onClose={park ? close : () => choosePark(null)} />}
       <header key={park ? "park" : "all"} className={`life-head ${turned ? "turned" : ""}`}>
         {!park ? (
           <>
-            <ParkPicker parks={parks} value={null} onChange={(id) => go(id)}><span className="title rise" aria-hidden="true">Pick a park</span></ParkPicker>
-            <p className="lead">{failed ? "The tree did not load. Check your connection and open this page again." : <><strong>{(shining?.species ?? kinds).toLocaleString("en-US")}</strong> kinds of living things{shining && ` in ${shortName(shining.name)}`}</>}</p>
+            <ParkPicker parks={parks} value={null} onChange={(id) => go(id)}><span className="title rise" aria-hidden="true">{treeless ? shortName(treeless.name) : "Pick a park"}</span></ParkPicker>
+            <p className="lead">{failed ? "The tree did not load. Check your connection and open this page again." : treeless && !shining ? "This park has no species list yet." : <><strong>{(shining?.species ?? kinds).toLocaleString("en-US")}</strong> kinds of living things{shining && ` in ${shortName(shining.name)}`}</>}</p>
           </>
         ) : <>
         <ParkPicker parks={parks} value={parkId} onChange={(id) => go(id)}><span key={park.id} className="title rise" aria-hidden="true">{shortName(park.name)}</span></ParkPicker>
