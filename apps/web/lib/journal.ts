@@ -4,7 +4,7 @@ import type { BadgeProgress, Find, JournalRecord } from "@parks/core/journal";
 import {
   addSighting, addStamp, addVisit, badgeProgress, parkMarks, readJournal, removeMember, removeVisit, takeBack, toggleWish,
 } from "@parks/core/journal";
-import { addPhotos, daysInParks, type LoosePhoto, type ParkDay, type Stop, stopsOf, type Suggestion, togglePresence } from "@parks/core/album";
+import { addPhotos, daysInParks, type LoosePhoto, type ParkDay, photoStamps, type Stop, stopsOf, type Suggestion, togglePresence } from "@parks/core/album";
 import { addChanges, type Change, changesBetween, dropSent, joinJournals, sameRecords, withUnsent } from "@parks/core/sync";
 import { useSyncExternalStore } from "react";
 
@@ -329,17 +329,17 @@ if (typeof window !== "undefined") {
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
 /** Worked out again only when something it is made from has changed. */
-let places: { from: State; stops: Stop[]; trail: Stop[]; marks: ReturnType<typeof parkMarks> } | undefined;
+let places: { from: State; stops: Stop[]; trail: Stop[]; marks: ReturnType<typeof parkMarks>; photoStamps: ReturnType<typeof photoStamps> } | undefined;
 function placesOf(current: State) {
   const { records, photoDays, memberId } = current;
   if (places && places.from.records === records && places.from.photoDays === photoDays && places.from.memberId === memberId) return places;
   const stops = stopsOf(records, photoDays, memberId);
-  return (places = { from: current, stops, trail: stopsOf(records, photoDays, null), marks: parkMarks(records, memberId, stops) });
+  return (places = { from: current, stops, trail: stopsOf(records, photoDays, null), marks: parkMarks(records, memberId, stops), photoStamps: photoStamps(records, photoDays, memberId) });
 }
 
 export function useJournal() {
   const current = useSyncExternalStore(subscribe, () => state, () => EMPTY);
-  const { stops, trail, marks } = placesOf(current);
+  const { stops, trail, marks, photoStamps } = placesOf(current);
   const all = members(current.records);
   return {
     ...current, members: all,
@@ -349,5 +349,7 @@ export function useJournal() {
     visits: current.records.filter((record): record is Visit => record.type === "visit" && record.member_ids.includes(current.memberId!)),
     /** Where the current explorer has been, from the first time to the last. `trail` is where anyone in the family has. */
     stops, trail, marks,
+    /** One for each park with photos. */
+    photoStamps,
   };
 }

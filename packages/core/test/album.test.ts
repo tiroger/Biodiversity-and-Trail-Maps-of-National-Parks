@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addPhotos, byDay, coverOf, daysInParks, type LoosePhoto, photosOf, stopsOf, suggestVisits, togglePresence } from "../src/family/album.ts";
+import { addPhotos, byDay, coverOf, daysInParks, type LoosePhoto, photosOf, photoStamps, stopsOf, suggestVisits, togglePresence } from "../src/family/album.ts";
 import { addSighting, addVisit, type JournalRecord, readJournal, removeMember, removeVisit } from "../src/family/journal.ts";
 import { FamilyRecord } from "../src/family/records.ts";
 import { joinJournals } from "../src/family/sync.ts";
@@ -56,6 +56,14 @@ describe("where the family has been", () => {
     expect(short(records, loose, "m1")).toEqual([["pinn", "2025-04-03", "2025-04-05", true], ...fromPhotos.slice(1)]);
     expect(short(records, loose, "m2")).toEqual(fromPhotos.slice(1));
     expect(short(records, loose)).toHaveLength(3);
+  });
+  it("stamps each park with photos once, on the first day, for those who were there", () => {
+    const stamps = (records: JournalRecord[], who: string | null) => photoStamps(records, daysInParks(loose), who);
+    const first = [{ park_id: "pinn", on: "2025-04-03" }, { park_id: "jotr", on: "2025-06-01" }];
+    expect(stamps([], null)).toEqual(first);
+    const { records } = addPhotos([], { ...suggestVisits(loose, []).at(-1)!, member_ids: ["m1"] }, newId);
+    expect(stamps(records, "m1")).toEqual(first);
+    expect(stamps(records, "m2")).toEqual([first[1], { park_id: "pinn", on: "2025-08-01" }]);
   });
   it("forgets a park when its photos are left out", () => {
     expect(short([], loose.filter(({ park_id }) => park_id !== "jotr")).map(([park]) => park)).toEqual(["pinn", "pinn"]);

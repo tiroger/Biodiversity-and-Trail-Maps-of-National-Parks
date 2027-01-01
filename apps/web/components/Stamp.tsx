@@ -4,7 +4,7 @@ import { stampDay } from "@/lib/format";
 import type { SiteColor } from "./Tone";
 
 /** What a park's stamps have in common. The shape is the park's outline, drawn to fit the middle of a stamp. */
-export type StampPark = { id: string; name: string; shape: string | null; color: SiteColor | null };
+export type StampPark = { id: string; name: string; /** "National Park", on the stamp its photos earn. */ kind: string; shape: string | null; color: SiteColor | null };
 
 const MIDDLE = 100;
 const arc = (r: number, from: number, to: number) => {

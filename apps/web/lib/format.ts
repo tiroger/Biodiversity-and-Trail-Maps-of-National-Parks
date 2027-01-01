@@ -1,4 +1,6 @@
 export const shortName = (name: string) => name.replace(/^National Park of /, "").replace(/ National Park( and Preserve)?$/, "");
+/** What a park is, for the stamp with the park's own name. */
+export const parkKind = (name: string) => (name.endsWith("and Preserve") ? "National Park and Preserve" : "National Park");
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const STATES: Record<string, string> = {

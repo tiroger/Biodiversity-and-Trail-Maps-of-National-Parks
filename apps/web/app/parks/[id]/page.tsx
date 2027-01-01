@@ -18,7 +18,7 @@ import { ParkStamps } from "@/components/ParkStamps";
 import { ThingsToDo } from "@/components/ThingsToDo";
 import { Tone } from "@/components/Tone";
 import { allParks, onePark } from "@/lib/facts";
-import { area, dayName, photoCredit, parkShot, shortName, stateNames, webLink } from "@/lib/format";
+import { area, dayName, photoCredit, parkShot, parkKind, shortName, stateNames, webLink } from "@/lib/format";
 import { parkShape, stampShape, stampSlots } from "@/lib/layouts";
 import { groupOf } from "@/lib/life-names";
 
@@ -110,7 +110,7 @@ export default async function ParkPage({ params }: Props) {
       {park.stamp_places.length > 0 && (
         <section id="stamps" className="band paper" aria-labelledby="stamps-title">
           <h2 id="stamps-title">Passport stamps</h2>
-          <ParkStamps park={{ id: park.id, name, shape: stampShape(park.outline), color: park.color }} places={park.stamp_places} slots={stampSlots(park.stamp_places.length)}>
+          <ParkStamps park={{ id: park.id, name, kind: parkKind(park.name), shape: stampShape(park.outline), color: park.color }} places={park.stamp_places} slots={[stampSlots(park.stamp_places.length), stampSlots(park.stamp_places.length + 1)]}>
             {shape && <svg viewBox="0 0 560 420"><path d={shape.path} /></svg>}
           </ParkStamps>
         </section>
