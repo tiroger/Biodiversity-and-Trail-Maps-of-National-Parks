@@ -12,10 +12,11 @@
 .intro > .marks { pointer-events: auto; margin-top: .35rem; }
 /* As large as the longest word allows. */
 .hero .title { font-size: min(calc(76vw / var(--long)), 19svh, calc(48svh / var(--lines)), 11rem); line-height: .86; margin-left: -.04em; }
+.hero .unpick { view-transition-name: visit-close; }
 .when-where { font-weight: 600; }
 .hero .screen > .credit { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 .3em; position: absolute; right: 0; bottom: 0; max-width: 40vw; padding: .5rem var(--edge) .75rem 1rem; background: color-mix(in oklab, var(--ground), transparent 25%); color: var(--ink); text-align: right; pointer-events: none; }
 .real { opacity: var(--closed, 0); }
-.park > .plain { display: grid; gap: .9rem; justify-items: start; padding: 3rem var(--edge); }
+.park > .plain { position: relative; display: grid; gap: .9rem; justify-items: start; padding: 3rem var(--edge); }
 
 .park > * { min-width: 0; }
 .park p { overflow-wrap: anywhere; }
@@ -93,6 +94,10 @@
   .camps > li { grid-template-columns: minmax(0, 1fr); }
   .hero .title { font-size: min(calc(150vw / var(--long)), 4.75rem, calc(26svh / var(--lines))); }
   .hero-words { width: 100%; padding-bottom: 3.25rem; gap: .65rem; }
+  /* As on the other pages, the cross stands by the name here. */
+  .hero .screen { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; }
+  .hero-words, .hero .unpick { position: relative; inset: auto; grid-area: 1 / 1; }
+  .hero .unpick { align-self: start; justify-self: end; margin: -3rem calc(var(--edge) - .6rem) 0 0; }
   .hero .lead { font-size: 1.0625rem; line-height: 1.4; }
   .hero .screen > .credit { left: 0; padding: .5rem var(--edge) 1rem; max-width: none; background: none; text-align: left; flex-direction: row-reverse; }
   .words-shade { right: 0; mask: none; }

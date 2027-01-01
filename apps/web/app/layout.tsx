@@ -15,6 +15,7 @@ import { Awards } from "@/components/BadgeDialog";
 import { Explorers } from "@/components/Explorers";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { SiteNav } from "@/components/SiteNav";
+import { treeless } from "@/lib/facts";
 
 export const metadata: Metadata = {
   title: { default: "Park Journal", template: "%s | Park Journal" },
@@ -37,7 +38,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <a className="skip" href="#main">Skip to the page</a>
         <header className="site">
           <Link href="/" className="brand">Park Journal</Link>
-          <SiteNav />
+          <SiteNav treeless={treeless().map(({ id }) => id)} />
           <Explorers />
           <AccountLink when="out" />
         </header>

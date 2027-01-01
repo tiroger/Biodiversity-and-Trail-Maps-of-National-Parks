@@ -9,10 +9,12 @@ import { MONTHS, parkPhoto, parkPhotos, shortName, stateNames } from "@/lib/form
 import { useJournal } from "@/lib/journal";
 import { photoAhead } from "@/lib/ahead";
 import { calm, grow } from "@/lib/grow";
+import { choosePark, chosenPark, onChosenPark } from "@/lib/chosen";
 import { useKept } from "@/lib/kept";
 import type { Layout } from "@/lib/layouts";
 import { trail, wayOf } from "@/lib/trail";
 import { ChosenPark, isSheet, type Pick, type Stage } from "./ChosenPark";
+import { Peek, type Peeking } from "./Peek";
 import { type Start, Starts } from "./Starts";
 import { Tabs } from "./Tabs";
 import { shade, type SiteColor, Tone } from "./Tone";
@@ -23,12 +25,13 @@ export type HomePark = {
   id: string; name: string; states: string[]; acres: number; established_on: string; summary: string | null; activities: string[];
   photo: { url: string; alt: string; credit: string } | null; color: SiteColor | null; camping: OpenStatus[] | null; layout: Layout;
 };
-type Shape = "map" | "size" | "age";
+export type Shape = "map" | "size" | "age";
 type Props = {
   parks: HomePark[];
   starts: Start[];
-  land: string;
-  insets: { id: string; name: string; x: number; y: number; box: number; path: string }[];
+  /** Each state's own outline. */
+  lands: { state: string | null; path: string }[];
+  insets: { id: string; state: string; name: string; x: number; y: number; box: number; path: string }[];
   frame: { width: number; height: number };
   decades: { name: string; x: number }[];
   activities: { id: string; label: string }[];
@@ -58,13 +61,17 @@ function wordsLeave(panel: HTMLElement) {
 
 /** Photos land on the map one after another, but only the first time it is shown. */
 let landed = false;
+/** How far the sheet was open when this page was left. */
+let lastStage: Stage = "peek";
 
-export function ParkExplorer({ parks, starts, land, insets, frame, decades, activities }: Props) {
+export function ParkExplorer({ parks, starts, lands, insets, frame, decades, activities }: Props) {
   const { person, marks, stops } = useJournal();
   const [shape, setShape] = useKept<Shape>("shape", "map");
-  const [pick, setPick] = useKept<Pick | null>("pick", null);
+  /** Chosen here before, or on another page. */
+  const [wanted] = useState(chosenPark);
+  const [pick, setPick] = useState<Pick | null>(wanted ? { id: wanted, from: null } : null);
   /** Nothing is chosen while this is "closed". */
-  const [stage, setStage] = useKept<Stage>("stage", "closed");
+  const [stage, setStage] = useState<Stage>(wanted ? lastStage : "closed");
   const [name, setName] = useKept("name", "");
   const [month, setMonth] = useKept("month", "");
   const [activity, setActivity] = useKept("activity", "");
@@ -77,6 +84,7 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
   /** Whether the panel was just opened, and not changed from one park to another. */
   const [opening, setOpening] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const peek = useRef<Peeking>(null);
   const hops = useRef<ReturnType<typeof setTimeout>>(undefined);
   const chosen = stage === "closed" ? null : pick?.id;
 
@@ -150,7 +158,11 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
     };
     hop(calm() ? 0 : 9);
   }
-  useEffect(() => { landed = true; return () => clearTimeout(hops.current); }, []);
+  // The menu can let go of the park too.
+  useEffect(() => onChosenPark(() => { if (!chosenPark()) close(); }));
+  useEffect(() => { choosePark(chosen ?? null); lastStage = stage === "full" ? "full" : "peek"; }, [chosen, stage]);
+  useEffect(() => { landed = true; }, []);
+  useEffect(() => () => clearTimeout(hops.current), []);
   // On a phone the map is wider than the screen. Coming back to it, the chosen park is in sight again.
   useLayoutEffect(() => {
     const tile = top.current!.querySelector<HTMLElement>('.tile[aria-pressed="true"]');
@@ -168,16 +180,16 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
   const soon = ({ photo }: HomePark) => { if (photo) photoAhead(photo.url, "panel"); };
   const point = (id: string | null) => { setLit(id); const entry = parks.find((some) => some.id === id); if (entry) soon(entry); };
 
-  /** Picks the nearest tile, so small ones are easy to hit with a thumb. */
+  /** Picks the card under the pointer, or the nearest tile. */
   function tap(event: MouseEvent<HTMLElement>) {
     if (event.detail === 0) return;
     const box = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * frame.width;
     const y = ((event.clientY - box.top) / box.height) * frame.height;
-    const gap = ({ layout: { [shape]: at } }: HomePark) => Math.hypot(Math.max(at.x - x, 0, x - at.x - at.w), Math.max(at.y - y, 0, y - at.y - at.h));
-    const nearest = parks.reduce((best, entry) => (gap(entry) < gap(best) ? entry : best));
-    if (gap(nearest) < 22) choose(nearest.id);
-    else close();
+    const id = peek.current!.at(x, y);
+    if (!id) return close();
+    choose(id, peek.current!.card(id) ?? undefined);
+    peek.current!.clear();
   }
 
   return (
@@ -191,11 +203,11 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
             <div className={`spread as-${shape} ${lit ? "lighting" : ""} ${fresh ? "landing" : ""}`} role="group" aria-label="All 64 national parks" style={{ aspectRatio: `${frame.width} / ${frame.height}` }} onClick={tap}>
               <svg viewBox={`0 0 ${frame.width} ${frame.height}`} aria-hidden="true">
                 <g className="land">
-                  <path d={land} />
+                  {lands.map(({ state, path }, i) => <path key={state ?? i} data-state={state ?? undefined} d={path} />)}
                   {insets.map((inset) => (
                     <g key={inset.id}>
                       <rect x={inset.x} y={inset.y} width={inset.box} height={inset.box} />
-                      <path d={inset.path} />
+                      <path data-state={inset.state} d={inset.path} />
                       <text x={inset.x + inset.box / 2} y={inset.y - 8}>{inset.name}</text>
                     </g>
                   ))}
@@ -203,15 +215,16 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
                 <g className="decades">{decades.map(({ name: decade, x }) => <text key={decade} x={x} y={frame.height - 9}>{decade}</text>)}</g>
               </svg>
               {way && <svg className="way" viewBox={`0 0 ${frame.width} ${frame.height}`} aria-hidden="true"><Trail key={way} path={way} /></svg>}
+              <Peek ref={peek} parks={parks} shape={shape} been={marks.been} want={marks.want} chosen={chosen ?? null} onRest={(id) => { const entry = parks.find((some) => some.id === id); if (entry) soon(entry); }} />
               {parks.map((entry, i) => {
                 const { x, y, w, h } = entry.layout[shape];
                 const state = [marks.been.has(entry.id) && "been", marks.want.has(entry.id) && "want", !matching.has(entry.id) && "dim", entry.id === chosen && "chosen", entry.id === lit && "lit"].filter(Boolean).join(" ");
                 const words = `${shortName(entry.name)}${marks.been.has(entry.id) ? ", been there" : ""}${marks.want.has(entry.id) ? ", on the wishlist" : ""}`;
                 return (
-                  <button key={entry.id} type="button" data-park={entry.id} className={`tile spot ${state}`} aria-label={words} aria-pressed={entry.id === chosen} title={shortName(entry.name)}
+                  <button key={entry.id} type="button" data-park={entry.id} className={`tile spot ${state}`} aria-label={words} aria-pressed={entry.id === chosen}
                     style={{ "--x": x / 10, "--y": y / 10, "--w": w / 10, "--h": h / 10, "--land": `${Math.round(entry.layout.map.x * .3 + (i % 7) * 20)}ms`, "--wait": `${(i % 16) * 14}ms`, ...shade(entry.color) } as CSSProperties}
-                    onPointerEnter={() => soon(entry)}
-                    onClick={(event) => { if (event.detail === 0) choose(entry.id, undefined, true); /* From the keyboard. A tap is handled by the map. */ }}>
+                    onPointerDown={() => soon(entry)}
+                    onClick={(event) => { if (event.detail === 0) { choose(entry.id, peek.current!.card(entry.id) ?? undefined, true); peek.current!.clear(); } /* From the keyboard. A tap is handled by the map. */ }}>
                     {entry.photo && <img className="arrives" src={parkPhoto(entry.photo.url, shape === "size" && w > 115 ? 480 : 240)} alt="" />}
                     {entry.layout.size.w > 115 && entry.layout.size.h > 55 && <span className="words">{shortName(entry.name)}</span>}
                   </button>
@@ -262,7 +275,7 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
         </div>
         <Wall items={parks} show={matching} id={idOf} style={shadeOf}>
           {(entry, _, sizes) => (
-            <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => { setLeaving(entry.id); setOpening(false); setPick({ id: entry.id, from: null }); if (!isSheet()) setStage("peek"); }}>
+            <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => setLeaving(entry.id)}>
               {entry.photo && (
                 <ViewTransition name={leaving === entry.id ? `park-photo-${entry.id}` : undefined} share="travel" default="none">
                   <img src={parkPhoto(entry.photo.url, 800)} srcSet={parkPhotos(entry.photo.url)} sizes={sizes} alt="" loading="lazy" className="arrives" />

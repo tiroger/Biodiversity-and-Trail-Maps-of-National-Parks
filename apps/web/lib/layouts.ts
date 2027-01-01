@@ -6,10 +6,11 @@ import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import atlas from "us-atlas/states-10m.json";
 
+import { stateCode } from "./format";
 import { FRAME, settle, type Spot, tidy } from "./settle";
 
 /** The three ways the front page arranges the same 64 parks, worked out once at build time. */
-export type Layout = { map: Spot; size: Spot; age: Spot };
+export type Layout = { map: Spot; size: Spot; age: Spot; /** The room its state takes on the map. */ state: Spot };
 
 const topology = atlas as unknown as Topology<{ states: GeometryCollection<{ name: string }> }>;
 const states = feature(topology, topology.objects.states) as FeatureCollection<Geometry, { name: string }>;
@@ -88,11 +89,21 @@ function byAge(parks: ParkCard[]): { spots: Spot[]; decades: { name: string; x: 
 }
 
 export function parkLayouts(parks: ParkCard[]) {
-  const { land, insets: far, place } = landMap(FRAME.width, FRAME.height, 14);
+  const { insets: far, place } = landMap(FRAME.width, FRAME.height, 14);
   const map = settle(parks.map(place), SIDE, 2);
   const size = bySize(parks);
   const { spots: age, decades } = byAge(parks);
-  return { land, insets: far, decades, layouts: parks.map((_, i): Layout => ({ map: map[i]!, size: size[i]!, age: age[i]! })) };
+  const projection = usa(FRAME.width, FRAME.height, 14);
+  const outline = d3.geoPath(projection);
+  const stateOf = (park: ParkCard): Spot => {
+    const inset = far.find(({ id }) => id === park.id);
+    if (inset) return { x: inset.x, y: inset.y, w: inset.box, h: inset.box };
+    const state = near.find((entry) => d3.geoContains(entry, [park.longitude, park.latitude])) ?? near.find((entry) => stateCode(entry.properties.name) === park.states[0])!;
+    const [[left, top], [right, bottom]] = outline.bounds(state);
+    return { x: tidy(left), y: tidy(top), w: tidy(right - left), h: tidy(bottom - top) };
+  };
+  const lands = near.map((state) => ({ state: stateCode(state.properties.name) ?? null, path: round(outline(state)) }));
+  return { lands, insets: far.map((inset) => ({ ...inset, state: inset.id === "npsa" ? "AS" : "VI" })), decades, layouts: parks.map((park, i): Layout => ({ map: map[i]!, size: size[i]!, age: age[i]!, state: stateOf(park) })) };
 }
 
 type Ring = number[][];

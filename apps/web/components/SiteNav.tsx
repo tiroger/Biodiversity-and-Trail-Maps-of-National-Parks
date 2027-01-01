@@ -3,9 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const LINKS = [{ href: "/", label: "Parks", of: /^\/($|parks)/ }, { href: "/life", label: "Tree of life", of: /^\/life/ }, { href: "/album", label: "Album", of: /^\/album/ }, { href: "/badges", label: "Badges", of: /^\/badges/ }];
+import { choosePark, useChosenPark, wayTo } from "@/lib/chosen";
 
-export function SiteNav() {
+const LINKS = [{ page: "/", label: "Parks", of: /^\/($|parks)/ }, { page: "/life", label: "Tree of life", of: /^\/life/ }, { page: "/album", label: "Album", of: /^\/album/ }, { page: "/badges", label: "Badges", of: /^\/badges/ }] as const;
+
+export function SiteNav({ treeless }: { /** Parks without a species list. */ treeless: string[] }) {
   const path = usePathname();
-  return <nav aria-label="Site">{LINKS.map(({ href, label, of }) => <Link key={href} href={href} aria-current={of.test(path) ? "page" : undefined}>{label}</Link>)}</nav>;
+  const park = useChosenPark();
+  return (
+    <nav aria-label="Site">
+      {LINKS.map(({ page, label, of }) => (
+        <Link key={page} href={wayTo(page, park, of.test(path), treeless)} aria-current={of.test(path) ? "page" : undefined}
+          onClick={(event) => { if (path === page && !event.metaKey && !event.ctrlKey && !event.shiftKey) choosePark(null); }}>{label}</Link>
+      ))}
+    </nav>
+  );
 }

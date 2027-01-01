@@ -6,6 +6,7 @@ import { startTransition, Suspense, useCallback, useEffect, useLayoutEffect, use
 import { flushSync } from "react-dom";
 
 import { type AlbumPhoto, leaveOut, useAlbum } from "@/lib/album";
+import { choosePark, chosenPark } from "@/lib/chosen";
 import type { ExampleVisit } from "@/lib/example";
 import { journal, useJournal, type Visit } from "@/lib/journal";
 import { AlbumMap } from "./AlbumMap";
@@ -19,10 +20,13 @@ export type Chapter = { key: string; park: AlbumPark; start_on: string; end_on: 
 export type Way = { place: "map" | "strip" | "next"; /** The visit that is opened or left. */ key: string | null; /** The visit it was opened from. */ from: string | null };
 type Props = { parks: AlbumPark[]; land: string; insets: { id: string; name: string; x: number; y: number; box: number; path: string }[]; example: ExampleVisit[] };
 
+const visitAt = (key: string) => `/album?visit=${encodeURIComponent(key)}`;
+
 /** Follows the address, so a visit can be linked to and the browser's own Back button works. */
-function Address({ onChange }: { onChange: (key: string | null) => void }) {
-  const key = useSearchParams().get("visit");
-  useLayoutEffect(() => onChange(key), [key, onChange]);
+function Address({ onChange }: { onChange: (key: string | null, park: string | null) => void }) {
+  const params = useSearchParams();
+  const [key, park] = [params.get("visit"), params.get("park")];
+  useLayoutEffect(() => onChange(key, park), [key, park, onChange]);
   return null;
 }
 
@@ -44,12 +48,15 @@ export function FamilyAlbum({ parks, land, insets, example }: Props) {
   const { photos: loose, status: fetched } = useAlbum();
   const status = account === "unknown" && silent ? "unreachable" : fetched;
   const [open, setOpen] = useState<string | null>(null);
+  /** The park in the address, whose visit opens as soon as the photos are known. Undefined until the address is read. */
+  const [wanted, setWanted] = useState<string | null>();
   const [way, setWay] = useState<Way>({ place: "strip", key: null, from: null });
   /** A visit that has just changed its name or gone, kept on the screen until its photo has left. */
   const [held, setHeld] = useState<Chapter | null>(null);
   /** The visit that was just added, for a small welcome on the map. */
   const [added, setAdded] = useState<string | null>(null);
   const started = useRef(false);
+  const shown = useRef<string | null>(null);
   const mapAt = useRef(0);
 
   /** Only once the server has said that nobody is signed in, so the family never sees it flash by. */
@@ -75,10 +82,11 @@ export function FamilyAlbum({ parks, land, insets, example }: Props) {
   }, [parks, records, loose, status, visiting, example]);
 
   // React shows no movement for a change made by the Back button itself, so each change waits one moment.
-  const follow = useCallback((key: string | null) => {
-    if (!started.current) { started.current = true; setOpen(key); return; }
-    setTimeout(() => { trim(); startTransition(() => setOpen(key)); });
+  const follow = useCallback((key: string | null, park: string | null) => {
+    if (!started.current || key === shown.current) { started.current = true; setOpen(key); setWanted(park); return; }
+    setTimeout(() => { trim(); startTransition(() => { setOpen(key); setWanted(park); }); });
   }, []);
+  useLayoutEffect(() => { shown.current = open; }, [open]);
   // Otherwise the browser's Back button first jumps to the top of the visit, and only then does its photo leave.
   useEffect(() => { history.scrollRestoration = "manual"; return () => { history.scrollRestoration = "auto"; }; }, []);
   // The page's place is set while the browser holds the old picture, so nobody sees it jump.
@@ -88,7 +96,7 @@ export function FamilyAlbum({ parks, land, insets, example }: Props) {
   function show(key: string | null, place: Way["place"], about = key ?? open) {
     if (!open) mapAt.current = scrollY;
     flushSync(() => setWay({ place, key: about, from: open }));
-    history.pushState(null, "", key ? `/album?visit=${encodeURIComponent(key)}` : "/album");
+    history.pushState(null, "", key ? visitAt(key) : "/album");
   }
   /** Back to the map, to the place it was opened from. */
   const close = () => show(null, way.place === "next" ? "strip" : way.place);
@@ -111,6 +119,15 @@ export function FamilyAlbum({ parks, land, insets, example }: Props) {
 
   const at = chapters.findIndex((chapter) => chapter.key === open);
   const chapter = chapters[at] ?? (!visiting && held?.key === open ? held : null);
+  // A park chosen on another page opens at its newest visit. The address then names that visit.
+  const ready = visiting || status !== "waiting";
+  const newest = wanted && !open ? chapters.find((entry) => entry.park.id === wanted)?.key : undefined;
+  useLayoutEffect(() => { if (newest) history.replaceState(null, "", visitAt(newest)); }, [newest]);
+  // After signing in or out, the same park's other visit takes its place.
+  const lost = ready && open !== null && !chapter;
+  useEffect(() => { const park = chosenPark(); if (lost && park) history.replaceState(null, "", `/album?park=${park}`); }, [lost]);
+  const chosen = chapter ? chapter.park.id : open ? undefined : wanted;
+  useEffect(() => { if (chosen !== undefined) choosePark(chosen); }, [chosen]);
   const next = chapter && chapters.length > 1 ? chapters[(at + 1) % chapters.length]! : null;
   /** Going back, the visit is lifted off the map, which lies there already. A whole map that fades in is too much for a phone. */
   const goesOn = way.place === "next" && way.from === open;
@@ -121,7 +138,7 @@ export function FamilyAlbum({ parks, land, insets, example }: Props) {
         <div>
           {chapter
             ? <VisitAlbum chapter={chapter} members={members} records={records} next={next === chapter ? null : next} way={way} onShow={show} onClose={close} onAdd={add} onTakeOut={takeOut} />
-            : <AlbumMap key={visiting ? "example" : "own"} parks={parks} land={land} insets={insets} chapters={chapters} account={account} status={status} way={way} added={added} onShow={show} />}
+            : <AlbumMap key={visiting ? "example" : "own"} parks={parks} land={land} insets={insets} chapters={chapters} account={account} status={status} way={way} added={added} here={parks.find((park) => park.id === wanted) ?? null} onShow={show} onClose={() => history.pushState(null, "", "/album")} />}
         </div>
       </ViewTransition>
     </>

@@ -13,7 +13,7 @@ const ACTIVITIES = [
 
 export default function Home() {
   const parks = allParks();
-  const { land, insets, layouts, decades } = parkLayouts(parks);
+  const { lands, insets, layouts, decades } = parkLayouts(parks);
   const known = new Set(ACTIVITIES.map((activity) => activity.id));
   const cards = parks.map((park, i): HomePark => ({
     id: park.id, name: park.name, states: park.states, acres: park.acres, established_on: park.established_on, summary: park.summary, photo: park.photo, color: park.color,
@@ -24,5 +24,5 @@ export default function Home() {
     { label: "The biggest", id: first((a, b) => a.acres > b.acres) }, { label: "The smallest", id: first((a, b) => a.acres < b.acres) },
     { label: "The oldest", id: first((a, b) => a.established_on < b.established_on) }, { label: "The newest", id: first((a, b) => a.established_on > b.established_on) },
   ];
-  return <ParkExplorer parks={cards} starts={starts} land={land} insets={insets} frame={FRAME} decades={decades} activities={ACTIVITIES} />;
+  return <ParkExplorer parks={cards} starts={starts} lands={lands} insets={insets} frame={FRAME} decades={decades} activities={ACTIVITIES} />;
 }
