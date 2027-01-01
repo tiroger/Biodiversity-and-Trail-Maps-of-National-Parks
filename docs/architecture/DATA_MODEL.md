@@ -49,6 +49,7 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 - One living thing counts once, whatever scientific name each park uses.
 - Every sighting and every stamp belongs to a visit. Those in one park on neighbouring days join one visit. `started_by` says whether a person recorded the visit or a find did, and a stamp counts as a find here; only such a visit is removed with the last of them.
 - **A `stamp` names a `stamp_place` and keeps its name.** NPS can close or rename a place, and the stamp stays. Each person has one stamp for each place.
+- **A park with photos gives a stamp of its own**, worked out by `photoStamps` in `family/album.ts` and never stored. It has the park's name and the first day with photos, because photos do not say at which stamping place the family was.
 
 ## National Park Service data
 

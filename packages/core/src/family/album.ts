@@ -69,6 +69,21 @@ export function stopsOf(records: JournalRecord[], photoDays: ParkDay[], memberId
   return stops.toSorted((a, b) => (a.start_on < b.start_on ? -1 : a.start_on > b.start_on ? 1 : a.end_on < b.end_on ? -1 : a.end_on > b.end_on ? 1 : 0));
 }
 
+/**
+ * The first day one person was in each park, going by the photos. Each of these
+ * parks gives a stamp of its own. It is never saved, so it always agrees with the photos.
+ */
+export function photoStamps(records: JournalRecord[], photoDays: ParkDay[], memberId: string | null): { park_id: string; on: string }[] {
+  const visits = records.filter((record): record is Visit => record.type === "visit");
+  const first = new Map<string, string>();
+  for (const { park_id, on } of photoDays) {
+    const then = visits.filter((visit) => visit.park_id === park_id && isDuring(visit, on));
+    if (then.length && memberId !== null && !then.some((visit) => visit.member_ids.includes(memberId))) continue;
+    if (!first.has(park_id) || on < first.get(park_id)!) first.set(park_id, on);
+  }
+  return [...first].map(([park_id, on]) => ({ park_id, on }));
+}
+
 /** Turns the photos that are not in the album yet into visits to look through, newest first. */
 export function suggestVisits(loose: LoosePhoto[], records: JournalRecord[]): Suggestion[] {
   const kept = new Set(records.flatMap((record) => (record.type === "photo" ? [record.id] : [])));

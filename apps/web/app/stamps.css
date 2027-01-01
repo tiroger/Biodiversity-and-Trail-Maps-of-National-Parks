@@ -10,7 +10,8 @@
 .slot .stamp { width: 100%; }
 .stamp-places > li { border-top: 2px solid var(--line); }
 .stamp-places > li:last-child { border-bottom: 2px solid var(--line); }
-.stamp-places button:not(.quiet) { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; padding: .5rem 0; border: 0; background: none; text-align: left; line-height: 1.25; font-weight: 600; cursor: pointer; }
+.stamp-places :is(button:not(.quiet), a) { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; padding: .5rem 0; border: 0; background: none; text-align: left; line-height: 1.25; font-weight: 600; cursor: pointer; }
+.stamp-places a { text-decoration: none; }
 .stamp-places .when { padding-bottom: 1rem; }
 .press, .stamped-day { flex: none; font: 700 1.0625rem/1.1 var(--sign); color: oklch(.45 .135 var(--ink-hue)); }
 .press { padding: .5rem .9rem; border: 2px solid currentColor; }
