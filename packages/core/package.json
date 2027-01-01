@@ -13,6 +13,7 @@
     "./vocab": "./src/vocab.ts",
     "./site": "./src/facts/site.ts",
     "./camp": "./src/facts/camp.ts",
+    "./asked": "./src/facts/asked.ts",
     "./campsites": "./src/facts/campsites.ts",
     "./life": "./src/facts/life.ts",
     "./notices": "./src/facts/notices.ts",

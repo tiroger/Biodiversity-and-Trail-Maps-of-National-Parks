@@ -141,8 +141,11 @@ export class CampMap {
       }
       if (!this.map!.isMoving()) this.makeRoom();
     };
-    if (this.map) show(); else void this.ready.then((there) => { if (there && !this.gone) show(); });
+    // While the map was still starting, a newer call may have come.
+    this.newest[kind] = show;
+    if (this.map) show(); else void this.ready.then((there) => { if (there && !this.gone && this.newest[kind] === show) show(); });
   }
+  private newest: { park?: () => void; camp?: () => void } = {};
   /** A name goes under its fire, or over it, or waits until it is pointed at, so that none lies on another name or fire. The biggest campgrounds choose first. */
   private makeRoom() {
     type Box = { left: number; right: number; top: number; bottom: number };

@@ -65,19 +65,6 @@
 .card-photo { display: grid; gap: .3rem; margin-inline: -1.5rem; }
 .card-photo .credit { padding-inline: 1.5rem; }
 .card-photo img, .card-photo .no-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--raised); }
-.voice { display: grid; gap: .3rem; margin-inline: -1.5rem; }
-.voice > :not(button) { padding-inline: 1.5rem; }
-.voice > :empty { display: none; }
-.voice button { position: relative; display: grid; align-content: end; height: 9rem; padding: 0; border: 0; margin-bottom: .3rem; background: color-mix(in oklab, var(--c) 20%, var(--ground)); text-align: left; cursor: pointer; }
-.voice button:focus-visible { outline-offset: -5px; }
-.voiceprint, .played { position: absolute; inset: 0; }
-.voiceprint { bottom: 3.25rem; background: var(--c); -webkit-mask: var(--print) 0 0 / 100% 100% no-repeat; mask: var(--print) 0 0 / 100% 100% no-repeat; }
-.played { clip-path: inset(0 100% 0 0); opacity: 0; transition: opacity .5s; }
-.voice [aria-pressed="true"] .played { opacity: 1; transition: none; }
-.played .voiceprint { background: var(--ink); }
-.hear { position: relative; display: flex; align-items: center; gap: .7rem; min-height: 3.25rem; padding: 0 1.5rem; background: var(--c); color: #0d141b; font: 700 1.25rem/1.1 var(--sign); }
-.hear svg { width: 1.25rem; fill: currentColor; }
-@media (hover: hover) { .voice button:hover .hear { background: color-mix(in oklab, var(--c), #fff 25%); } }
 /* A closed card takes no room, not even the space between it and the next thing. */
 .card-fold:not(.open) { margin-top: -1.5rem; }
 .latin { font-style: italic; color: var(--ink-soft); }

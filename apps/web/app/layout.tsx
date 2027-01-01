@@ -3,6 +3,7 @@ import "@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css";
 import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 import "./motion.css";
+import "./ask.css";
 
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
@@ -10,6 +11,7 @@ import type { ReactNode } from "react";
 import { preload } from "react-dom";
 
 import { Account, AccountLink } from "@/components/Account";
+import { Ask, AskButton } from "@/components/Ask";
 import { NOTE_ARRIVALS } from "@/components/Arrivals";
 import { Awards } from "@/components/BadgeDialog";
 import { Explorers } from "@/components/Explorers";
@@ -39,6 +41,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <header className="site">
           <Link href="/" className="brand">Park Journal</Link>
           <SiteNav treeless={treeless().map(({ id }) => id)} />
+          <AskButton />
           <Explorers />
           <AccountLink when="out" />
         </header>
@@ -47,6 +50,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <AccountLink when="in" />
           <p>A family project. Not run by the National Park Service. Park facts and photos: National Park Service. Species photos: Wikimedia Commons. Campsites: Recreation.gov. Always check with the park before you travel.</p>
         </footer>
+        <Ask />
         <Account />
         <PhotoViewer />
         <Awards />

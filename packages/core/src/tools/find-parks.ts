@@ -2,7 +2,7 @@ import type { SQLInputValue } from "node:sqlite";
 import { z } from "zod";
 
 import { ofType } from "../family/records.ts";
-import { TIMED_ENTRY } from "../vocab.ts";
+import { SPECIES_CATEGORY, TIMED_ENTRY } from "../vocab.ts";
 import { ToolInputError, all, defineTool, milesBetween, resolveMember, resolvePark, sourcesFor, visitedParkIds } from "./shared.ts";
 
 const month = z.int().min(1).max(12);
@@ -26,7 +26,8 @@ export const findParks = defineTool({
     camping_open_in_month: month.optional().describe("Month, 1 to 12, with at least one campground known to be open for all or part of it."),
     easy_trail: z.boolean().optional().describe("true to require at least one trail rated easy."),
     max_trail_miles: z.number().positive().optional().describe("With easy_trail, the longest the easy trail may be."),
-    sort: z.enum(["name", "distance", "acres", "established"]).default("name"),
+    count_species: z.enum(["all", ...SPECIES_CATEGORY]).optional().describe("Adds species_recorded: how many kinds of this group are on each park's list."),
+    sort: z.enum(["name", "distance", "acres", "established", "species"]).default("name").describe("species needs count_species."),
     order: z.enum(["asc", "desc"]).default("asc"),
     limit: z.int().min(1).max(64).default(20),
   }),
@@ -99,10 +100,22 @@ export const findParks = defineTool({
     });
     if (input.max_miles) found = found.filter((row) => row.straight_line_miles! <= input.max_miles!);
 
+    const kinds = new Map<string, number>();
+    if (input.count_species) {
+      for (const { park_id, n } of all<{ park_id: string; n: number }>(facts,
+        `SELECT park_id, count(DISTINCT coalesce(s.common_name, s.scientific_name)) n FROM park_species JOIN species s USING (species_id)
+          WHERE presence = 'present' AND (? = 'all' OR category = ?) GROUP BY park_id`, input.count_species, input.count_species)) kinds.set(park_id, n);
+      const unlisted = all(facts, "SELECT 1 FROM park p WHERE NOT EXISTS (SELECT 1 FROM park_species ps WHERE ps.park_id = p.park_id)").length;
+      notes.push(`species_recorded counts what has been recorded, and some parks have looked much harder than others.${unlisted ? ` ${unlisted} of 64 parks have no list, shown as null.` : ""}`);
+      sources.add("nps-species");
+    } else if (input.sort === "species") throw new ToolInputError("Sorting by species needs count_species.");
+    const counted = found.map((row) => ({ ...row, ...(input.count_species && { species_recorded: kinds.get(row.park_id) ?? null }) }));
+
     const direction = input.order === "asc" ? 1 : -1;
-    const value = { name: "name", distance: "straight_line_miles", acres: "acres", established: "established_on" } as const;
+    const value = { name: "name", distance: "straight_line_miles", acres: "acres", established: "established_on", species: "species_recorded" } as const;
     const key = value[input.sort];
-    found.sort((a, b) => (a[key]! < b[key]! ? -1 : a[key]! > b[key]! ? 1 : 0) * direction);
-    return { total: found.length, parks: found.slice(0, input.limit), notes, sources: sourcesFor(facts, sources) };
+    // Unknown comes last, whichever way it is sorted.
+    counted.sort((a, b) => (a[key] == null || b[key] == null ? Number(a[key] == null) - Number(b[key] == null) : (a[key]! < b[key]! ? -1 : a[key]! > b[key]! ? 1 : 0) * direction));
+    return { total: counted.length, parks: counted.slice(0, input.limit), notes, sources: sourcesFor(facts, sources) };
   },
 });

@@ -24,7 +24,7 @@ export const findThingsToDo = defineTool({
     if (input.pets) where.push("t.pets_allowed = 'yes'");
     type Row = { minutes_max: number | null; activities: string };
     const rows = all<Row>(facts,
-      `SELECT t.title, t.summary, t.url, t.minutes_min, t.minutes_max, t.pets_allowed, t.reservation_required,
+      `SELECT t.thing_id, t.title, t.summary, t.url, t.minutes_min, t.minutes_max, t.pets_allowed, t.reservation_required,
               (SELECT group_concat(value, ', ') FROM thing_tag g WHERE g.thing_id = t.thing_id AND g.kind = 'activity') activities
          FROM thing_to_do t JOIN thing_park tp USING (thing_id) WHERE ${where.join(" AND ")} ORDER BY t.title`, ...params);
     const found = input.max_minutes ? rows.filter((row) => row.minutes_max !== null && row.minutes_max <= input.max_minutes!) : rows;
@@ -32,6 +32,6 @@ export const findThingsToDo = defineTool({
     const untimed = rows.filter((row) => row.minutes_max === null).length;
     if (input.max_minutes && untimed) notes.push(`${untimed} more matched but NPS gives no length for them.`);
     if (!rows.length) notes.push("NPS lists nothing that matches; that does not mean the park has none.");
-    return { park: park.name, total: found.length, things: found.slice(0, input.limit), notes, sources: sourcesFor(facts, ["nps-api"]) };
+    return { park_id: park.park_id, park: park.name, total: found.length, things: found.slice(0, input.limit), notes, sources: sourcesFor(facts, ["nps-api"]) };
   },
 });

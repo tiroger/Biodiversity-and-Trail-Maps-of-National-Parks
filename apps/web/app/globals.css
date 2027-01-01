@@ -236,8 +236,10 @@ dialog h2 { font: 800 2.25rem/1 var(--sign); letter-spacing: -.03em; overflow-wr
   header.site { gap: 0; }
   header.site .quiet { padding-inline: .5rem; }
   header.site > .brand { order: -2; }
-  header.site > .quiet { order: -1; margin: 0 -.5rem 0 auto; }
-  header.site:has(> .quiet) #explorers { margin-left: 0; }
+  header.site > .ask-open { order: -1; margin-left: auto; }
+  header.site #explorers { margin-left: 0; }
+  header.site > .quiet { margin: 0 -.5rem 0 auto; }
+  header.site:not(:has(> .ask-open)) > .quiet { order: -1; }
   header.site nav { order: 1; flex: 1 0 100%; gap: min(.9rem, 2.3vw); white-space: nowrap; }
 }
 @media (max-width: 22rem) { header.site nav { font-size: 1rem; } }

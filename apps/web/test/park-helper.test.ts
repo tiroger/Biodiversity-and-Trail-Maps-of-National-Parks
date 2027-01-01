@@ -3,14 +3,15 @@ import { openFacts } from "@parks/core/open";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import buildSmallFacts from "../../../packages/core/test/build-facts";
-import { askCampHelper, type HelperUse, onlySafe } from "@/lib/server/camp-helper";
+import type { Question } from "@/lib/helper-answer";
+import { askParkHelper, type HelperUse, onlyKnown, onlySafe } from "@/lib/server/park-helper";
 
 let path = "";
 const remove = buildSmallFacts({ provide: (_, value) => { path = value; } });
 const facts = openFacts(path);
 afterAll(() => { facts.close(); remove(); });
 
-const ask = { question: "A site for our tent in Sequoia in July", park: null, month: null };
+const ask: Question = { question: "A site for our tent in Sequoia in July", park: null, month: null, before: [] };
 type Ground = { campground_id: string; sites: { site_id: string; name: string; loop: string; nights_open: number; nights_taken: number; usually_booked_days_ahead: number | null; nights_opened_up_again: number }[] };
 const found = (await runTool("find_campsites", { park: "Sequoia", month: 7 }, { facts, family: [] } as never)) as unknown as { result: { campgrounds: Ground[] } };
 const ground = found.result.campgrounds[0]!;
@@ -18,7 +19,7 @@ const [first, second] = ground.sites as [Ground["sites"][0], Ground["sites"][0]]
 
 const usage = { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 50, cache_creation_input_tokens: 5 };
 const search = (input: object = { park: "Sequoia", month: 7 }, name = "find_campsites") => ({ stop_reason: "tool_use", usage, content: [{ type: "thinking", thinking: "", signature: "s" }, { type: "tool_use", id: "t1", name, input }] });
-const says = (reply: object, stop_reason = "end_turn") => ({ stop_reason, usage, content: [{ type: "text", text: JSON.stringify({ say: "These are good for tents.", month: 7, needs: ["tent"], picks: [], ...reply }) }] });
+const says = (reply: object, stop_reason = "end_turn") => ({ stop_reason, usage, content: [{ type: "text", text: JSON.stringify({ say: "These are good for tents.", month: 7, needs: ["tent"], picks: [], species: [], parks: [], things: [], ...reply }) }] });
 
 /** A Claude that says what it is told to, and keeps what it was sent. */
 function claude(...turns: object[]) {
@@ -26,18 +27,19 @@ function claude(...turns: object[]) {
   const create = vi.fn(async (body: object) => { sent.push(structuredClone(JSON.parse(JSON.stringify(body)))); return turns[Math.min(sent.length, turns.length) - 1]; });
   return { client: { messages: { create } } as never, sent };
 }
+const camp = { camp: ground.campground_id, name: "Lodgepole Campground", park: "sequ" };
 const uses: HelperUse[] = [];
-const helper = (client: never, question = ask) => askCampHelper(question, { client, model: "test", facts, now: new Date("2027-01-01T12:00:00Z"), onUse: (use) => uses.push(use) });
+const helper = (client: never, question = ask) => askParkHelper(question, { client, model: "test", facts, now: new Date("2027-01-01T12:00:00Z"), onUse: (use) => uses.push(use) });
 beforeEach(() => { uses.length = 0; });
 
-describe("the camp helper", () => {
+describe("the helper", () => {
   it("searches, and fills in the picks from the facts", async () => {
     const { client, sent } = claude(search(), says({ picks: [{ campground_id: ground.campground_id, site_id: first.site_id }, { campground_id: ground.campground_id, site_id: null }] }));
     const answer = await helper(client);
     expect(answer).toMatchObject({ say: "These are good for tents.", month: 7, needs: ["tent"] });
     expect(answer!.picks).toEqual([
-      { camp: ground.campground_id, site: { id: first.site_id, name: first.name, loop: first.loop, months: { 7: [first.nights_open, first.nights_taken, first.usually_booked_days_ahead, first.nights_opened_up_again] } } },
-      { camp: ground.campground_id, site: null },
+      { ...camp, site: { id: first.site_id, name: first.name, loop: first.loop, months: { 7: [first.nights_open, first.nights_taken, first.usually_booked_days_ahead, first.nights_opened_up_again] } } },
+      { ...camp, site: null },
     ]);
     expect(uses).toEqual([{ calls: 2, tools: ["find_campsites"], input: 200, cached: 100, written: 10, output: 20, ms: expect.any(Number), stop: "end_turn" }]);
     // What Claude said comes back to it unchanged, its thinking too, and the results follow in one message.
@@ -47,11 +49,11 @@ describe("the camp helper", () => {
   });
   it("sends the question, the date and public facts, and nothing else", async () => {
     const { client, sent } = claude(says({}));
-    await helper(client, { question: "Where?", park: "sequ", month: 7 } as never);
+    await helper(client, { question: "Where?", park: "sequ", month: 7, before: [] });
     expect(sent[0]!.messages).toEqual([{ role: "user", content: [{ type: "text", text: "Today is 2027-01-01. The page shows Sequoia National Park. The page shows July. If the question says something else, go by the question." }, { type: "text", text: "Where?" }] }]);
-    expect(sent[0]!.tools.map(({ name }: { name: string }) => name).sort()).toEqual(["find_campgrounds", "find_campsites", "park_details"]);
+    expect(sent[0]!.tools.map(({ name }: { name: string }) => name).sort()).toEqual(["find_campgrounds", "find_campsites", "find_parks", "find_things_to_do", "park_details", "search_species"]);
     expect(JSON.stringify(sent[0])).not.toMatch(/temperature|top_p|budget_tokens|fallbacks/);
-    expect(sent[0]!.output_config.format).toMatchObject({ type: "json_schema", schema: { additionalProperties: false, required: ["say", "month", "needs", "picks"] } });
+    expect(sent[0]!.output_config.format).toMatchObject({ type: "json_schema", schema: { additionalProperties: false, required: ["say", "month", "needs", "picks", "species", "parks", "things"] } });
   });
   it("shows only places that the search found", async () => {
     const reply = { month: 13, picks: [{ campground_id: "made-up", site_id: null }, { campground_id: ground.campground_id, site_id: "999" }, { campground_id: "wrong", site_id: second.site_id }, { campground_id: "x", site_id: second.site_id }] };
@@ -84,6 +86,26 @@ describe("the camp helper", () => {
   it("offers no campground that is closed that month", async () => {
     const pines = { campground_id: "romo-pines", site_id: null };
     for (const [month, picks] of [[1, 0], [7, 1]] as const) expect((await helper(claude(search({ month: 7 }, "find_campgrounds"), says({ month, picks: [pines] })).client))!.picks).toHaveLength(picks);
+  });
+  it("shows living things, parks and things to do that the search found, with their facts", async () => {
+    const bear = (await runTool("search_species", { name: "bear" }, { facts, family: [] } as never)) as unknown as { result: { species: { species_ids: string[]; common_name: string; parks: { park_id: string }[] }[] } };
+    const { species_ids: [id], common_name, parks } = bear.result.species[0]!;
+    const { client } = claude(search({ name: "bear" }, "search_species"), says({ say: "Bears live here.", month: null, needs: [], species: [id, id, "unicornus-rex"], parks: [parks[0]!.park_id, "nope"] }));
+    const answer = (await helper(client))!;
+    expect(answer.species).toMatchObject([{ id, common: common_name, parks: expect.arrayContaining([parks[0]!.park_id]) }]);
+    expect(answer.parks).toMatchObject([{ id: parks[0]!.park_id, name: expect.stringContaining("National Park") }]);
+    // Real, but never looked up.
+    expect((await helper(claude(says({ species: [id], parks: ["sequ"] })).client))!).toMatchObject({ species: [], parks: [] });
+  });
+  it("tells Claude what was asked before, apart from the new question", async () => {
+    const { client, sent } = claude(says({}));
+    await helper(client, { ...ask, question: "And in winter?", before: [{ question: "Where do bears live?", say: "In many parks." }] });
+    expect(sent[0]!.messages[0]!.content.map(({ text }) => text)).toEqual([expect.any(String), expect.stringContaining("Question: Where do bears live?\nAnswer: In many parks."), "And in winter?"]);
+  });
+  it("lets Claude say how fast an animal runs, but not make up a price, an hour or a count", () => {
+    const known = new Set(["35", "12"]);
+    for (const fine of ["A bison can run 35 miles an hour.", "Pronghorns can run about 55 miles an hour.", "It costs $35 for a car.", "Grizzlies are on the list of 12 national parks.", "Call 911 first.", "Geysers erupt when water boils far below."]) expect(onlyKnown(fine, known)).toBe(fine);
+    for (const wrong of ["It costs $80 for a car.", "The gate opens at 7.", "There are 14 kinds of owls.", "See www.example.com."]) expect(onlyKnown(wrong, known)).toBe("");
   });
   it("drops numbers and promises it cannot know", () => {
     expect(onlySafe("St. Mary has shade by the lake. It was 97 percent full.", "")).toBe("St. Mary has shade by the lake.");

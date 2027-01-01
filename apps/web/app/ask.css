@@ -1,0 +1,73 @@
+/* Asking about the parks: the button in the header, the field, and the window with the answer. */
+.ask-open { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 1rem 0 .8rem; border: 0; background: var(--ink); color: var(--ground); font: 700 1.0625rem/1 var(--sign); cursor: pointer; }
+.ask-open:hover { background: var(--lift); }
+.ask-open svg { width: 1.05rem; height: 1.3rem; overflow: visible; }
+.flame { fill: #ff8426; }
+.heart { fill: #ffe7ae; }
+
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.ask input { min-width: 0; min-height: 3.5rem; border: 2px solid var(--line); border-right: 0; }
+.ask input:is(:hover, :focus-visible) { border-color: var(--ink); }
+.ask .button { display: grid; place-items: center; min-width: 5.5rem; }
+.ask .button > * { grid-area: 1 / 1; }
+.ask svg { width: 1.6rem; height: 1.9rem; opacity: 0; overflow: visible; }
+.ask[aria-busy="true"] svg { opacity: 1; }
+.ask[aria-busy="true"] .button span { opacity: 0; }
+.ask p { grid-column: 1 / -1; margin-top: .5rem; }
+.ask p:empty { display: none; }
+
+.camp-rows li { border-top: 2px solid var(--line); }
+.camp-rows li:last-child { border-bottom: 2px solid var(--line); }
+.camp-rows :is(button, a) { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; padding: .5rem 0; border: 0; background: none; text-align: left; text-decoration: none; line-height: 1.25; font-weight: 600; cursor: pointer; }
+.camp-rows :is(button, a) > :last-child { flex: none; max-width: 55%; text-align: right; color: var(--ink-soft); font-weight: 500; }
+.camp-rows small { display: block; color: var(--ink-soft); font-size: .9375rem; font-weight: 400; }
+.camp-rows :is(button:is(:hover, [aria-pressed="true"]), a:hover) { background: var(--raised); box-shadow: -.75rem 0 var(--raised), .75rem 0 var(--raised); }
+
+/* An animal's voice, here and on the tree of life. */
+.voice { display: grid; gap: .3rem; margin-inline: -1.5rem; }
+.voice > :not(button) { padding-inline: 1.5rem; }
+.voice > :empty { display: none; }
+.voice button { position: relative; display: grid; align-content: end; height: 9rem; padding: 0; border: 0; margin-bottom: .3rem; background: color-mix(in oklab, var(--c) 20%, var(--ground)); text-align: left; cursor: pointer; }
+.voice button:focus-visible { outline-offset: -5px; }
+.voiceprint, .played { position: absolute; inset: 0; }
+.voiceprint { bottom: 3.25rem; background: var(--c); -webkit-mask: var(--print) 0 0 / 100% 100% no-repeat; mask: var(--print) 0 0 / 100% 100% no-repeat; }
+.played { clip-path: inset(0 100% 0 0); opacity: 0; transition: opacity .5s; }
+.played .voiceprint { background: var(--ink); }
+.hear { position: relative; display: flex; align-items: center; gap: .7rem; min-height: 3.25rem; padding: 0 1.5rem; background: var(--c); color: #0d141b; font: 700 1.25rem/1.1 var(--sign); }
+.hear svg { width: 1.25rem; fill: currentColor; }
+@media (hover: hover) { .voice button:hover .hear { background: color-mix(in oklab, var(--c), #fff 25%); } }
+.voice [aria-pressed="true"] .played { opacity: 1; transition: none; }
+
+#ask-dialog { width: min(68rem, calc(100vw - 2rem)); padding: 0; background: var(--ground); }
+.ask-room { display: grid; gap: 1.5rem; padding: clamp(1.5rem, 4vw, 3rem); }
+.ask-room .ask-says { padding-right: 2.5rem; font-size: clamp(1.75rem, 3.4vw, 2.75rem); line-height: 1.08; text-wrap: balance; }
+.ask-room .ask-says[data-long] { font-size: clamp(1.375rem, 2.2vw, 1.875rem); line-height: 1.22; letter-spacing: -.015em; text-wrap: pretty; }
+#ask-dialog:focus { outline: none; }
+/* However long the answer, the next question can be asked. */
+.ask-room .ask { position: sticky; bottom: 0; z-index: 2; margin: -.75rem 0; padding: .75rem 0; background: var(--ground); }
+.ask-tries { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ask-answer { display: grid; gap: 1.5rem; }
+.ask-words { display: grid; align-content: start; gap: 1.5rem; min-width: 0; }
+.ask-answer figure { position: relative; overflow: clip; aspect-ratio: 4 / 3; margin: calc(-1 * clamp(1.5rem, 4vw, 3rem)) calc(-1 * clamp(1.5rem, 4vw, 3rem)) 0; background: var(--raised); }
+.ask-answer figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ask-answer figcaption { position: absolute; inset: auto 0 0; padding: 3rem 1rem .6rem; background: linear-gradient(transparent, rgb(0 0 0 / .78)); color: #fff; }
+.ask-answer .on > * { background: var(--raised); box-shadow: -.75rem 0 var(--raised), .75rem 0 var(--raised); }
+.with-photo .ask-says { padding-right: 0; }
+.ask-words .voice { margin-inline: 0; }
+.ask-words .voice > :not(button) { padding-inline: 0; }
+#ask-dialog:has(.with-photo) > .unpick { background: color-mix(in oklab, var(--ground), transparent 25%); }
+#ask-dialog:has(.with-photo) > .unpick:hover { background: var(--ink); }
+@media (min-width: 56rem) {
+  .with-photo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 3vw, 2.5rem); }
+  .with-photo figure { position: sticky; top: 0; aspect-ratio: auto; height: min(36rem, 72dvh); margin-right: 0; margin-bottom: 0; }
+  .with-photo .ask-says { padding-right: 2.5rem; }
+  #ask-dialog:has(.with-photo) > .unpick:not(:hover) { background: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ask :is(svg, span) { transition: opacity .25s; }
+  .ask-open { transition: background-color .2s; }
+  .ask[aria-busy="true"] svg, .ask-open:hover svg { transform-origin: 50% 100%; animation: flicker .8s ease-in-out infinite alternate; }
+  @keyframes flicker { 0% { transform: scale(1, .96) skewX(-2deg); } 35% { transform: scale(.97, 1.05) skewX(1.5deg); } 70% { transform: scale(1.03, .98) skewX(-1deg); } 100% { transform: scale(.99, 1.06) skewX(2deg); } }
+  .camp-rows :is(a, button) { transition: background-color .2s, box-shadow .2s; }
+}

@@ -24,8 +24,8 @@ const OWN = "park-journal";
 const FAMILY = "park-family-journal";
 /** The days the family took photos in a park, so the map knows at once, and with no signal. */
 const DAYS = "park-photo-days";
-/** Whether this site has a camp helper, so its field is there from the start. */
-const HELPER = "park-camp-helper";
+/** Whether this site has a helper, so its button is there from the start. */
+const HELPER = "park-helper";
 export type Member = Extract<JournalRecord, { type: "member" }>;
 export type Sighting = Extract<JournalRecord, { type: "sighting" }>;
 export type Stamp = Extract<JournalRecord, { type: "stamp" }>;
@@ -46,7 +46,7 @@ type State = {
   unsent: Change[];
   /** What the server last said: no accounts on this site, signed out, or signed in. */
   account: "unknown" | "off" | "out" | "in";
-  /** Whether the camp helper can be asked here. */
+  /** Whether this site has a helper to ask. Only a signed-in family gets answers. */
   helper: boolean;
   /** The server gave no answer the last time it was asked. */
   silent: boolean;
@@ -83,7 +83,7 @@ function restore(): Partial<State> {
     const saved = family ?? localStorage.getItem(OWN);
     const shared = family !== null;
     const photoDays = shared ? readDays() : [];
-    const helper = shared && localStorage.getItem(HELPER) !== null;
+    const helper = localStorage.getItem(HELPER) !== null;
     if (!saved) return { records: [], memberId: null, shared, helper, unsent: [], photoDays };
     const { records } = readJournal(saved);
     const { member_id, unsent = [] } = JSON.parse(saved) as { member_id?: string; unsent?: Change[] };
@@ -143,7 +143,6 @@ function leave(note: string) {
   departures++;
   localStorage.removeItem(FAMILY);
   localStorage.removeItem(DAYS);
-  localStorage.removeItem(HELPER);
   set({ ...restore(), account: "out", awards: [], editing: null, badges: badgeProgress([]), note });
   void count();
 }
@@ -169,15 +168,18 @@ async function exchange() {
   }
   const { body } = await ask<Reply>("journal", "GET");
   if (departures !== before) return;
+  if (body?.account) {
+    const helper = body.helper === true;
+    if (helper !== state.helper) set({ helper });
+    try { if (helper) localStorage.setItem(HELPER, "yes"); else localStorage.removeItem(HELPER); } catch { /* The button comes a moment later next time. */ }
+  }
   if (state.silent !== !body?.account) set({ silent: !body?.account });
   if (!body?.account) return;
   if (body.account !== "in" || !body.records) return body.account === "out" ? signedOut() : set({ account: body.account });
   // Signed in from another tab, or the browser lost its copy.
   const starting = !state.shared;
   const records = withUnsent(body.records, state.unsent, starting ? [] : state.records);
-  const helper = body.helper === true;
-  set({ account: "in", shared: true, helper });
-  try { if (helper) localStorage.setItem(HELPER, "yes"); else localStorage.removeItem(HELPER); } catch { /* The field comes a moment later next time. */ }
+  set({ account: "in", shared: true });
   if (!starting && sameRecords(records, state.records)) return;
   set({ records, memberId: present(records, state.memberId), ...(starting && { badges: badgeProgress([]) }) });
   store();
