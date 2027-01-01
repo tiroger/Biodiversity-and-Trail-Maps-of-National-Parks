@@ -32,7 +32,7 @@ function trim() {
   const box = page?.parentElement;
   if (!page || !box) return;
   // Words that are out of sight would otherwise travel through the picture on their way to the next page's.
-  for (const part of page.querySelectorAll<HTMLElement>(".cover-words, .cover-shade")) if (part.getBoundingClientRect().bottom <= 0) part.style.viewTransitionName = "none";
+  for (const part of page.querySelectorAll<HTMLElement>(".cover-words, .cover-shade, .unpick")) if (part.getBoundingClientRect().bottom <= 0) part.style.viewTransitionName = "none";
   const { top, bottom } = box.getBoundingClientRect();
   Object.assign(page.style, { position: "relative", top: `${-scrollY}px` });
   Object.assign(box.style, { height: `${Math.min(innerHeight, bottom) - top - scrollY}px`, overflow: "clip" });

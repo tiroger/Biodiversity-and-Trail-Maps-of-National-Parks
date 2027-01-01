@@ -63,8 +63,6 @@
 .park-sheet .marks .sun { background: none; border-color: var(--ink); color: inherit; }
 .park-sheet .marks .sun:hover { background: var(--ink); color: var(--ground); }
 .park-sheet .grab { display: none; }
-.park-sheet .close { position: absolute; top: 4.25rem; right: calc(var(--edge) - .6rem); width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
-.park-sheet .close:hover { background: var(--ink); color: var(--ground); }
 .park-sheet:focus { outline: none; }
 
 .filters { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: 1rem var(--edge); background: var(--ground); }
@@ -105,8 +103,8 @@
   .ways { isolation: isolate; }
   .explore > .flying-photo { z-index: 2; }
   .panel-shade { z-index: 2; pointer-events: none; }
-  .park-sheet > :is(h2, p, .button, .marks, .close), .park-sheet .credit { position: relative; z-index: 3; }
-  .park-sheet .close { position: absolute; }
+  .park-sheet > :is(h2, p, .button, .marks, .unpick), .park-sheet .credit { position: relative; z-index: 3; }
+  .park-sheet .unpick { position: absolute; }
 }
 @media (min-width: 64.01rem) and (prefers-reduced-motion: no-preference) {
   /* The photo needs this long to arrive. Until then, what was there before stays. */
@@ -117,7 +115,7 @@
   .park-sheet .rise { animation-delay: calc(300ms + var(--i, 0) * 50ms); }
   .park-sheet.opening:not(.closed) { animation: cover 1ms var(--arrive) backwards; }
   .park-sheet.opening:not(.closed) .panel-shade { animation: come .5s .12s backwards; }
-  .park-sheet.opening:not(.closed) :is(.button, .marks, .credit, .close) { animation: come .4s .38s backwards; }
+  .park-sheet.opening:not(.closed) :is(.button, .marks, .credit, .unpick) { animation: come .4s .38s backwards; }
   .park-sheet.settled :is(.rise, .fresh) { animation: none; }
   .park-sheet.opening .rise { animation-delay: calc(400ms + var(--i, 0) * 60ms); }
   @keyframes cover { from { background: transparent; } }
@@ -173,7 +171,7 @@
   .park-sheet .marks { grid-area: marks; }
   .park-sheet .grab { grid-area: grab; display: block; justify-self: stretch; height: 1.75rem; border: 0; background: none; cursor: grab; }
   .park-sheet .grab::before { content: ""; display: block; width: 3rem; height: 4px; margin: auto; background: var(--ink-soft); }
-  .park-sheet .close { top: .25rem; right: .25rem; }
+  .park-sheet .unpick { top: .25rem; right: .25rem; }
 }
 @media (max-width: 64rem) and (prefers-reduced-motion: no-preference) { .park-sheet:not(.opening) .rise { animation-delay: calc(110ms + var(--i, 0) * 40ms); } }
 @media (max-width: 64rem) { .park-sheet.settled :is(.rise, .fresh) { animation: none; } }
