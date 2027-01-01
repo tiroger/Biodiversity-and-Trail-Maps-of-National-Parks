@@ -42,7 +42,7 @@ describe("the camp helper", () => {
     expect(uses).toEqual([{ calls: 2, tools: ["find_campsites"], input: 200, cached: 100, written: 10, output: 20, ms: expect.any(Number), stop: "end_turn" }]);
     // What Claude said comes back to it unchanged, its thinking too, and the results follow in one message.
     expect(sent[1]!.messages[1]).toEqual({ role: "assistant", content: search().content });
-    expect(sent[1]!.messages[2]!.content).toEqual([{ type: "tool_result", tool_use_id: "t1", content: expect.stringContaining(first.site_id) }]);
+    expect(sent[1]!.messages[2]!.content).toEqual([{ type: "tool_result", tool_use_id: "t1", content: expect.stringContaining(first.site_id), cache_control: { type: "ephemeral" } }]);
     expect(sent[1]!.messages[2]!.content[0]!.content).not.toMatch(/https?:/);
   });
   it("sends the question, the date and public facts, and nothing else", async () => {
@@ -69,6 +69,7 @@ describe("the camp helper", () => {
     const { client, sent } = claude(search());
     expect(await helper(client)).toBeNull();
     expect(sent).toHaveLength(6);
+    expect(JSON.stringify(sent[5]).match(/"cache_control"/g)).toHaveLength(4); // Bedrock refuses a fifth.
     expect(sent.map(({ tool_choice }) => tool_choice?.type)).toEqual([undefined, undefined, undefined, undefined, undefined, "none"]);
   });
   it("shows nothing when Claude declines or is cut off, and runs no half-written search", async () => {
@@ -84,6 +85,9 @@ describe("the camp helper", () => {
     expect(onlySafe("St. Mary has shade by the lake. It was 97 percent full.", "")).toBe("St. Mary has shade by the lake.");
     expect(onlySafe("Site 12 is available. It is quiet.", "")).toBe("It is quiet.");
     expect(onlySafe("These sites are free right now.", "")).toBe("");
+    for (const claim of ["Look Rock has room.", "There is still some space.", "Lots of campgrounds still have room next weekend.", "Glacier has spots that families can still get."]) expect(onlySafe(claim, "")).toBe("");
+    for (const fine of ["Look Rock had room last July.", "These often opened up again.", "Many Glacier is closed in January.", "Is open from May, and has shady sites.", "Estas parcelas tienen sombra."]) expect(onlySafe(fine, "")).toBe(fine);
+    expect(onlySafe("B010 was the easiest to get.", "Which one? B010")).toBe("B010 was the easiest to get.");
     expect(onlySafe("They fit your 24 foot trailer.", "We have a 24 ft trailer")).toBe("They fit your 24 foot trailer.");
     expect(onlySafe("Look at https://example.com for more. Bring a <b>tent</b>.", "")).toBe("");
   });

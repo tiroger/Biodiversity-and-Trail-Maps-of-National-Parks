@@ -1,7 +1,7 @@
 variable "model" {
   description = "The Claude model in Amazon Bedrock that answers."
   type        = string
-  default     = "anthropic.claude-haiku-5-5"
+  default     = "us.anthropic.claude-haiku-5-5"
 }
 
 variable "work_bucket" {

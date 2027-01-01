@@ -8,7 +8,7 @@ const FITS = { tent: ["any", "tent", "walk_in"], rv: ["any", "rv"], cabin: ["cab
 
 /** What a family can ask of a campsite. */
 export const siteNeeds = {
-  camping_in: z.enum(["tent", "rv", "cabin", "group"]).default("tent"),
+  camping_in: z.enum(["tent", "rv", "cabin", "group"]).default("tent").describe("group: sites for about 9 people or more. Most others take 6 to 8."),
   vehicle_ft: z.int().positive().optional().describe("Length of the RV or trailer."),
   people: z.int().positive().optional(),
   shade: z.boolean().optional().describe("true to require shade."),
@@ -58,19 +58,21 @@ export const findCampsites = defineTool({
     const gaps = unsure.length ? all<Record<string, number>>(facts, `SELECT ${unsure.join(", ")} FROM campsite WHERE campground_id IN (SELECT campground_id FROM campground WHERE park_id = ?)`, park.park_id)[0]! : {};
     for (const [label, sites] of Object.entries(gaps)) if (sites) notes.push(`${sites} sites in this park do not say anything about ${label} and could not match.`);
 
+    const unfit: string[] = [];
     const found = grounds.filter(({ sites }) => sites > 0).flatMap((ground) => {
       const sites = all<{ site_id: string }>(facts,
         `SELECT s.site_id, s.name, s.loop, s.kind, s.people_max, s.vehicle_ft, s.shade, s.electric, s.pets,
                 m.nights_open, m.nights_taken, m.days_ahead usually_booked_days_ahead, m.nights_again nights_opened_up_again
            FROM campsite s LEFT JOIN campsite_month m ON m.site_id = s.site_id AND m.month = ? WHERE s.campground_id = ? AND ${where}
           ORDER BY m.nights_open IS NULL, coalesce(m.days_ahead, -1), 1.0 * m.nights_taken / m.nights_open, m.nights_again DESC, s.rowid`, input.month, ground.campground_id, ...params);
-      if (!sites.length) return [];
+      if (!sites.length) { unfit.push(ground.name); return []; }
       const booking = all(facts, "SELECT round(100.0 * nights_taken / nights_open) percent_booked, half_gone half_booked_days_ahead, again_percent percent_opened_up_again, late_percent percent_last_booked_in_final_week FROM campground_booking WHERE campground_id = ? AND month = ?", ground.campground_id, input.month)[0];
       return [{
         campground_id: ground.campground_id, campground: ground.name, open_this_month: ground.status, last_year: booking ?? null, sites_that_fit: sites.length,
         sites: sites.slice(0, input.limit).map((site) => ({ ...site, book: `https://www.recreation.gov/camping/campsites/${site.site_id}` })),
       }];
     });
+    if (unfit.length) notes.push(`These campgrounds have sites, but none that fits what was asked: ${unfit.join(", ")}.`);
     const other = grounds.filter(({ sites }) => !sites).map(({ campground_id, name, status, reservation_url }) => ({ campground_id, campground: name, open_this_month: status, book: reservation_url }));
     if (other.length) notes.push("other_campgrounds have no single sites listed here. Without a book link they are first come, first served, or need a permit: read the park's page.");
     return { park: park.name, month: input.month, campgrounds: found, other_campgrounds: other, notes, sources: sourcesFor(facts, ["recreation-gov", "nps-api"]) };

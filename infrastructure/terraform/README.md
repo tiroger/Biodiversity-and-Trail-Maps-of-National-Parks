@@ -54,10 +54,10 @@ npm run photos:send         # says how many and how large, and sends them after 
 
 ## The camp helper
 
-Only a signed-in device can ask, and each family 30 times a day. The server may call one model and no other. It reads the campgrounds from one file that the nightly build leaves in the work bucket.
+Only a signed-in device can ask, and each family 30 times a day. The server may call one model and no other, in the United States. It reads the campgrounds from one file that the nightly build leaves in the work bucket.
 
 - Using Claude for the first time accepts Anthropic's terms for the whole AWS account. A person has to do that, signed in with more rights than the server has: `AWS_PROFILE=... npm run helper:check -w web`. It asks twenty real questions, checks the answers, and costs a few cents.
-- At home the helper is off. `HELPER_MODEL=anthropic.claude-haiku-5-5` in the environment switches it on, and it then uses the AWS account this computer is signed in to.
+- At home the helper is off. `HELPER_MODEL=us.anthropic.claude-haiku-5-5` in the environment switches it on, and it then uses the AWS account this computer is signed in to.
 - To remove it, take out `module "camp_helper"` and its `environment_variables`, and run `npm run deploy`. The field disappears with it.
 
 ## The first time

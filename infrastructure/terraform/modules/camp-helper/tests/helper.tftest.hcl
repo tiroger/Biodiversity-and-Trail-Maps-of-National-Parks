@@ -6,6 +6,9 @@ mock_provider "aws" {
   mock_data "aws_region" {
     defaults = { region = "us-east-1" }
   }
+  mock_data "aws_bedrock_inference_profile" {
+    defaults = { models = [{ model_arn = "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5" }] }
+  }
   mock_data "aws_iam_policy_document" {
     defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
   }
@@ -18,13 +21,15 @@ variables {
 
 run "one_model_and_one_file" {
   assert {
-    condition     = toset(flatten([for rule in data.aws_iam_policy_document.server.statement : rule.actions])) == toset(["bedrock-mantle:CreateInference", "s3:GetObject"])
+    condition     = toset(flatten([for rule in data.aws_iam_policy_document.server.statement : rule.actions])) == toset(["bedrock:InvokeModel", "s3:GetObject"])
     error_message = "The server may only ask Claude and read one file."
   }
   assert {
     condition = alltrue([
-      for rule in data.aws_iam_policy_document.server.statement : one(rule.condition).variable == "bedrock-mantle:Model" && one(rule.condition).values == tolist(["anthropic.claude-haiku-5-5"])
-      if contains(rule.actions, "bedrock-mantle:CreateInference")
+      for rule in data.aws_iam_policy_document.server.statement :
+      rule.resources == toset(["arn:aws:bedrock:us-east-1:111122223333:inference-profile/us.anthropic.claude-haiku-5-5"]) ||
+      (rule.resources == toset(["arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-5-5"]) && one(rule.condition).variable == "bedrock:InferenceProfileArn")
+      if contains(rule.actions, "bedrock:InvokeModel")
     ])
     error_message = "Only the one model may be asked."
   }

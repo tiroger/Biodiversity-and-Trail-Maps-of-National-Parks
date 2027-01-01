@@ -34,9 +34,9 @@ async function load(bucket: string | undefined): Promise<DatabaseSync> {
 }
 
 export async function askHelper(question: Question): Promise<HelperAnswer | null> {
-  const [{ AnthropicBedrockMantle }, { askCampHelper }, db] = await Promise.all([import("@anthropic-ai/bedrock-sdk"), import("./camp-helper"), campFacts()]);
+  const [{ AnthropicBedrock }, { askCampHelper }, db] = await Promise.all([import("@anthropic-ai/bedrock-sdk"), import("./camp-helper"), campFacts()]);
   return askCampHelper(question, {
-    client: new AnthropicBedrockMantle({ awsRegion: process.env.AWS_REGION ?? "us-east-1" }), model: process.env.HELPER_MODEL!, facts: db,
+    client: new AnthropicBedrock({ awsRegion: process.env.AWS_REGION ?? "us-east-1" }), model: process.env.HELPER_MODEL!, facts: db,
     onUse: (use) => console.log("[helper]", JSON.stringify(use)),
   });
 }

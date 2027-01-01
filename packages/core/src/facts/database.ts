@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { parse } from "csv-parse/sync";
 
 import type { BoundarySnapshot } from "./boundaries.ts";
-import { type CampsiteSnapshot, facilityOf, halfGone, lengthen, PHOTOS, strays } from "./campsites.ts";
+import { type CampsiteSnapshot, facilityOf, halfGone, lengthen, readName, PHOTOS, strays } from "./campsites.ts";
 import { toNotice } from "./notices.ts";
 import type { NpsSnapshot } from "./nps.ts";
 import { durationMinutes, isKingsCanyon, isKingsCanyonStamp, openMonths, siteCount, stampPlaces, toProfile, yesNo } from "./nps.ts";
@@ -124,8 +124,9 @@ function addCampsites(db: DatabaseSync, { fetched_on, nights, campgrounds }: Cam
     const lost = strays(sites);
     for (const entry of sites) {
       const [longitude, latitude] = (!lost.has(entry.id) && entry.at) || [null, null];
-      site.run(entry.id, campground_id, entry.name, entry.loop, entry.kind, latitude, longitude, entry.people, entry.vehicle_ft, entry.shade, entry.electric, entry.campfire, entry.pets,
-        Number(entry.accessible), Number(entry.reservable), entry.photo && PHOTOS + entry.photo[0], entry.photo?.[1] ?? null);
+      const { name, kind, ours } = readName(entry.name, entry.kind);
+      site.run(entry.id, campground_id, name, entry.loop, kind, latitude, longitude, entry.people, entry.vehicle_ft, entry.shade, entry.electric, entry.campfire, entry.pets,
+        Number(entry.accessible), Number(entry.reservable && ours), entry.photo && PHOTOS + entry.photo[0], entry.photo?.[1] ?? null);
       for (const [number, [open, taken, ahead, again]] of Object.entries(entry.months)) siteMonth.run(entry.id, Number(number), open, taken, ahead < 0 ? null : ahead, again);
     }
     for (const [number, { open, taken, gone, again, late }] of Object.entries(campground.months)) month.run(campground_id, Number(number), open, taken, halfGone(gone), again, late, JSON.stringify(gone));

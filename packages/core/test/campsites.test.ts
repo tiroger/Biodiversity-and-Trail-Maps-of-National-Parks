@@ -2,7 +2,7 @@ import { describe, expect, inject, it } from "vitest";
 
 import { writeCampFacts } from "../src/facts/camp-facts.ts";
 import { camps, campPlan } from "../src/facts/camp.ts";
-import { type Booking, bookingsByMonth, type CampsiteCut, type CampsiteSnapshot, checkCampsites, DAYS_AHEAD, facilityOf, fields, halfGone, isCounted, keepBookings, kindOfSite, lengthen, type RidbSite, shorten, strays, toCampsite } from "../src/facts/campsites.ts";
+import { type Booking, bookingsByMonth, type CampsiteCut, type CampsiteSnapshot, checkCampsites, DAYS_AHEAD, facilityOf, fields, halfGone, isCounted, keepBookings, kindOfSite, lengthen, readName, type RidbSite, shorten, strays, toCampsite } from "../src/facts/campsites.ts";
 import { latestCampsites } from "../src/facts/database.ts";
 import { openFacts } from "../src/facts/open.ts";
 import { runTool } from "../src/tools/index.ts";
@@ -20,6 +20,12 @@ describe("single campsites", () => {
   });
   it("keeps only places to sleep", () => {
     expect([["STANDARD NONELECTRIC", "Overnight"], ["TENT ONLY NONELECTRIC", "Overnight"], ["HIKE TO", "Overnight"], ["MANAGEMENT", "Overnight"], ["STANDARD NONELECTRIC", "Day"]].map(([type, use]) => kindOfSite(type!, use!))).toEqual(["any", "tent", "walk_in", null, null]);
+  });
+  it("offers no tent a place where tents are not allowed", () => {
+    expect(readName("13 (Hard sided only)", "any")).toEqual({ name: "13", kind: "rv", ours: true });
+    expect(readName("B87 (TENTS ONLY)", "any")).toEqual({ name: "B87", kind: "tent", ours: true });
+    expect(readName("B066-ADA (Admin)", "tent")).toEqual({ name: "B066-ADA", kind: "tent", ours: false });
+    expect(["Tower Fall site #03", "A017", "GRP1 (Group)", "Tent Site"].map((name) => readName(name, "any").name)).toEqual(["3", "A017", "GRP1 (Group)", "Tent Site"]);
   });
   it("reads what a site says, and never turns silence into a no", () => {
     const read = toCampsite(site({ ATTRIBUTES: [{ AttributeName: "Shade", AttributeValue: "Yes" }, { AttributeName: "Max Num of People", AttributeValue: "6" }] }))!;
@@ -173,4 +179,9 @@ describe("campgrounds to compare", () => {
     expect(copy.prepare("SELECT count(*) n FROM species").get()).toEqual({ n: 0 });
     copy.close();
   });
+});
+
+it("names the campgrounds where nothing fits, so nobody takes the others for all there are", async () => {
+  const outcome = await runTool("find_campsites", { park: "Sequoia", month: 7, camping_in: "cabin" }, { facts: openFacts(inject("factsPath")), family: [] } as any);
+  expect(outcome).toMatchObject({ ok: true, result: { campgrounds: [], notes: expect.arrayContaining([expect.stringContaining("none that fits what was asked: Lodgepole Campground.")]) } });
 });

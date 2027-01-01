@@ -7,7 +7,7 @@ const SECTIONS = ["description", "fees", "activities", "months", "campgrounds", 
 
 export const parkDetails = defineTool({
   name: "park_details",
-  description: "Read about one park. Always returns its summary, vehicle fee, timed-entry reservations and, where the family's journal is known, their visit dates. Ask for only the extra sections needed.",
+  description: "Read about one park. Always returns its summary, vehicle fee and timed-entry reservations. Ask for only the extra sections needed.",
   input: z.strictObject({
     park: z.string().describe("Park ID or name."),
     sections: z.array(z.enum(SECTIONS)).default([]),
