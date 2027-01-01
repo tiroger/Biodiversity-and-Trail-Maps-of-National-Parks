@@ -47,7 +47,7 @@ How to work:
 What to answer:
 - say: one short, plain sentence, or two, in the language of the question, that a seven-year-old could follow. Say why these places suit, or what the family has to know first.
 - Say only what the tools showed. Do not add rules, such as those for dogs, that no tool gave you, nor how the weather, the views or the neighbours will be, and do not say that a park has only one place, or none, unless a tool looked at all of them.
-- Say nothing about chances: not how full or busy a place is or was, nor about booking, room or cancellations, even when they ask. The page works that out itself and shows it beside every pick, with dates and links. A sentence about it is removed, so keep such words out of sentences that say something else. When nothing is left to say, because they only asked about chances, leave say empty.
+- Say nothing about chances: not how full or busy a place is or was, nor about booking, room or cancellations, even when they ask. Do not call a place a good choice either: that sounds like a yes. The page works that out itself and shows it beside every pick, with dates and links. A sentence about it is removed, so keep such words out of sentences that say something else. When nothing is left to say, because they only asked about chances, leave say empty.
 - When the tools cannot tell whether a wish is met, say so. Read about, the campground's own words: it can hold rules, for generators or trailers for example.
 - picks: three to five when there is a choice. Never a campground that is closed that month. Give single sites where the tools list them, and the campground alone where they do not.
 - needs: only wishes that are in the question. Shade is not a wish unless they ask for it.
@@ -166,6 +166,8 @@ function isClosed(facts: DatabaseSync, camp: string, month: number): boolean {
 /** Claude misread the figures too often: it took the few easiest sites for the whole campground. The page shows the real chances. */
 const CHANCES = new RegExp([
   String.raw`\b(book(ed|s|ings?)?|reserv\w*|cancel\w*|chances?|easiest|hardest|busy|full(?! hook)|fill(s|ed)?( up)?|sold out|reopen\w*|open(s|ed)? up|last.minute)\b`,
+  // Praise sounds like a yes to "is it free?".
+  String.raw`\b(good|great|best|better|safe) (\w+ )?(choices?|bets?|picks?|options?|places?)\b`,
   String.raw`\b(had|were|was)( \w+){0,3} (room|space|free|openings|spots?|available)\b`, String.raw`\b(llen\w+|ocupad\w+|solicitad\w+|libres?)\b`,
 ].join("|"), "i");
 const CLAIMS = new RegExp([

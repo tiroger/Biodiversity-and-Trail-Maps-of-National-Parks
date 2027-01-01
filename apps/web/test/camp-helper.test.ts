@@ -89,7 +89,7 @@ describe("the camp helper", () => {
     expect(onlySafe("St. Mary has shade by the lake. It was 97 percent full.", "")).toBe("St. Mary has shade by the lake.");
     expect(onlySafe("Site 12 is available. It is quiet.", "")).toBe("It is quiet.");
     expect(onlySafe("These sites are free right now.", "")).toBe("");
-    for (const claim of ["Look Rock has room.", "There is still some space.", "Lots of campgrounds still have room next weekend.", "Glacier has spots that families can still get.", "Last year these often had room.", "Sites there were usually booked only a day or two ahead.", "Some opened up again after cancellations.", "Slough Creek y Tower Fall se llenaron casi siempre."]) expect(onlySafe(claim, "")).toBe("");
+    for (const claim of ["Look Rock has room.", "There is still some space.", "Lots of campgrounds still have room next weekend.", "Glacier has spots that families can still get.", "Last year these often had room.", "Sites there were usually booked only a day or two ahead.", "Some opened up again after cancellations.", "Upper Pines is open in August, so it is a good choice for that month.", "These sites are the best bets for October.", "Slough Creek y Tower Fall se llenaron casi siempre."]) expect(onlySafe(claim, "")).toBe("");
     for (const fine of ["Zion has sites with full hookups.", "We cannot see where your family camped last year.", "Many Glacier is closed in January.", "Is open from May, and has shady sites.", "Estas parcelas tienen sombra."]) expect(onlySafe(fine, "")).toBe(fine);
     expect(onlySafe("B010 is in the shade.", "Which one? B010")).toBe("B010 is in the shade.");
     expect(onlySafe("They fit your 24 foot trailer.", "We have a 24 ft trailer")).toBe("They fit your 24 foot trailer.");
