@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ofType } from "../family/records.ts";
 import { all, defineTool, resolvePark, sourcesFor } from "./shared.ts";
 
-const SECTIONS = ["description", "fees", "activities", "months", "campgrounds", "trails", "alerts", "wildlife_summary"] as const;
+const SECTIONS = ["description", "fees", "activities", "months", "campgrounds", "trails", "stamp_places", "alerts", "wildlife_summary"] as const;
 
 export const parkDetails = defineTool({
   name: "park_details",
@@ -35,6 +35,7 @@ export const parkDetails = defineTool({
                            (SELECT group_concat(month) FROM campground_month m WHERE m.campground_id = c.campground_id AND status = 'unknown') unknown_months
                       FROM campground c WHERE park_id = ? ORDER BY name`,
       trails: "SELECT trail_id, name, distance_miles, elevation_gain_ft, difficulty, kid_friendly, source_id FROM trail WHERE park_id = ? ORDER BY distance_miles, name LIMIT 40",
+      stamp_places: "SELECT place_id, name, source_id FROM stamp_place WHERE park_id = ? ORDER BY name",
       alerts: "SELECT category, title, description, url, indexed_on, source_id FROM alert WHERE park_id = ? ORDER BY indexed_on DESC",
       wildlife_summary: `SELECT category, count(*) species_present, min(source_id) source_id
                            FROM park_species JOIN species USING (species_id) WHERE park_id = ? AND presence = 'present' GROUP BY category ORDER BY 2 DESC`,

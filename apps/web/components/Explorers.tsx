@@ -100,7 +100,7 @@ function ExplorerDialog({ member, members }: { member: Member | null; members: M
         <div className="actions">
           <button className="sun" type="submit">Save</button>
           {member && <button className="quiet" type="button" onClick={() => {
-            if (confirm(`Remove ${member.nickname}, with their finds, visits and wishes? This cannot be undone.`)) journal.remove(member.id);
+            if (confirm(`Remove ${member.nickname}, with their finds, stamps, visits and wishes? This cannot be undone.`)) journal.remove(member.id);
           }}>Remove</button>}
         </div>
       </form>

@@ -115,12 +115,12 @@ export function addPhotos(
   };
 }
 
-/** Adds or takes off one person who was on a visit. Somebody has to stay, and so does anyone with a find there. */
+/** Adds or takes off one person who was on a visit. Somebody has to stay, and so does anyone with a find or a stamp there. */
 export function togglePresence(records: JournalRecord[], visitId: string, memberId: string): JournalRecord[] {
   return records.map((record) => {
     if (record.type !== "visit" || record.id !== visitId) return record;
     if (!record.member_ids.includes(memberId)) return { ...record, member_ids: [...record.member_ids, memberId] };
-    const found = records.some((entry) => entry.type === "sighting" && entry.visit_id === visitId && entry.member_ids.includes(memberId));
+    const found = records.some((entry) => (entry.type === "sighting" || entry.type === "stamp") && entry.visit_id === visitId && entry.member_ids.includes(memberId));
     return found || record.member_ids.length === 1 ? record : { ...record, member_ids: record.member_ids.filter((id) => id !== memberId) };
   });
 }

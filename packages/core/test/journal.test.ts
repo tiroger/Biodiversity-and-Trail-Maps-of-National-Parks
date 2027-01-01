@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { pictureNames, suitable, thumbnail, toPicture } from "../src/facts/pictures.ts";
 import type { Find, JournalRecord } from "../src/family/journal.ts";
-import { addSighting, addVisit, badgeProgress, nextBadge, parkMarks, readJournal, removeMember, removeSighting, removeVisit, toggleWish } from "../src/family/journal.ts";
+import { addSighting, addStamp, addVisit, badgeProgress, nextBadge, parkMarks, readJournal, removeMember, removeVisit, takeBack, toggleWish } from "../src/family/journal.ts";
 import { FamilyRecord } from "../src/family/records.ts";
 
 const find = (kind: string, more: Partial<Find> = {}): Find =>
@@ -68,9 +68,31 @@ describe("sightings", () => {
   it("removes the visit with its last sighting", () => {
     const two = add(add([], "bison-bison", "2027-06-02"), "canis-lupus", "2027-06-02");
     const ids = two.flatMap((record) => (record.type === "sighting" ? record.id : []));
-    const one = removeSighting(two, ids[0]!);
+    const one = takeBack(two, ids[0]!);
     expect([count(one, "sighting"), count(one, "visit")]).toEqual([1, 1]);
-    expect(removeSighting(one, ids[1]!)).toEqual([]);
+    expect(takeBack(one, ids[1]!)).toEqual([]);
+  });
+});
+
+describe("passport stamps", () => {
+  let n = 0;
+  const newId = () => `p-${++n}`;
+  const stamp = { member_id: "m3", park_id: "yell", place_id: "old-faithful", label: "Old Faithful", on: "2027-06-02" };
+
+  it("joins the visit of a find, and is kept once for each place and person", () => {
+    const records = addStamp(addSighting([], { member_id: "m3", park_id: "yell", species_id: "bison-bison", label: "Bison", on: "2027-06-01" }, newId), stamp, newId);
+    expect(records.map((record) => FamilyRecord.parse(record))).toEqual(records);
+    expect(records.filter((record) => record.type === "visit")).toMatchObject([{ start_on: "2027-06-01", end_on: "2027-06-02", started_by: "find" }]);
+    expect(addStamp(records, { ...stamp, on: "2027-06-09" }, newId)).toBe(records);
+    expect(addStamp(records, { ...stamp, member_id: "m4" }, newId).filter((record) => record.type === "stamp")).toHaveLength(2);
+  });
+  it("needs its visit, and takes it along when it was the only sign of it", () => {
+    const records = addStamp([], stamp, newId);
+    const visit = records.find((record) => record.type === "visit")!;
+    expect(removeVisit(records, visit.id, "m3")).toBe(records);
+    expect(takeBack(records, records.find((record) => record.type === "stamp")!.id)).toEqual([]);
+    expect(readJournal(JSON.stringify({ records }))).toEqual({ records, skipped: 0 });
+    expect(readJournal(JSON.stringify({ records: [{ ...records[1], place_id: "" }] })).skipped).toBe(1);
   });
 });
 
@@ -83,7 +105,7 @@ describe("visits and wishes", () => {
   it("keeps a visit a person added when its finds are taken back", () => {
     for (const records of [addSighting(addVisit([], visit, newId), bison, newId), addVisit(addSighting([], bison, newId), visit, newId)]) {
       expect(records.map((record) => FamilyRecord.parse(record))).toEqual(records);
-      const left = removeSighting(records, records.find((record) => record.type === "sighting")!.id);
+      const left = takeBack(records, records.find((record) => record.type === "sighting")!.id);
       expect(left).toMatchObject([{ type: "visit", start_on: "2027-06-01", end_on: "2027-06-02", started_by: "person" }]);
     }
   });

@@ -3,12 +3,12 @@ import { z } from "zod";
 import { ofType } from "../family/records.ts";
 import { ToolInputError, all, defineTool, resolveMember, resolvePark, sourcesFor } from "./shared.ts";
 
-const KINDS = ["visit", "hike", "camp_stay", "sighting", "journal_entry"] as const;
+const KINDS = ["visit", "hike", "camp_stay", "sighting", "stamp", "journal_entry"] as const;
 
 export const familyHistory = defineTool({
   name: "family_history",
   description:
-    "Read this family's own visits, hikes, camp stays, sightings or journal entries, with totals already worked out. " +
+    "Read this family's own visits, hikes, camp stays, sightings, passport stamps or journal entries, with totals already worked out. " +
     "Quote these totals; do not add rows up. group_by gives totals per park, year or member.",
   input: z.strictObject({
     kind: z.enum(KINDS),

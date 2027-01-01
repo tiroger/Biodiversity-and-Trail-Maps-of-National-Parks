@@ -74,6 +74,16 @@ export const Sighting = z.object({
   label: z.string().min(1).max(200),
 });
 
+/** A passport stamp: proof of standing at one of the park's stamping places that day. */
+export const Stamp = z.object({
+  type: z.literal("stamp"),
+  id,
+  ...duringVisit,
+  /** From stamp_place. The label stays readable if NPS closes the place. */
+  place_id: id,
+  label: z.string().min(1).max(200),
+});
+
 /** The ID of a family photo. Its copies are files named after it, so nothing else may be in one. */
 export const PhotoId = z.string().regex(/^[0-9a-f]{24}$/);
 /**
@@ -165,13 +175,13 @@ export const AiDraft = z.object({
 });
 
 export const FamilyRecord = z.discriminatedUnion("type", [
-  FamilySettings, Member, Visit, Hike, CampStay, Sighting, Photo, PhotoCopy, LeftOutPhoto, JournalEntry,
+  FamilySettings, Member, Visit, Hike, CampStay, Sighting, Stamp, Photo, PhotoCopy, LeftOutPhoto, JournalEntry,
   Trip, PackingItem, WishlistItem, BadgeAward, AiDraft,
 ]);
 export type FamilyRecord = z.infer<typeof FamilyRecord>;
 /** The records a browser keeps a copy of. The home position and Claude's drafts are not among them. */
-export const SharedRecord = z.discriminatedUnion("type", [Member, Visit, Sighting, WishlistItem, Photo]);
-export const SHARED_TYPES = ["member", "visit", "sighting", "wishlist_item", "photo"] as const;
+export const SharedRecord = z.discriminatedUnion("type", [Member, Visit, Sighting, Stamp, WishlistItem, Photo]);
+export const SHARED_TYPES = ["member", "visit", "sighting", "stamp", "wishlist_item", "photo"] as const;
 
 export type RecordOf<T extends FamilyRecord["type"]> = Extract<FamilyRecord, { type: T }>;
 

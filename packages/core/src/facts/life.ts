@@ -25,6 +25,8 @@ export type LifeSpecies = {
   /** Positions in the park list, for every park that has this on its own list. */
   parks: number[];
   picture: { url: string; page: string; credit: string } | null;
+  /** Left out for the many that have none. `name` is the name of its files. */
+  sound?: { name: string; verb: string | null; seconds: number; /** How loud it is, 0 to 9, 15 times a second. */ levels: string; credit: string; page: string };
 };
 
 /** The day the species lists were downloaded. */
@@ -100,16 +102,22 @@ export function parkLife(db: DatabaseSync, parks: LifePark[], parkId: string): L
      ), places AS (SELECT name_key, json_group_array(DISTINCT park_id) park_ids FROM named GROUP BY name_key)
      SELECT s.species_id id, s.scientific_name scientific, s.common_name common, s.category,
             s.order_name "order", s.family_name family, ps.abundance, ps.conservation, places.park_ids,
-            i.url, i.page_url, i.artist, i.license
+            i.url, i.page_url, i.artist, i.license,
+            a.sound, a.verb, a.seconds, a.levels, a.credit sound_credit, a.page_url sound_page
        FROM park_species ps JOIN species s USING (species_id)
        JOIN places ON places.name_key = s.category || ':' || coalesce(s.common_name, s.scientific_name)
        LEFT JOIN species_image i ON i.species_id = s.species_id
+       LEFT JOIN species_sound a ON a.species_id = s.species_id
       WHERE ps.park_id = ? AND ps.presence = 'present' ORDER BY s.species_id`,
-  ).all(parkId) as (Omit<LifeSpecies, "group" | "parks" | "picture"> & { category: SpeciesCategory; park_ids: string; url: string | null; page_url: string; artist: string; license: string })[];
-  return rows.map(({ category, park_ids, url, page_url, artist, license, ...row }) => ({
+  ).all(parkId) as (Omit<LifeSpecies, "group" | "parks" | "picture" | "sound"> & {
+    category: SpeciesCategory; park_ids: string; url: string | null; page_url: string; artist: string; license: string;
+    sound: string | null; verb: string | null; seconds: number; levels: string; sound_credit: string; sound_page: string;
+  })[];
+  return rows.map(({ category, park_ids, url, page_url, artist, license, sound, verb, seconds, levels, sound_credit, sound_page, ...row }) => ({
     ...row,
     group: LIFE_GROUP[category],
     parks: (JSON.parse(park_ids) as string[]).map((id) => position.get(id)!).sort((a, b) => a - b),
     picture: url ? { url, page: page_url, credit: `${artist}, ${license}` } : null,
+    ...(sound !== null && { sound: { name: sound, verb, seconds, levels, credit: sound_credit, page: sound_page } }),
   }));
 }

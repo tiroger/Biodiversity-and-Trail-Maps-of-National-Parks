@@ -1,15 +1,16 @@
 import type { RecordOf } from "./records.ts";
 
 /**
- * Sightings and badges. This file also runs in the browser with its types
+ * Sightings, stamps and badges. This file also runs in the browser with its types
  * removed, so it imports nothing except types.
  */
 type Member = RecordOf<"member">;
 type Visit = RecordOf<"visit">;
 type Sighting = RecordOf<"sighting">;
+type Stamp = RecordOf<"stamp">;
 type Wish = RecordOf<"wishlist_item">;
 type Photo = RecordOf<"photo">;
-export type JournalRecord = Member | Visit | Sighting | Wish | Photo;
+export type JournalRecord = Member | Visit | Sighting | Stamp | Wish | Photo;
 
 /** What the badge rules need to know about one sighting. */
 export type Find = {
@@ -134,17 +135,14 @@ export function nextBadge(badges: BadgeProgress[], groupsHere: string[]): BadgeP
 
 const nextDay = (day: string, by: number): string => new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10);
 
+/** What a person did on one day of a visit, and so what needs that visit. */
+const onVisit = (record: JournalRecord): record is Sighting | Stamp => record.type === "sighting" || record.type === "stamp";
+
 /**
- * Adds one person's sighting. A sighting belongs to a visit, so this joins a
- * visit to that park on the same or a neighbouring day, or starts one.
+ * A find or a stamp belongs to a visit, so this joins a visit to that park on
+ * the same or a neighbouring day, or starts one.
  */
-export function addSighting(
-  records: JournalRecord[],
-  find: { member_id: string; park_id: string; species_id: string; label: string; on: string },
-  newId: () => string,
-): JournalRecord[] {
-  const { member_id, park_id, species_id, label, on } = find;
-  if (records.some((record) => record.type === "sighting" && record.park_id === park_id && record.species_id === species_id && record.member_ids.includes(member_id))) return records;
+function during(records: JournalRecord[], { member_id, park_id, on }: { member_id: string; park_id: string; on: string }, newId: () => string): { visit: Visit; others: JournalRecord[] } {
   const joined = records.find((record): record is Visit =>
     record.type === "visit" && record.park_id === park_id && on >= nextDay(record.start_on, -1) && on <= nextDay(record.end_on, 1));
   const visit: Visit = joined
@@ -153,15 +151,38 @@ export function addSighting(
       member_ids: [...new Set([...joined.member_ids, member_id])],
     }
     : { type: "visit", id: newId(), park_id, start_on: on, end_on: on, member_ids: [member_id], trip_id: null, started_by: "find" };
-  const sighting: Sighting = { type: "sighting", id: newId(), visit_id: visit.id, park_id, on, member_ids: [member_id], species_id, label };
-  return [...records.filter((record) => record !== joined), visit, sighting];
+  return { visit, others: records.filter((record) => record !== joined) };
 }
 
-/** Removes a sighting, and its visit too if finds were the only sign of it. */
-export function removeSighting(records: JournalRecord[], sightingId: string): JournalRecord[] {
-  const gone = records.find((record) => record.type === "sighting" && record.id === sightingId) as Sighting | undefined;
+/** Adds one person's sighting, once for each park. */
+export function addSighting(
+  records: JournalRecord[],
+  find: { member_id: string; park_id: string; species_id: string; label: string; on: string },
+  newId: () => string,
+): JournalRecord[] {
+  const { member_id, park_id, species_id, label, on } = find;
+  if (records.some((record) => record.type === "sighting" && record.park_id === park_id && record.species_id === species_id && record.member_ids.includes(member_id))) return records;
+  const { visit, others } = during(records, find, newId);
+  return [...others, visit, { type: "sighting", id: newId(), visit_id: visit.id, park_id, on, member_ids: [member_id], species_id, label }];
+}
+
+/** Stamps one person's passport, once for each place. */
+export function addStamp(
+  records: JournalRecord[],
+  stamp: { member_id: string; park_id: string; place_id: string; label: string; on: string },
+  newId: () => string,
+): JournalRecord[] {
+  const { member_id, park_id, place_id, label, on } = stamp;
+  if (records.some((record) => record.type === "stamp" && record.park_id === park_id && record.place_id === place_id && record.member_ids.includes(member_id))) return records;
+  const { visit, others } = during(records, stamp, newId);
+  return [...others, visit, { type: "stamp", id: newId(), visit_id: visit.id, park_id, on, member_ids: [member_id], place_id, label }];
+}
+
+/** Takes back a find or a stamp, and its visit too if nothing else tells of it. */
+export function takeBack(records: JournalRecord[], id: string): JournalRecord[] {
+  const gone = records.find((record): record is Sighting | Stamp => onVisit(record) && record.id === id);
   const left = records.filter((record) => record !== gone);
-  if (!gone || left.some((record) => record.type === "sighting" && record.visit_id === gone.visit_id)) return left;
+  if (!gone || left.some((record) => onVisit(record) && record.visit_id === gone.visit_id)) return left;
   return left.filter((record) => !(record.type === "visit" && record.id === gone.visit_id && record.started_by === "find"));
 }
 
@@ -187,9 +208,9 @@ export function addVisit(records: JournalRecord[], visit: { member_id: string; p
   }));
 }
 
-/** Takes one person off a visit. Refuses while they have finds there, because a find needs its visit. */
+/** Takes one person off a visit. Refuses while they have finds or stamps there, because those need their visit. */
 export function removeVisit(records: JournalRecord[], visitId: string, memberId: string): JournalRecord[] {
-  if (records.some((record) => record.type === "sighting" && record.visit_id === visitId && record.member_ids.includes(memberId))) return records;
+  if (records.some((record) => onVisit(record) && record.visit_id === visitId && record.member_ids.includes(memberId))) return records;
   return withoutLostPhotos(records.flatMap((record) => {
     if (record.type !== "visit" || record.id !== visitId) return [record];
     const member_ids = record.member_ids.filter((id) => id !== memberId);
@@ -235,7 +256,8 @@ function readable(record: any): record is JournalRecord {
   if (record.type === "wishlist_item") return isText(record.member_id, 80);
   if (!isIds(record.member_ids)) return false;
   if (record.type === "visit") return isDay(record.start_on) && isDay(record.end_on) && record.start_on <= record.end_on;
-  return record.type === "sighting" && isDay(record.on) && isText(record.visit_id, 80) && isText(record.species_id, 80) && isText(record.label, 200);
+  if (!isDay(record.on) || !isText(record.visit_id, 80) || !isText(record.label, 200)) return false;
+  return (record.type === "sighting" && isText(record.species_id, 80)) || (record.type === "stamp" && isText(record.place_id, 80));
 }
 
 /** Reads a saved journal. Entries that are damaged are left out and counted, never guessed at. */

@@ -25,6 +25,19 @@ type Wood = {
   timer: d3.Timer | null;
 };
 
+/** A voice on its way through the tree. */
+type Song = {
+  leaf: Leaf;
+  /** How loud it is, from 0 to 1, 15 times a second. */
+  loud: number[];
+  /** How many seconds in it is, and how strongly it still shows. */
+  t: number; left: number;
+  /** The tree without the voice, and how far each leaf is from the one that sings. Null while the tree changes. */
+  still: { picture: HTMLCanvasElement; leaves: { x: number; y: number; far: number; size: number }[][] } | null;
+  timer: d3.Timer;
+};
+const A_SECOND = 15;
+
 /** Draws one tree on a canvas. React decides what is chosen; this decides how it looks and moves. */
 export class TreeView {
   private ctx: CanvasRenderingContext2D;
@@ -57,6 +70,7 @@ export class TreeView {
   private bud = 1;
   private finder: d3.Delaunay<Leaf> | null = null;
   private burst: { leaf: Leaf; t: number; timer: d3.Timer } | null = null;
+  private song: Song | null = null;
   private stop = new AbortController();
   private resize: ResizeObserver;
   private calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -88,7 +102,14 @@ export class TreeView {
     this.timer?.stop();
     this.moods?.stop();
     this.wood?.timer?.stop();
+    this.settle();
+  }
+
+  /** Ends what a leaf has going on. */
+  private settle() {
     this.burst?.timer.stop();
+    this.song?.timer.stop();
+    this.burst = this.song = null;
   }
 
   /** Shows every park's living things on one tree, and makes those of one park shine. */
@@ -123,8 +144,7 @@ export class TreeView {
     if (grow) {
       this.back.clear();
       this.hover(null);
-      this.burst?.timer.stop();
-      this.burst = null;
+      this.settle();
       this.measure();
       this.size.r = this.radius();
     }
@@ -139,6 +159,7 @@ export class TreeView {
     this.timer?.stop();
     this.back.clear();
     this.hover(null);
+    this.settle();
     this.leaving = false;
     this.old = null;
     this.tree = tree;
@@ -161,8 +182,7 @@ export class TreeView {
     this.hover(null);
     this.timer?.stop();
     this.finder = null;
-    this.burst?.timer.stop();
-    this.burst = null;
+    this.settle();
     if (this.calm.matches || this.home === null) { this.tree = this.timer = null; this.size.r = this.radius(); wood.shown = wood.grown = 1; return; }
     this.leaving = true;
     this.old = { words: this.mood.names ? this.words : [], picture: null, at: performance.now() };
@@ -263,6 +283,29 @@ export class TreeView {
       if (!this.timer) this.draw(); // The tree redraws itself while it is moving.
     }) };
     this.burst = burst;
+  }
+
+  /** A voice spreads through the tree from its leaf. Every leaf beats with what reaches it, a little later the further away it is. */
+  sing({ id, sound }: LifeSpecies, at: () => number | null) {
+    const leaf = this.tree?.leaves.find((entry) => entry.species.id === id);
+    if (!leaf || !sound || this.calm.matches) return;
+    this.song?.timer.stop();
+    let last = 0;
+    const song: Song = { leaf, loud: Array.from(sound.levels, (level) => Number(level) / 9), t: 0, left: 1, still: null, timer: d3.timer((elapsed) => {
+      const now = at();
+      // Once it is over, what is still on its way goes on and fades.
+      if (now === null) { song.t += (elapsed - last) / 1000; song.left -= (elapsed - last) / 900; } else song.t = now;
+      last = elapsed;
+      if (song.left <= 0) { song.timer.stop(); this.song = null; if (!this.timer) this.draw(); return; }
+      if (this.timer || this.moods || this.burst) return; // The tree is being redrawn already.
+      const box = this.canvas.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight) return;
+      if (!song.still) return this.draw();
+      this.ctx.clearRect(0, 0, this.size.w, this.size.h);
+      this.ctx.drawImage(song.still.picture, 0, 0, this.size.w, this.size.h);
+      this.waves(song);
+    }) };
+    this.song = song;
   }
 
   /* ---------- movement ---------- */
@@ -531,6 +574,58 @@ export class TreeView {
       this.write(this.words);
       ctx.globalAlpha = 1;
     }
+    if (this.song) {
+      const still = !this.timer && !this.moods && !this.burst;
+      this.song.still = still ? this.stillness(this.song.leaf) : null;
+      if (still) this.waves(this.song);
+    }
+  }
+
+  private stillness(from: Leaf): Song["still"] {
+    const [x0, y0] = this.point(from.at.a, from.at.r);
+    return { picture: this.copy(), leaves: this.tree!.root.children.map((g) => {
+      const size = Math.max(g.leafSize, Math.min(5, g.leafRoom * 0.42));
+      return this.tree!.leaves.filter((leaf) => leaf.group === g.group).map((leaf) => { const [x, y] = this.point(leaf.at.a, leaf.at.r); return { x, y, far: Math.hypot(x - x0, y - y0), size }; });
+    }) };
+  }
+
+  private waves({ leaf, loud, t, left, still }: Song) {
+    const { ctx, size } = this;
+    const [x0, y0] = this.point(leaf.at.a, leaf.at.r);
+    const speed = size.r * 1.5;
+    const reach = size.r * 2;
+    const heard = (time: number) => { const i = time * A_SECOND; if (i < 0) return 0; const k = Math.floor(i); return (loud[k] ?? 0) + ((loud[k + 1] ?? 0) - (loud[k] ?? 0)) * (i - k); };
+    ctx.strokeStyle = leaf.group.color;
+    for (let k = Math.max(0, Math.ceil((t - reach / speed) * 6)); k / 6 <= t; k++) {
+      const far = (t - k / 6) * speed;
+      const strong = heard(k / 6) * (1 - far / reach);
+      if (strong < 0.05) continue;
+      ctx.globalAlpha = strong * 0.55 * left;
+      ctx.lineWidth = 1 + strong * 3;
+      ctx.beginPath();
+      ctx.arc(x0, y0, far, 0, 7);
+      ctx.stroke();
+    }
+    // Four strengths for each colour, so that thousands of leaves take only a few strokes of the brush.
+    still!.leaves.forEach((leaves, g) => {
+      const beats: typeof leaves[] = [[], [], [], []];
+      for (const one of leaves) { const strength = Math.ceil(heard(t - one.far / speed) * (1 - (one.far / reach) * 0.6) * 4); if (strength > 0) beats[strength - 1]!.push(one); }
+      ctx.fillStyle = this.tree!.root.children[g]!.group.color;
+      beats.forEach((beat, i) => {
+        if (!beat.length) return;
+        ctx.globalAlpha = (0.4 + i * 0.2) * left;
+        ctx.beginPath();
+        for (const { x, y, size: own } of beat) {
+          const r = own + 0.6 + i * 1.1;
+          if (r < 2) { ctx.rect(x - r, y - r, r * 2, r * 2); continue; }
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, 7);
+        }
+        ctx.fill();
+      });
+    });
+    ctx.globalAlpha = 1;
+    this.dot(leaf, 7 + heard(t) * 8 * left, leaf.group.color, INK);
   }
 
   /** What was there before fades where it stood. */

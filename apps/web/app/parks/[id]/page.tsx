@@ -1,4 +1,5 @@
 import "./park.css";
+import "../../stamps.css";
 
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -13,11 +14,12 @@ import { ParkHero } from "@/components/ParkHero";
 import { ParkMap } from "@/components/ParkMap";
 import { ParkMarks } from "@/components/ParkMarks";
 import { ParkPhotos } from "@/components/ParkPhotos";
+import { ParkStamps } from "@/components/ParkStamps";
 import { ThingsToDo } from "@/components/ThingsToDo";
 import { Tone } from "@/components/Tone";
 import { allParks, onePark } from "@/lib/facts";
 import { area, dayName, photoCredit, parkShot, shortName, stateNames, webLink } from "@/lib/format";
-import { parkShape } from "@/lib/layouts";
+import { parkShape, stampShape, stampSlots } from "@/lib/layouts";
 import { groupOf } from "@/lib/life-names";
 
 type Props = { params: Promise<{ id: string }> };
@@ -104,6 +106,15 @@ export default async function ParkPage({ params }: Props) {
         </div>
         </div>
       </section>
+
+      {park.stamp_places.length > 0 && (
+        <section id="stamps" className="band paper" aria-labelledby="stamps-title">
+          <h2 id="stamps-title">Passport stamps</h2>
+          <ParkStamps park={{ id: park.id, name, shape: stampShape(park.outline), color: park.color }} places={park.stamp_places} slots={stampSlots(park.stamp_places.length)}>
+            {shape && <svg viewBox="0 0 560 420"><path d={shape.path} /></svg>}
+          </ParkStamps>
+        </section>
+      )}
 
       {park.things.length > 0 && <section className="band" aria-labelledby="things"><h2 id="things">Things to do</h2><div><ThingsToDo things={park.things} /></div></section>}
 

@@ -1,0 +1,50 @@
+/* Ink shows best on paper, here in a pale shade of the page's own colour. */
+.paper { color-scheme: light; --ground: oklch(.955 .016 var(--hue)); --raised: oklch(.91 .02 var(--hue)); --line: oklch(.72 .03 var(--hue)); --ink: oklch(.26 .05 var(--hue)); --ink-soft: oklch(.46 .04 var(--hue)); --lift: oklch(.55 .1 var(--hue)); background: var(--ground); color: var(--ink); overflow-x: clip; }
+#stamps { grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 2fr); gap: 1.75rem 3rem; }
+#stamps > h2 { position: static; }
+.park-stamps { display: contents; }
+/* One page of the passport. The park is printed on it, and its stamps land on that. */
+.stamp-page { grid-area: 1 / 2 / span 2; align-self: start; position: sticky; top: 1.75rem; aspect-ratio: 3 / 2; background: oklch(.985 .008 var(--hue)); }
+.stamp-page > svg { position: absolute; inset: 4%; width: 92%; height: 92%; fill: var(--ground); }
+.slot { position: absolute; translate: -50% -50%; }
+.slot .stamp { width: 100%; }
+.stamp-places > li { border-top: 2px solid var(--line); }
+.stamp-places > li:last-child { border-bottom: 2px solid var(--line); }
+.stamp-places button:not(.quiet) { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; padding: .5rem 0; border: 0; background: none; text-align: left; line-height: 1.25; font-weight: 600; cursor: pointer; }
+.stamp-places .when { padding-bottom: 1rem; }
+.press, .stamped-day { flex: none; font: 700 1.0625rem/1.1 var(--sign); color: oklch(.45 .135 var(--ink-hue)); }
+.press { padding: .5rem .9rem; border: 2px solid currentColor; }
+.stamp-places button:not(.quiet):hover .press { background: oklch(.45 .135 var(--ink-hue)); color: var(--ground); }
+.stamp { display: block; width: var(--size); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-soft); rotate: var(--lean); cursor: pointer; }
+.stamp svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.stamp text { fill: currentColor; text-anchor: middle; font-family: var(--sign); font-weight: 700; font-stretch: 80%; }
+.stamp .stamp-day { font-size: 23px; font-weight: 800; font-stretch: 88%; letter-spacing: -.02em; }
+.stamp-shape { fill: currentColor; opacity: .16; }
+.stamp.inked { color: oklch(.45 .135 var(--ink-hue)); }
+.stamp.inked svg { -webkit-mask: url("./ink.png") var(--worn) / 260% 260%; mask: url("./ink.png") var(--worn) / 260% 260%; }
+.stamp.inked .stamp-shape { opacity: .24; }
+
+.passport { padding: var(--gap) var(--edge) calc(var(--gap) + 2rem); }
+.passport .heading { align-items: baseline; gap: .5rem 2rem; margin-bottom: 2.5rem; }
+/* The more there are, the smaller and the closer together. */
+.stamps { display: flex; flex-wrap: wrap; justify-content: center; --size: clamp(11rem, calc(25rem - var(--many) * .6rem), 47vw); }
+.stamps li { margin: calc(var(--size) * -.025); translate: calc(var(--x, 0) * var(--size) * .08) calc(var(--y, 0) * var(--size) * .16); mix-blend-mode: multiply; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stamp { transition: color .25s, scale .35s var(--smooth); }
+  @media (hover: hover) { .stamp:hover { scale: 1.04; } }
+  .stamp-places button:active .press { scale: .9; }
+  /* It comes down hard, and the paper gives a little. */
+  .fresh-ink .stamp svg { animation: thump .42s backwards; }
+  .stamp-page:has(.fresh-ink) > svg { animation: gives .3s .17s; }
+  .slot:not(:has(.inked)) { animation: fresh .2s ease-out; }
+  .fresh-ink::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--line); border-radius: 50%; pointer-events: none; animation: ripple .7s ease-out .17s both; }
+  @keyframes thump { from { opacity: 0; transform: scale(2.1) rotate(10deg); animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 42% { opacity: 1; transform: scale(.94); animation-timing-function: ease-out; } 70% { transform: scale(1.015); } }
+  @keyframes gives { 30% { transform: translateY(5px) scale(.985); } }
+  @keyframes ripple { from { opacity: .9; transform: scale(.96); } to { opacity: 0; transform: scale(1.38); } }
+}
+@media (max-width: 64rem) {
+  #stamps { grid-template: none / minmax(0, 1fr); gap: 1.25rem; }
+  /* It stays in sight while the places go by, so every stamp is seen to land. */
+  .stamp-page { grid-area: auto; top: 0; z-index: 1; margin-inline: calc(var(--edge) * -1); max-height: 45svh; }
+}

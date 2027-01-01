@@ -164,3 +164,32 @@ export function parkShape(outline: { coordinates: Ring[][] } | null, width: numb
     trimmed: kept.length < pieces.length,
   };
 }
+
+/** How tall a page of the passport is for its width. */
+export const PAGE = { width: 300, height: 200 };
+/** Places for a number of stamps on one page: as if dropped there by hand, close together but each in sight. */
+export function stampSlots(n: number): { x: number; y: number; w: number }[] {
+  const r = Math.min(n < 3 ? 66 : 54, Math.sqrt((PAGE.width * PAGE.height * 0.84) / (n * Math.PI)));
+  const spots = d3.range(n).map((i) => ({ x: Math.cos(i * 2.4) * 20 * Math.sqrt(i), y: Math.sin(i * 2.4) * 14 * Math.sqrt(i) }));
+  const inside = (value: number, size: number) => Math.max(r + 2 - size / 2, Math.min(size / 2 - r - 2, value));
+  const force = d3.forceSimulation(spots).force("apart", d3.forceCollide(r * 0.95).iterations(6)).force("x", d3.forceX(0).strength(0.02)).force("y", d3.forceY(0).strength(0.05)).stop();
+  for (let i = 0; i < 300; i++) { force.tick(); for (const spot of spots) { spot.x = inside(spot.x, PAGE.width); spot.y = inside(spot.y, PAGE.height); } }
+  // From the middle, and then each as far as it can be from those before it, so that a few stamps already fill the page.
+  const order = [d3.least(spots, ({ x, y }) => Math.hypot(x, y))!];
+  while (order.length < n) order.push(d3.greatest(spots.filter((spot) => !order.includes(spot)), (spot) => d3.min(order, (one) => Math.hypot(one.x - spot.x, one.y - spot.y))!)!);
+  return order.map(({ x, y }) => ({ x: tidy((50 + (x / PAGE.width) * 100)), y: tidy(50 + (y / PAGE.height) * 100), w: tidy((200 * r) / PAGE.width) }));
+}
+
+/** The park's outline for the middle of its stamps, 100 by 80, without what is too small to print. */
+export function stampShape(outline: { coordinates: Ring[][] } | null): string | null {
+  const shape = parkShape(outline, 100, 80);
+  if (!shape) return null;
+  const rings = shape.path.split("M").filter(Boolean).map((ring) => {
+    const kept: Point[] = [];
+    for (const point of ring.replace("Z", "").split("L").map((entry) => entry.split(",").map(Number) as Point)) if (!kept.length || Math.hypot(point[0] - kept.at(-1)![0], point[1] - kept.at(-1)![1]) > 1.1) kept.push(point);
+    return kept;
+  });
+  const biggest = d3.max(rings, ringArea)!;
+  // A narrow park can have no ring that is large, so the biggest always stays.
+  return rings.filter((ring) => ring.length > 2 && ringArea(ring) >= Math.min(1.5, biggest)).map((ring) => `M${ring.map((point) => point.join(",")).join("L")}Z`).join("");
+}
