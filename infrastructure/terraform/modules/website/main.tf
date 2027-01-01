@@ -147,7 +147,8 @@ resource "aws_lambda_function" "server" {
   filename         = data.archive_file.server.output_path
   source_code_hash = data.archive_file.server.output_base64sha256
   memory_size      = 512
-  timeout          = 15
+  # The camp helper may take 25 seconds, and API Gateway gives up after 30.
+  timeout = 29
 
   environment {
     variables = var.server_settings

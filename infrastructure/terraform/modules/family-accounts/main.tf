@@ -153,13 +153,14 @@ resource "aws_dynamodb_table" "family" {
   }
 }
 
-# What the website's server may do: read and write journals. It cannot scan
-# the table, and it needs no rights in Cognito, whose sign-in calls are open.
+# What the website's server may do: read and write journals, and count the
+# questions to the camp helper. It cannot scan the table, and it needs no rights
+# in Cognito, whose sign-in calls are open.
 data "aws_iam_policy_document" "journal" {
   statement {
     sid       = "ReadAndWriteJournals"
     effect    = "Allow"
-    actions   = ["dynamodb:Query", "dynamodb:BatchWriteItem"]
+    actions   = ["dynamodb:Query", "dynamodb:BatchWriteItem", "dynamodb:UpdateItem"]
     resources = [aws_dynamodb_table.family.arn]
   }
 }

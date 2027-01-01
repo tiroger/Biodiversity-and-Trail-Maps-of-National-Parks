@@ -1,8 +1,8 @@
-import type { CampPlan, Campsite } from "@parks/core/camp";
+import type { Camp, CampPlan, Campsite } from "@parks/core/camp";
 import { DAYS_AHEAD } from "@parks/core/campsites";
 import { describe, expect, it } from "vitest";
 
-import { aheadName, bestOf, chanceOf, choicesAt, daysAt, farthest, goneBy, lightsOf, placeOf } from "../lib/camping";
+import { adviceOf, aheadName, bestOf, bookBy, chanceOf, choicesAt, daysAt, farthest, goneBy, lightsOf, placeOf } from "../lib/camping";
 
 const site = (id: string, ahead: number | null, more: Partial<Campsite> = {}): Campsite => ({
   id, name: id, loop: null, kind: "any", at: [0, 0], people: 6, vehicle: 20, shade: "unknown", electric: "no", campfire: "yes", pets: "yes", accessible: false, reservable: true, photo: null,
@@ -36,5 +36,26 @@ describe("a campground last year", () => {
   it("says it in few words", () => {
     expect([180, 30, 14, 1, 0].map(aheadName)).toEqual(["6 months", "4 weeks", "2 weeks", "1 day", "0 days"]);
     expect([chanceOf(plan.sites[0]!, 7), chanceOf(plan.sites[1]!, 7), chanceOf(plan.sites[4]!, 7)]).toEqual(["Free 21 of 31 nights", "Goes 3 months ahead", null]);
+  });
+});
+
+describe("when to book one of the helper's picks", () => {
+  const now = new Date(2027, 0, 1);
+  const camp = { taken: Array(12).fill(99), half: Array(12).fill(180), open: Array(12).fill("open"), book: "https://www.recreation.gov/camping/campgrounds/1" } as unknown as Camp;
+  it("counts back from the next time the month comes", () => {
+    expect([bookBy(150, 8, now), bookBy(165, 8, now), bookBy(130, 8, now)]).toEqual(["Book by early March", "Book by mid February", "Book by late March"]);
+    expect(bookBy(180, 5, now)).toBeNull();
+    expect(bookBy(60, 2, new Date(2027, 5, 1))).toBe("Book by early December");
+  });
+  it("says what to do, and never that something is free now", () => {
+    expect(adviceOf(camp, site("a", 150, { months: { 8: [31, 31, 150, 2] } }), 8, now)).toBe("Book by early March");
+    expect(adviceOf(camp, site("a", 180, { months: { 5: [31, 31, 180, 2] } }), 5, now)).toBe("Look for cancellations");
+    expect(adviceOf(camp, site("a", 180, { months: { 5: [31, 31, 180, 0] } }), 5, now)).toBe("Goes 6 months ahead");
+    expect(adviceOf(camp, site("a", 4), 7, now)).toBe("Goes 4 days ahead");
+    expect(adviceOf(camp, null, 8, now)).toBe("Book by early February");
+    expect([adviceOf(camp, site("a", 4), 1, now), adviceOf(camp, null, null, now)]).toEqual(["No bookings last year", ""]);
+    expect(adviceOf(camp, site("a", null), 7, now)).toBe("Free 21 of 31 nights last year");
+    expect(adviceOf({ ...camp, taken: Array(12).fill(26) }, null, 7, now)).toBe("74% free last year");
+    expect(adviceOf({ ...camp, taken: Array(12).fill(null), half: Array(12).fill(null), book: null }, null, 7, now)).toBe("First come, first served");
   });
 });

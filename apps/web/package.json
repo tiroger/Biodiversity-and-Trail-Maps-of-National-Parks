@@ -8,6 +8,7 @@
     "build": "node scripts/home.ts build",
     "build:files": "SITE_AS_FILES=yes next build",
     "build:functions": "esbuild server=lib/server/lambda.ts notices=lib/server/notices-lambda.ts --bundle --platform=node --target=node24 --format=cjs --minify --conditions=react-server --outdir=.aws/functions --log-level=warning",
+    "helper:check": "esbuild scripts/check-helper.ts --bundle --platform=node --target=node22 --format=cjs --conditions=react-server --outfile=.aws/check-helper.cjs --log-level=warning && node .aws/check-helper.cjs",
     "start": "npm run start:home",
     "start:home": "node scripts/home.ts",
     "lint": "eslint",
@@ -15,6 +16,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/bedrock-sdk": "^1.4.2",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@aws-sdk/client-cognito-identity-provider": "^3.1199.0",
     "@aws-sdk/client-dynamodb": "^3.1199.0",
     "@aws-sdk/client-s3": "^3.1199.0",

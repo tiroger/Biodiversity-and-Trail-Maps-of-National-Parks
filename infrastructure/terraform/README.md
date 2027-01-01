@@ -7,6 +7,7 @@ bootstrap/                 The private bucket for Terraform's state, and the cer
 modules/family-accounts/   Cognito sign-in, the DynamoDB journal, and SES for the codes
 modules/family-photos/     A private S3 bucket for the album, and the key for passes to it
 modules/website/           S3 and CloudFront for the pages, Lambda and API Gateway for /api
+modules/camp-helper/       Lets the server ask Claude Haiku 5.5 in Amazon Bedrock where to camp
 modules/updates/           Hourly notices, the nightly build, and an email when one fails
 modules/publishing/        Lets GitHub publish the site after a merge, and nothing else
 environments/prod/         Puts the modules together, with a spending alert
@@ -14,8 +15,8 @@ environments/prod/         Puts the modules together, with a spending alert
 
 ```text
 visitor -> CloudFront -> S3                       every page, picture list and notice
-                      -> API Gateway -> Lambda    /api only: sign-in and the journal
-                                        -> Cognito, DynamoDB
+                      -> API Gateway -> Lambda    /api only: sign-in, the journal and the camp helper
+                                        -> Cognito, DynamoDB, Claude in Bedrock
                       -> S3                       /photos only, with a pass that Lambda signed
 every hour   Lambda    -> NPS -> S3               closures and dangers
 every night  CodeBuild -> NPS -> build -> S3      everything else
@@ -34,7 +35,7 @@ Checked on 2026-12-30: the Amplify Hosting that Terraform can manage supports Ne
 
 ```bash
 terraform fmt -recursive -check
-(cd modules/website && terraform init -backend=false && terraform test)     # the same in the other two
+(cd modules/website && terraform init -backend=false && terraform test)     # the same in the others
 (cd environments/prod && terraform init -backend=false && terraform validate)
 ```
 
@@ -50,6 +51,14 @@ npm run photos:send         # says how many and how large, and sends them after 
 - The bucket holds copies without place, date or camera details. The list, with each photo's park and time, is in the journal's table.
 - The server may delete a photo that someone leaves out. It cannot open one or add one.
 - A photo that is left out on the live site stays in the home site's album, because those are separate copies. It is never sent again.
+
+## The camp helper
+
+Only a signed-in device can ask, and each family 30 times a day. The server may call one model and no other, in the United States. It reads the campgrounds from one file that the nightly build leaves in the work bucket.
+
+- Using Claude for the first time accepts Anthropic's terms for the whole AWS account. A person has to do that, signed in with more rights than the server has: `AWS_PROFILE=... npm run helper:check -w web`. It asks twenty real questions, checks the answers, and costs a few cents.
+- At home the helper is off. `HELPER_MODEL=us.anthropic.claude-haiku-5-5` in the environment switches it on, and it then uses the AWS account this computer is signed in to.
+- To remove it, take out `module "camp_helper"` and its `environment_variables`, and run `npm run deploy`. The field disappears with it.
 
 ## The first time
 
@@ -99,5 +108,7 @@ AWS's documentation does not settle these, and nobody has signed in to the live 
 ## Cost
 
 For one family this should be under $1 a month: CloudFront's free 1 TB a month, 10,000 free Cognito users, 100 free CodeBuild minutes a month, and a few cents for storage and requests. An email goes out at half of `monthly_budget_usd`, which is $5. API Gateway takes at most 10 requests a second, which limits what a stranger's script can cost.
+
+The camp helper is paid for by the question. The spending email does not count it, because Bedrock's calls carry no tag. The daily number is its limit.
 
 A thousand photos take about 1.4 GB, which is a few cents a month.

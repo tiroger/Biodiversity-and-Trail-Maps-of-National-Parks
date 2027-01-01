@@ -1,7 +1,8 @@
 import { describe, expect, inject, it } from "vitest";
 
+import { writeCampFacts } from "../src/facts/camp-facts.ts";
 import { camps, campPlan } from "../src/facts/camp.ts";
-import { type Booking, bookingsByMonth, type CampsiteCut, type CampsiteSnapshot, checkCampsites, DAYS_AHEAD, facilityOf, fields, halfGone, isCounted, keepBookings, kindOfSite, lengthen, type RidbSite, shorten, strays, toCampsite } from "../src/facts/campsites.ts";
+import { type Booking, bookingsByMonth, type CampsiteCut, type CampsiteSnapshot, checkCampsites, DAYS_AHEAD, facilityOf, fields, halfGone, isCounted, keepBookings, kindOfSite, lengthen, readName, type RidbSite, shorten, strays, toCampsite } from "../src/facts/campsites.ts";
 import { latestCampsites } from "../src/facts/database.ts";
 import { openFacts } from "../src/facts/open.ts";
 import { runTool } from "../src/tools/index.ts";
@@ -19,6 +20,12 @@ describe("single campsites", () => {
   });
   it("keeps only places to sleep", () => {
     expect([["STANDARD NONELECTRIC", "Overnight"], ["TENT ONLY NONELECTRIC", "Overnight"], ["HIKE TO", "Overnight"], ["MANAGEMENT", "Overnight"], ["STANDARD NONELECTRIC", "Day"]].map(([type, use]) => kindOfSite(type!, use!))).toEqual(["any", "tent", "walk_in", null, null]);
+  });
+  it("offers no tent a place where tents are not allowed", () => {
+    expect(readName("13 (Hard sided only)", "any")).toEqual({ name: "13", kind: "rv", ours: true });
+    expect(readName("B87 (TENTS ONLY)", "any")).toEqual({ name: "B87", kind: "tent", ours: true });
+    expect(readName("B066-ADA (Admin)", "tent")).toEqual({ name: "B066-ADA", kind: "tent", ours: false });
+    expect(["Tower Fall site #03", "Houchin Ferry Site 11", "Group Site 2", "A017", "GRP1 (Group)", "Tent Site"].map((name) => readName(name, "any").name)).toEqual(["3", "11", "Group Site 2", "A017", "GRP1 (Group)", "Tent Site"]);
   });
   it("reads what a site says, and never turns silence into a no", () => {
     const read = toCampsite(site({ ATTRIBUTES: [{ AttributeName: "Shade", AttributeValue: "Yes" }, { AttributeName: "Max Num of People", AttributeValue: "6" }] }))!;
@@ -131,4 +138,64 @@ describe("campsites in the facts", () => {
     expect(ids(await ask({ accessible: true, limit: 20 })).every((id) => accessible.has(id))).toBe(true);
   });
   it("says so when a campground is not there", async () => { expect(await ask({ campground: "Nowhere" })).toMatch(/no campground called/); });
+});
+
+describe("campgrounds to compare", () => {
+  const facts = openFacts(inject("factsPath"));
+  const ask = async (input: object): Promise<any> => { const outcome = await runTool("find_campgrounds", { month: 7, ...input }, { facts, family: [] } as any); return outcome.ok ? outcome.result : outcome.error; };
+  const names = (result: any): string[] => result.campgrounds.map((entry: any) => entry.campground);
+  it("puts last year's emptiest first, and unknown last", async () => {
+    const { campgrounds } = await ask({ limit: 20 });
+    const booked = campgrounds.map((entry: any) => entry.percent_booked);
+    expect(booked).toEqual(booked.toSorted((a: number | null, b: number | null) => (a ?? 999) - (b ?? 999)));
+    expect(booked).toContain(null);
+  });
+  it("leaves out what is closed, or has no site that fits", async () => {
+    expect(names(await ask({ month: 1, limit: 20 }))).not.toContain("Pines Camp");
+    const bookable = names(await ask({ bookable: true }));
+    expect(bookable).toContain("Lodgepole Campground");
+    expect(bookable).not.toContain("Pines Camp"); // It has no sites of its own in the list.
+    expect(names(await ask({ bookable: false }))).toContain("Pines Camp");
+    expect(names(await ask({ electric: true }))).toEqual([]);
+    expect(names(await ask({ camping_in: "cabin" }))).toEqual([]);
+  });
+  it("measures from a place, and only when there is one", async () => {
+    const near = { latitude: 39.74, longitude: -104.99 };
+    const { campgrounds } = await ask({ near, max_miles: 250, sort: "distance" });
+    expect(campgrounds.map((entry: any) => entry.campground)).toEqual(["Pines Camp", "Piñon Flats Campground", "Dunes Camp", "South Camp"]);
+    expect(campgrounds.map((entry: any) => entry.straight_line_miles).every((miles: number, i: number, all: number[]) => miles <= 250 && (!i || miles >= all[i - 1]!))).toBe(true);
+    expect(await ask({ max_miles: 50 })).toBe("Give near to measure distance.");
+  });
+  it("finds the same in the camp helper's small copy of the facts, which has no wildlife", async () => {
+    const small = `${inject("factsPath")}.small`;
+    writeCampFacts(inject("factsPath"), small);
+    const copy = openFacts(small);
+    const both = async (tool: string, input: object) => Promise.all([facts, copy].map((db) => runTool(tool, input, { facts: db, family: [] } as any)));
+    for (const [tool, input] of [["find_campgrounds", { month: 7 }], ["find_campsites", { park: "Sequoia", month: 7 }], ["park_details", { park: "Sequoia", sections: ["description", "fees", "activities", "months", "campgrounds", "trails", "stamp_places", "alerts"] }]] as const) {
+      const [whole, part] = await both(tool, input);
+      expect(whole!.ok).toBe(true);
+      expect(part).toEqual(whole);
+    }
+    expect(copy.prepare("SELECT count(*) n FROM species").get()).toEqual({ n: 0 });
+    copy.close();
+  });
+});
+
+it("names the campgrounds where nothing fits, so nobody takes the others for all there are", async () => {
+  const outcome = await runTool("find_campsites", { park: "Sequoia", month: 7, camping_in: "cabin" }, { facts: openFacts(inject("factsPath")), family: [] } as any);
+  expect(outcome).toMatchObject({ ok: true, result: { campgrounds: [], notes: expect.arrayContaining([expect.stringContaining("none that fits what was asked: Lodgepole Campground.")]) } });
+});
+
+it("gives the campground's own words, which can hold its rules", async () => {
+  const outcome = (await runTool("find_campsites", { park: "Sequoia", month: 7 }, { facts: openFacts(inject("factsPath")), family: [] } as any)) as any;
+  expect(outcome.result.campgrounds[0].about.length).toBeGreaterThan(20);
+});
+
+it("says which parks are mild in winter, and only then", async () => {
+  const ask = async (month: number) => ((await runTool("find_campgrounds", { month }, { facts: openFacts(inject("factsPath")), family: [] } as any)) as any).result;
+  const winter = await ask(1);
+  expect(winter.campgrounds.length).toBeGreaterThan(0);
+  expect(winter.campgrounds.every((camp: any) => typeof camp.mild_in_winter === "boolean")).toBe(true);
+  expect(winter.notes).toContain("Nights are cold in winter in every park without mild_in_winter.");
+  expect((await ask(7)).campgrounds[0]).not.toHaveProperty("mild_in_winter");
 });

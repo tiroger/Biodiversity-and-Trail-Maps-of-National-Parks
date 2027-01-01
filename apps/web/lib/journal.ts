@@ -24,6 +24,8 @@ const OWN = "park-journal";
 const FAMILY = "park-family-journal";
 /** The days the family took photos in a park, so the map knows at once, and with no signal. */
 const DAYS = "park-photo-days";
+/** Whether this site has a camp helper, so its field is there from the start. */
+const HELPER = "park-camp-helper";
 export type Member = Extract<JournalRecord, { type: "member" }>;
 export type Sighting = Extract<JournalRecord, { type: "sighting" }>;
 export type Stamp = Extract<JournalRecord, { type: "stamp" }>;
@@ -44,6 +46,8 @@ type State = {
   unsent: Change[];
   /** What the server last said: no accounts on this site, signed out, or signed in. */
   account: "unknown" | "off" | "out" | "in";
+  /** Whether the camp helper can be asked here. */
+  helper: boolean;
   /** The server gave no answer the last time it was asked. */
   silent: boolean;
   /** From the album: where the family took photos, and when. */
@@ -52,7 +56,7 @@ type State = {
   signing: boolean;
 };
 
-const EMPTY: State = { records: [], memberId: null, badges: badgeProgress([]), awards: [], editing: null, note: "", shared: false, unsent: [], account: "unknown", silent: false, photoDays: [], signing: false };
+const EMPTY: State = { records: [], memberId: null, badges: badgeProgress([]), awards: [], editing: null, note: "", shared: false, unsent: [], account: "unknown", helper: false, silent: false, photoDays: [], signing: false };
 let state = EMPTY;
 let waiting: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -79,10 +83,11 @@ function restore(): Partial<State> {
     const saved = family ?? localStorage.getItem(OWN);
     const shared = family !== null;
     const photoDays = shared ? readDays() : [];
-    if (!saved) return { records: [], memberId: null, shared, unsent: [], photoDays };
+    const helper = shared && localStorage.getItem(HELPER) !== null;
+    if (!saved) return { records: [], memberId: null, shared, helper, unsent: [], photoDays };
     const { records } = readJournal(saved);
     const { member_id, unsent = [] } = JSON.parse(saved) as { member_id?: string; unsent?: Change[] };
-    return { records, memberId: present(records, member_id), shared, unsent, photoDays };
+    return { records, memberId: present(records, member_id), shared, helper, unsent, photoDays };
   } catch {
     return { note: "The saved journal could not be read. If you have a copy, load it on the badges page." };
   }
@@ -138,6 +143,7 @@ function leave(note: string) {
   departures++;
   localStorage.removeItem(FAMILY);
   localStorage.removeItem(DAYS);
+  localStorage.removeItem(HELPER);
   set({ ...restore(), account: "out", awards: [], editing: null, badges: badgeProgress([]), note });
   void count();
 }
@@ -147,7 +153,7 @@ function signedOut() {
   else set({ account: "out" });
 }
 
-type Reply = { account?: State["account"]; records?: JournalRecord[]; refused?: string[] };
+type Reply = { account?: State["account"]; helper?: boolean; records?: JournalRecord[]; refused?: string[] };
 
 /** Sends what is waiting, then fetches what other devices sent. Never at the same time, so an old answer cannot undo a new change. */
 async function exchange() {
@@ -169,7 +175,9 @@ async function exchange() {
   // Signed in from another tab, or the browser lost its copy.
   const starting = !state.shared;
   const records = withUnsent(body.records, state.unsent, starting ? [] : state.records);
-  set({ account: "in", shared: true });
+  const helper = body.helper === true;
+  set({ account: "in", shared: true, helper });
+  try { if (helper) localStorage.setItem(HELPER, "yes"); else localStorage.removeItem(HELPER); } catch { /* The field comes a moment later next time. */ }
   if (!starting && sameRecords(records, state.records)) return;
   set({ records, memberId: present(records, state.memberId), ...(starting && { badges: badgeProgress([]) }) });
   store();

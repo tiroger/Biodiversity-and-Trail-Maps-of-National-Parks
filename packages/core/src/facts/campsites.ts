@@ -78,6 +78,16 @@ export function kindOfSite(type: string, use: string): SiteKind | null {
   return /^RV/.test(type) ? "rv" : "any";
 }
 
+/** Some sites say in their name what nothing else says: bears are about and no tent is allowed, or the other way round. */
+export function readName(name: string, kind: SiteKind): { name: string; kind: SiteKind; ours: boolean } {
+  return {
+    name: name.replace(/^(?!.*group).+ site #?0*(?=\d)/i, "").replace(/\s*\((hard.sided only|tents only|admin|accessible site)\)$/i, ""),
+    kind: /hard.sided/i.test(name) ? "rv" : /tents only/i.test(name) ? "tent" : kind,
+    // Kept for the park's own people.
+    ours: !/\(admin\)/i.test(name),
+  };
+}
+
 const TIDY: [RegExp, string][] = [[/\s+/g, " "], [/^(Loop )?0+(?=\d)/i, "$1"]];
 const tidy = (text: string) => TIDY.reduce((now, [from, to]) => now.replace(from, to), (text ?? "").trim());
 const yes = (value: string | undefined): TriState => (/^(y|yes|full|partial|true|pets allowed|campfire allowed|domestic.*)$/i.test(value?.trim() ?? "") ? "yes" : /^(n|no|none|false)$/i.test(value?.trim() ?? "") ? "no" : "unknown");

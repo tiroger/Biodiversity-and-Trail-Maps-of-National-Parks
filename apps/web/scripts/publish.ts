@@ -27,6 +27,8 @@ for (const [name, file] of [["nps", "nps.json"], ["boundaries", "boundaries.json
   else if (name !== "campsites") throw new Error(`There is no ${file} to build from.`);
 }
 run("npm", "run", "build:facts");
+// The camp helper reads the same facts as the pages.
+run("aws", "s3", "cp", "data/build/camp-facts.sqlite", `s3://${WORK_BUCKET}/data/camp-facts.sqlite`, "--only-show-errors");
 try {
   // Only new photos are read. Without their colours those pages use the site's usual one, so this never stops the night's run.
   run("npm", "run", "sync:colors");

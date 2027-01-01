@@ -30,6 +30,7 @@ export function fileHome(file: string, show: (message: string) => void = console
     CREATE TABLE IF NOT EXISTS code (request TEXT PRIMARY KEY, email TEXT NOT NULL, code TEXT NOT NULL, tries INTEGER NOT NULL, until INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS session (ticket TEXT PRIMARY KEY, login_id TEXT NOT NULL, until INTEGER NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS record (family_id TEXT NOT NULL, key TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY (family_id, key)) STRICT;
+    CREATE TABLE IF NOT EXISTS asked (family_id TEXT PRIMARY KEY, day TEXT NOT NULL, times INTEGER NOT NULL) STRICT;
   `);
   const album = file === ":memory:" ? null : fileAlbum(path.join(path.dirname(file), "album"));
   const session = (ticket: string) => db.prepare("SELECT login_id FROM session WHERE ticket = ? AND until > ?").get(hash(ticket), now()) as { login_id: string } | undefined;
@@ -63,6 +64,10 @@ export function fileHome(file: string, show: (message: string) => void = console
       const found = session(renew);
       if (everywhere && found) db.prepare("DELETE FROM session WHERE login_id = ?").run(found.login_id);
       else db.prepare("DELETE FROM session WHERE ticket = ?").run(hash(renew));
+    },
+    async mayAsk(familyId, mostInADay) {
+      const day = new Date(now()).toISOString().slice(0, 10);
+      return Boolean(db.prepare("INSERT INTO asked VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET times = CASE day WHEN excluded.day THEN times + 1 ELSE 1 END, day = excluded.day WHERE day <> excluded.day OR times < ? RETURNING times").get(familyId, day, mostInADay));
     },
     album: () => album,
     async read(familyId) {

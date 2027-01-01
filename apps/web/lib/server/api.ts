@@ -4,7 +4,9 @@ import { PhotoId, PICTURE_SIZES, SHARED_TYPES, SharedRecord } from "@parks/core/
 import type { Change } from "@parks/core/sync";
 import { z } from "zod";
 
+import { Question } from "../helper-answer";
 import { familyHome } from "./family";
+import { askHelper, helperIsOn, MOST_IN_A_DAY } from "./helper";
 import { Visit } from "./visit";
 
 const email = z.email().max(200).transform((address) => address.toLowerCase());
@@ -63,7 +65,7 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
   /** The family's journal, for a device where an adult has signed in. */
   async "GET /api/journal"(visit) {
     const adult = await visit.signedIn();
-    return visit.answer(adult ? { account: "in", records: await visit.home.read(adult.familyId) } : { account: "out" });
+    return visit.answer(adult ? { account: "in", records: await visit.home.read(adult.familyId), ...(helperIsOn() && { helper: true }) } : { account: "out" });
   },
 
   /** Saves changes. One that makes no sense is refused by name, so it cannot hold up the others. */
@@ -103,6 +105,17 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
     if (!sent) return visit.answer({ error: "photos" }, 400);
     await visit.home.album(adult.familyId)?.leaveOut(sent.leave_out);
     return visit.answer({ account: "in" });
+  },
+
+  /** Asks Claude where to camp. Claude gets the question and the public park facts, and nothing about the family. */
+  async "POST /api/camp-helper"(visit) {
+    if (!helperIsOn()) return visit.answer({ error: "off" }, 400);
+    const adult = await visit.signedIn();
+    if (!adult) return visit.answer({ account: "out" });
+    const asked = await visit.read(Question);
+    if (!asked) return visit.answer({ error: "question" }, 400);
+    if (!await visit.home.mayAsk(adult.familyId, MOST_IN_A_DAY)) return visit.answer({ error: "wait" }, 429);
+    return visit.answer({ account: "in", answer: await askHelper(asked) });
   },
 
   /** One picture, only for a device where an adult has signed in. */

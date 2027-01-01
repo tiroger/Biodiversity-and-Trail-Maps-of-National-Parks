@@ -4,9 +4,9 @@ import {
   CodeMismatchException, CognitoIdentityProviderClient, ExpiredCodeException, GlobalSignOutCommand, InitiateAuthCommand, NotAuthorizedException,
   RespondToAuthChallengeCommand, RevokeTokenCommand, UserNotFoundException,
 } from "@aws-sdk/client-cognito-identity-provider";
-import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { ConditionalCheckFailedException, DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { S3Client } from "@aws-sdk/client-s3";
-import { BatchWriteCommand, type BatchWriteCommandInput, DynamoDBDocumentClient, paginateQuery } from "@aws-sdk/lib-dynamodb";
+import { BatchWriteCommand, type BatchWriteCommandInput, DynamoDBDocumentClient, paginateQuery, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { recordKey, SHARED_TYPES, SharedRecord } from "@parks/core/records";
 import { addChanges, type Change } from "@parks/core/sync";
 import { CognitoJwtVerifier } from "aws-jwt-verify";
@@ -82,6 +82,24 @@ export function awsHome(
       const AccessToken = everywhere ? (await renewed(renew))?.AccessToken : undefined;
       if (AccessToken) await cognito.send(new GlobalSignOutCommand({ AccessToken }));
       else await cognito.send(new RevokeTokenCommand({ ClientId: client, Token: renew }));
+    },
+    async mayAsk(familyId, mostInADay) {
+      const day = new Date().toISOString().slice(0, 10);
+      const count = async (UpdateExpression: string, ConditionExpression: string, most?: number) => {
+        try {
+          await dynamo.send(new UpdateCommand({
+            TableName: table, Key: { pk: recordKey(familyId, { type: "member", id: "" }).pk, sk: "asked" }, UpdateExpression, ConditionExpression,
+            ExpressionAttributeNames: { "#day": "day", "#times": "times" }, ExpressionAttributeValues: { ":day": day, ":one": 1, ...(most && { ":most": most }) },
+          }));
+          return true;
+        } catch (error) {
+          if (error instanceof ConditionalCheckFailedException) return false;
+          throw error;
+        }
+      };
+      const again = () => count("ADD #times :one", "#day = :day AND #times < :most", mostInADay);
+      // The first question of a day starts the count again. Two at the same moment cannot both be the first.
+      return await again() || await count("SET #day = :day, #times = :one", "attribute_not_exists(#day) OR #day <> :day") || again();
     },
     album(familyId) {
       if (!photos) return null;

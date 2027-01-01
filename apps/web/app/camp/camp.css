@@ -35,6 +35,19 @@
 .camp-level .button { justify-self: start; }
 .camp-level h2 { font-size: 1.625rem; margin-bottom: .75rem; }
 
+/* A question to the camp helper. While it looks, a fire burns on the button. */
+.camp-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.camp-ask input { min-width: 0; min-height: 3.5rem; border: 2px solid var(--line); border-right: 0; }
+.camp-ask input:is(:hover, :focus-visible) { border-color: var(--ink); }
+.camp-level .camp-ask .button { display: grid; place-items: center; min-width: 5.5rem; }
+.camp-ask .button > * { grid-area: 1 / 1; }
+.camp-ask svg { width: 1.6rem; height: 1.9rem; opacity: 0; overflow: visible; }
+.camp-ask[aria-busy="true"] svg { opacity: 1; }
+.camp-ask[aria-busy="true"] .button span { opacity: 0; }
+.camp-ask p { grid-column: 1 / -1; margin-top: .5rem; }
+.camp-ask p:empty { display: none; }
+.camp-level .helper-says { font-size: clamp(1.75rem, 2.4vw, 2.5rem); line-height: 1.12; text-wrap: balance; }
+
 .month-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
 .month-bars button { display: grid; grid-template-rows: 6rem auto; gap: .4rem; min-width: 0; padding: 0 0 .25rem; border: 0; background: none; font-size: .875rem; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
 .tall button { grid-template-rows: clamp(6rem, 26svh, 16rem) auto; }
@@ -116,6 +129,8 @@ input.days[type="range"] { min-height: 0; padding: 0; border: 0; appearance: non
   .flame, .heart { transition: fill .5s; }
   .fire-name { transition: opacity .2s; }
   .campfire:not([data-out]) .blaze svg { transform-origin: 50% 100%; animation: flicker 1.9s ease-in-out var(--late) infinite alternate; }
+  .camp-ask :is(svg, span) { transition: opacity .25s; }
+  .camp-ask[aria-busy="true"] svg { transform-origin: 50% 100%; animation: flicker .8s ease-in-out infinite alternate; }
   @keyframes flicker { 0% { transform: scale(1, .96) skewX(-2deg); } 35% { transform: scale(.97, 1.05) skewX(1.5deg); } 70% { transform: scale(1.03, .98) skewX(-1deg); } 100% { transform: scale(.99, 1.06) skewX(2deg); } }
   .month-bar { transition: height .5s var(--smooth); }
   .ridge path { transition: fill .35s, stroke .35s; }

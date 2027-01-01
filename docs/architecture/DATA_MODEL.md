@@ -19,6 +19,7 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 2. **Every fact has a source and a date.** Tools return both.
 3. **Code does the arithmetic.** Tools return totals, so Claude never adds up rows.
 4. **Claude proposes, an adult accepts.** `propose_trip` saves an `ai_draft` and checks every ID in it. `acceptDraft` turns it into a trip.
+5. **The camp helper only chooses.** Claude searches with `find_campgrounds`, `find_campsites` and `park_details`, and answers with IDs and a sentence. The server keeps IDs that a search returned, drops sentences with numbers or claims about what is free now, and the page fills in the rest from the facts. Claude gets the question, the date and the park on the page, and nothing about the family.
 5. **Tools return the least they can.** They return nicknames and distances, never login IDs or the home position.
 
 ## Species

@@ -38,6 +38,8 @@ export type FamilyHome = {
   signOut(renew: string, everywhere: boolean): Promise<void>;
   read(familyId: string): Promise<JournalRecord[]>;
   write(familyId: string, changes: Change[]): Promise<void>;
+  /** Counts one question to the camp helper, and says whether it is within the day's number. */
+  mayAsk(familyId: string, mostInADay: number): Promise<boolean>;
   /** Null where no photos are kept. */
   album(familyId: string): Album | null;
 };

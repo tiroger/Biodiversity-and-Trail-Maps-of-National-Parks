@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./tools": "./src/tools/index.ts",
     "./journal": "./src/family/journal.ts",
     "./album": "./src/family/album.ts",
     "./sync": "./src/family/sync.ts",
