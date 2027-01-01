@@ -137,7 +137,7 @@ export function AlbumMap({ parks, land, insets, chapters, account, status, way, 
               const turn = inOrder.length > 1 ? inOrder.findIndex((chapter) => own.includes(chapter)) / (inOrder.length - 1) : 0;
               const named = way.place === "map" && own.some((chapter) => chapter.key === way.key);
               return (
-                <button key={park.id} type="button" className={`stack ${first.waiting ? "waiting" : ""} ${pointed?.park === park ? "lit" : ""} ${own.some((chapter) => chapter.key === added) ? "added" : ""}`}
+                <button key={park.id} type="button" className={`pile ${first.waiting ? "waiting" : ""} ${pointed?.park === park ? "lit" : ""} ${own.some((chapter) => chapter.key === added) ? "added" : ""}`}
                   aria-label={`${park.name}, ${count(own.reduce((sum, chapter) => sum + chapter.photos.length, 0), "photo")}${first.waiting ? ", new" : ""}`}
                   style={{ "--x1": a.x / 10, "--y1": a.y / 10, "--s1": a.w / 10, "--x2": b.x / 10, "--y2": b.y / 10, "--s2": b.w / 10, "--land": `${Math.round(200 + turn * 1000)}ms` } as CSSProperties}
                   onPointerEnter={(event) => { if (event.pointerType === "mouse") setLit(first.key); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") setLit(null); }}

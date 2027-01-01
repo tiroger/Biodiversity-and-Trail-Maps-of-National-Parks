@@ -107,7 +107,7 @@ export default async function ParkPage({ params }: Props) {
       {park.things.length > 0 && <section className="band" aria-labelledby="things"><h2 id="things">Things to do</h2><div><ThingsToDo things={park.things} /></div></section>}
 
       <section aria-labelledby="life">
-        <div className="heading"><h2 id="life">What lives here</h2>{park.has_tree && <Link className="button" href={`/life/${park.id}`}>Climb the tree of life</Link>}</div>
+        <div className="heading wide-heading"><h2 id="life">What lives here</h2>{park.has_tree && <Link className="button" href={`/life/${park.id}`}>Climb the tree of life</Link>}</div>
         {park.has_tree ? (
           <ul className="wildlife">{park.wildlife.map(({ group, species }) => <li key={group} style={{ ...tint(groupOf(group).color), "--n": species } as CSSProperties}><Icon name={group} /><strong>{species.toLocaleString("en-US")}</strong> {groupOf(group).name}</li>)}</ul>
         ) : <p className="indent">The National Park Service has not published a species list for {name}, so it has no tree.</p>}

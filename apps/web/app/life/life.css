@@ -86,7 +86,7 @@
 .spot-these { padding-top: var(--gap); }
 .spot-these > :not(.deck) { margin-inline: var(--edge); }
 .spot-these .lead { margin-top: .6rem; }
-.heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
+.spot-these .heading { align-items: center; gap: .75rem; }
 .deck { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1.75rem; }
 .deck li { display: grid; align-content: start; background: var(--raised); }
 .deck .open { position: relative; display: block; overflow: clip; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; width: 100%; }

@@ -188,7 +188,7 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
           <h1 className="title">Where shall we go?</h1>
           <Tabs label="Arrange the parks" options={SHAPES} value={shape} onChange={setShape} />
           <div className="map-scroll">
-            <div className={`field as-${shape} ${lit ? "lighting" : ""} ${fresh ? "landing" : ""}`} role="group" aria-label="All 64 national parks" style={{ aspectRatio: `${frame.width} / ${frame.height}` }} onClick={tap}>
+            <div className={`spread as-${shape} ${lit ? "lighting" : ""} ${fresh ? "landing" : ""}`} role="group" aria-label="All 64 national parks" style={{ aspectRatio: `${frame.width} / ${frame.height}` }} onClick={tap}>
               <svg viewBox={`0 0 ${frame.width} ${frame.height}`} aria-hidden="true">
                 <g className="land">
                   <path d={land} />

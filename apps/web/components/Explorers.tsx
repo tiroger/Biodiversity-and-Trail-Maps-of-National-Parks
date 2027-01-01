@@ -10,6 +10,7 @@ import { afterLeaving } from "@/lib/leaving";
 import { newId } from "@/lib/new-id";
 import { hush, say } from "@/lib/speak";
 import { ROW } from "./Arrivals";
+import { CloseButton } from "./CloseButton";
 import { Face } from "./Icon";
 
 const AGES: Record<(typeof AGE_BAND)[number], string> = { under_5: "Under 5", "5_to_7": "5 to 7", "8_to_10": "8 to 10", "11_to_13": "11 to 13", "14_to_17": "14 to 17", adult: "Grown-up" };
@@ -64,7 +65,7 @@ function ExplorerDialog({ member, members }: { member: Member | null; members: M
     field.setCustomValidity(!name ? "Type a nickname." : taken ? "Someone already has that nickname." : "");
   };
   return (
-    <dialog ref={dialog} aria-labelledby="explorer-title" onClose={(event) => afterLeaving(event.currentTarget, () => journal.edit(null))} onClick={(event) => { if (event.target === dialog.current) dialog.current?.close(); }}>
+    <dialog ref={dialog} aria-labelledby="explorer-title" onClose={(event) => afterLeaving(event.currentTarget, () => journal.edit(null))}>
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -98,12 +99,12 @@ function ExplorerDialog({ member, members }: { member: Member | null; members: M
         <label className="check"><input type="checkbox" checked={aloud} onChange={(event) => setAloud(event.currentTarget.checked)} /> Read everything aloud</label>
         <div className="actions">
           <button className="sun" type="submit">Save</button>
-          <button className="quiet" type="button" onClick={() => dialog.current?.close()}>Cancel</button>
           {member && <button className="quiet" type="button" onClick={() => {
             if (confirm(`Remove ${member.nickname}, with their finds, visits and wishes? This cannot be undone.`)) journal.remove(member.id);
           }}>Remove</button>}
         </div>
       </form>
+      <CloseButton onClose={() => dialog.current?.close()} />{/* Last, so that the first field is the one ready to type in. */}
     </dialog>
   );
 }

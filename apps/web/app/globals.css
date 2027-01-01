@@ -154,8 +154,14 @@ option { color: #111; background: #fff; }
 .visits li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; }
 
 dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(1.5rem, 5vw, 2.5rem); border: 0; background: var(--raised); color: var(--ink); }
+/* The cross has the corner. */
+dialog .unpick { top: .5rem; right: .5rem; }
+dialog:has(> .unpick) h2 { padding-right: 2rem; }
+/* On a small screen it stands at the top, so that the keyboard does not cover it. */
+@media (max-width: 36rem), (max-height: 40rem) { dialog:has(.stack) { margin-top: 1rem; } }
 dialog::backdrop { background: color-mix(in oklab, var(--ground), transparent 18%); }
 dialog h2 { font: 800 2.25rem/1 var(--sign); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.heading { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .stack { display: grid; gap: 1.1rem; }
 .stack .field { display: grid; gap: .35rem; font-weight: 600; }
 .stack .field > * { background-color: var(--ground); font-weight: 400; }

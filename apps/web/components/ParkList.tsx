@@ -45,7 +45,7 @@ export function ParkList({ parks, near, onNear }: Props) {
       {parks.toSorted((a, b) => shortName(a.name).localeCompare(shortName(b.name))).map(({ id, name, species }, i) => (
         <li key={id} data-park={id} className={i < rows ? undefined : "second"}>
           <Link href={`/life/${id}`} prefetch={false} scroll={false} className={near === id ? "on" : undefined}
-            onPointerEnter={(event) => { if (event.pointerType === "mouse") point(id); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") leave(); }}
+            onPointerMove={(event) => { if (near !== id && event.pointerType === "mouse" && (event.movementX || event.movementY)) point(id); /* Not when the list appears under a mouse that is still. */ }} onPointerLeave={(event) => { if (event.pointerType === "mouse") leave(); }}
             onFocus={() => point(id)} onBlur={leave} onClick={() => point(id)}>
             <span>{shortName(name)}</span><span className="count">{species.toLocaleString("en-US")}</span>
           </Link>
