@@ -109,7 +109,7 @@ export function AlbumMap({ parks, land, insets, chapters, account, status, way, 
             <p className={visits.length ? "soft" : "lead"}>{count(waiting.length, "visit")} {waiting.length === 1 ? "is" : "are"} waiting for you to look through.</p>
             <button type="button" className="sun" onClick={() => onShow(waiting[0]!.key, isNarrow() ? "strip" : "map")}>{visits.length ? "See the new photos" : "Start the album"}</button>
           </>}
-          {!chapters.length && <p className="lead">No photos here yet. They are sent from the family’s Mac.</p>}
+          {!chapters.length && <p className="lead">No photos here yet.</p>}
           {lines.length > 0 && <p className="soft note">The trail follows your visits, from the first to the last.</p>}
         </>
       ) : <p className="lead fetching">Fetching your album.</p>;
