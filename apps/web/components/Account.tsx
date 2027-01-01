@@ -5,6 +5,8 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ask } from "@/lib/account";
 import { countFinds, journal, useJournal } from "@/lib/journal";
 import { afterLeaving } from "@/lib/leaving";
+import { pendingCode } from "@/lib/pending-code";
+import { CloseButton } from "./CloseButton";
 
 /** Opens the family sign-in. Shown only on a site that has accounts, while the family is signed in or out. */
 export function AccountLink({ when }: { when: "in" | "out" }) {
@@ -14,7 +16,14 @@ export function AccountLink({ when }: { when: "in" | "out" }) {
 }
 
 export function Account() {
-  const { signing } = useJournal();
+  const { signing, account, silent } = useJournal();
+  const asked = account === "out" || silent;
+  // Back from the email with the code: the page was loaded again, and the window opens where it was.
+  useEffect(() => {
+    const pending = pendingCode.get();
+    if (account === "in") pendingCode.forget();
+    else if (asked && pending) journal.showAccount(true);
+  }, [account, asked]);
   return signing && <AccountDialog />;
 }
 
@@ -24,8 +33,10 @@ function AccountDialog() {
   useEffect(() => { dialog.current?.showModal(); }, []);
   const close = () => dialog.current?.close();
   return (
-    <dialog id="account-dialog" ref={dialog} aria-labelledby="account-title" onClose={(event) => afterLeaving(event.currentTarget, () => journal.showAccount(false))} onClick={(event) => { if (event.target === dialog.current) close(); }}>
-      {account === "in" && shared ? <SignedIn close={close} /> : <SignIn close={close} />}
+    <dialog id="account-dialog" ref={dialog} aria-labelledby="account-title" onClose={(event) => { pendingCode.forget(); afterLeaving(event.currentTarget, () => journal.showAccount(false)); }}>
+      {/* A tap beside the window does not close it: on a phone that happens by accident, and the code would be lost. */}
+      {account === "in" && shared ? <SignedIn close={close} /> : <SignIn />}
+      <CloseButton onClose={close} />{/* Last, so that the first field is the one ready to type in. */}
     </dialog>
   );
 }
@@ -34,10 +45,11 @@ const OFFLINE = "Could not reach the family journal. Check your internet and try
 const WAIT = "Too many tries. Wait 15 minutes, then try again.";
 const changes = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 
-function SignIn({ close }: { close: () => void }) {
+function SignIn() {
   const { unsent } = useJournal();
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState<"email" | "terminal" | null>(null);
+  const [before] = useState(pendingCode.get);
+  const [email, setEmail] = useState(before?.email ?? "");
+  const [sent, setSent] = useState<"email" | "terminal" | null>(before?.sent ?? null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -50,12 +62,15 @@ function SignIn({ close }: { close: () => void }) {
   }
   const askForCode = async () => {
     const { status, body } = await ask<{ codesBy?: "email" | "terminal" }>("account/code", "POST", { email });
-    if (body?.codesBy) setSent(body.codesBy);
+    if (body?.codesBy) { setSent(body.codesBy); pendingCode.keep({ email, sent: body.codesBy }); }
     return body?.codesBy ? "" : status === 429 ? WAIT : status === 400 ? "Check the email address." : OFFLINE;
   };
   const signIn = async (code: string) => {
     const { status, body } = await ask<{ account?: string }>("account", "POST", { email, code });
-    if (body?.account === "in") return await journal.join() ? "" : OFFLINE;
+    if (body?.account === "in") {
+      pendingCode.forget();
+      return await journal.join() ? "" : OFFLINE;
+    }
     return status === 429 ? WAIT : status === 403 ? "This address does not belong to a family yet." : status === 400 ? "That code did not work. Check it, or get a new one." : OFFLINE;
   };
 
@@ -71,7 +86,6 @@ function SignIn({ close }: { close: () => void }) {
         <p role="alert" hidden={!problem}>{problem}</p>
         <div className="actions">
           <button className="sun" type="submit" disabled={busy}>Get a code</button>
-          <button className="quiet" type="button" onClick={close}>Cancel</button>
         </div>
       </form>
     );
@@ -80,7 +94,7 @@ function SignIn({ close }: { close: () => void }) {
     <form className="stack" onSubmit={(event) => { const code = String(new FormData(event.currentTarget as HTMLFormElement).get("code")).replace(/\D/g, ""); void run(event, () => signIn(code)); }}>
       <h2 id="account-title">Type your code</h2>
       {sent === "email"
-        ? <p>If {email} belongs to your family, a code is on its way. It can take a minute, and it may be in your spam folder.</p>
+        ? <p>If {email} belongs to your family, a code is on its way. Check your spam folder too.</p>
         : <p>The code is on the computer that runs this site, in the terminal window where it was started.</p>}
       <label className="field">Code
         <input className="code" name="code" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6,8}" title="6 to 8 digits" maxLength={12} />
@@ -89,7 +103,7 @@ function SignIn({ close }: { close: () => void }) {
       <div className="actions">
         <button className="sun" type="submit" disabled={busy}>Sign in</button>
         <button className="quiet" type="button" disabled={busy} onClick={(event) => run(event, askForCode)}>Send a new code</button>
-        <button className="quiet" type="button" onClick={() => { setSent(null); setProblem(""); }}>Change the email</button>
+        <button className="quiet" type="button" onClick={() => { pendingCode.forget(); setSent(null); setProblem(""); }}>Change the email</button>
       </div>
     </form>
   );
@@ -127,7 +141,6 @@ function SignedIn({ close }: { close: () => void }) {
       )}
       <p role="alert" hidden={!problem}>{problem}</p>
       <div className="actions">
-        <button className="quiet" type="button" onClick={close}>Close</button>
         <button className="quiet" type="button" disabled={busy} onClick={() => signOut(false)}>Sign out here</button>
         <button className="quiet" type="button" disabled={busy} onClick={() => { if (confirm("Sign this adult out on every device? Do this if a phone or tablet is lost.")) void signOut(true); }}>Sign out everywhere</button>
       </div>

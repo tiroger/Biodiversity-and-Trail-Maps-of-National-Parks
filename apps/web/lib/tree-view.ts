@@ -437,7 +437,7 @@ export class TreeView {
       const at = from ? leaves.indexOf(from) : -1;
       this.hover(leaves[at < 0 ? 0 : (at + step + leaves.length) % leaves.length]!);
     } else if (event.key === "Enter" && this.hovered) this.choose(this.hovered);
-    else if (event.key === "Escape") { this.hover(null); this.choose(null); }
+    else if (event.key === "Escape" && (this.hovered ?? pinned)) { event.stopPropagation(); this.hover(null); this.choose(null); }
   }
 
   /* ---------- drawing ---------- */

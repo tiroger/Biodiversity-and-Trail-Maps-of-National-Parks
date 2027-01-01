@@ -11,6 +11,7 @@ import { journal, type Member, type Sighting } from "@/lib/journal";
 import { rows } from "@/lib/rows";
 import type { Tile } from "@/lib/wall";
 import { Arrivals } from "./Arrivals";
+import { CloseButton, useEscape } from "./CloseButton";
 import type { Chapter, Way } from "./FamilyAlbum";
 import { Face } from "./Icon";
 import { openPhotos, type Shot } from "./PhotoViewer";
@@ -72,6 +73,7 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
     setChanging(false);
   }
 
+  useEscape(onClose);
   return (
     <article className={`visit ${choosing ? "choosing" : ""}`}>
       <Arrivals />
@@ -84,8 +86,8 @@ export function VisitAlbum({ chapter, members, records, next, way, onShow, onClo
           </div>
         </ViewTransition>
         <div className="cover-shade" />
+        <CloseButton onClose={onClose} />
         <div className="cover-words">
-          <button type="button" className="quiet back" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19" /></svg>All visits</button>
           <h1 ref={title} tabIndex={-1} className="title">{waiting && visit ? `More from ${park.name}` : park.name}</h1>
           <p className="lead">{daysName(chapter.start_on, chapter.end_on)}. {count(photos.length, "photo")}.</p>
           {choosing ? (

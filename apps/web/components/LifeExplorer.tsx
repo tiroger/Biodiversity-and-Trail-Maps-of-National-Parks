@@ -15,6 +15,7 @@ import { hush, say } from "@/lib/speak";
 import { speciesIn } from "@/lib/species";
 import { growTree, type Leaf, type Tree } from "@/lib/tree-layout";
 import { TreeView } from "@/lib/tree-view";
+import { CloseButton, useEscape } from "./CloseButton";
 import { Fold } from "./Fold";
 import { Icon, tint } from "./Icon";
 import { ParkList } from "./ParkList";
@@ -117,6 +118,9 @@ export function LifeExplorer({ parks, kinds, land, listsFrom }: { parks: TreePar
     if (parkId) router.replace(`/life/${id}`, { scroll: false });
     else router.push(`/life/${id}`, { scroll: false });
   }
+  function close() { hush(); router.push("/life", { scroll: false }); }
+  useEffect(() => { if (parkId) router.prefetch("/life"); }, [parkId, router]);
+  useEscape(() => { if (pinned) choose.current(null); else if (parkId) close(); });
   function show(leaf: Leaf) {
     setFocus(leaf.group.id);
     choose.current(leaf);
@@ -157,6 +161,7 @@ export function LifeExplorer({ parks, kinds, land, listsFrom }: { parks: TreePar
   return (
     <div className={`life ${park ? "" : "all"}`}>
       <Tone color={park?.color ?? null} />
+      {park && <CloseButton onClose={close} />}
       <header key={park ? "park" : "all"} className={`life-head ${turned ? "turned" : ""}`}>
         {!park ? (
           <>
@@ -164,7 +169,6 @@ export function LifeExplorer({ parks, kinds, land, listsFrom }: { parks: TreePar
             <p className="lead">{failed ? "The tree did not load. Check your connection and open this page again." : <><strong>{(shining?.species ?? kinds).toLocaleString("en-US")}</strong> kinds of living things{shining && ` in ${shortName(shining.name)}`}</>}</p>
           </>
         ) : <>
-        <Link className="quiet back" href="/life" scroll={false}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19" /></svg>All parks</Link>
         <ParkPicker parks={parks} value={parkId} onChange={(id) => go(id)}><span key={park.id} className="title rise" aria-hidden="true">{shortName(park.name)}</span></ParkPicker>
         <p className="lead">{failed ? "This park's list did not load. Check your connection and choose it again." : <><strong key={park.id} className="number">{park.species.toLocaleString("en-US")}</strong> kinds of living things are on this park&rsquo;s list. Every leaf is one of them.</>}</p>
         <Link href={`/parks/${parkId}`}>Plan a trip to {shortName(park.name)}</Link>

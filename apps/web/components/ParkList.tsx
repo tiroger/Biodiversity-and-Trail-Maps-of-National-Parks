@@ -20,12 +20,13 @@ export function ParkList({ parks, near, onNear }: Props) {
     const narrow = matchMedia("(max-width: 64rem)");
     const hovers = matchMedia("(hover: hover)");
     const follow = () => {
-      if (!narrow.matches || hovers.matches) return;
-      const box = list.current!.getBoundingClientRect();
+      // The page can still scroll for a moment after the list has gone.
+      if (!list.current || !narrow.matches || hovers.matches) return;
+      const box = list.current.getBoundingClientRect();
       const top = document.querySelector(".stage")!.getBoundingClientRect().bottom;
       // A third of the way down the part of the list that can be seen.
-      const row = Math.floor((top + (innerHeight - top) * 0.33 - box.top) / (list.current!.firstElementChild as HTMLElement).offsetHeight);
-      scrolled.current(scrollY < 12 ? null : list.current!.children[Math.max(0, Math.min(list.current!.childElementCount - 1, row))]!.getAttribute("data-park"));
+      const row = Math.floor((top + (innerHeight - top) * 0.33 - box.top) / (list.current.firstElementChild as HTMLElement).offsetHeight);
+      scrolled.current(scrollY < 12 ? null : list.current.children[Math.max(0, Math.min(list.current.childElementCount - 1, row))]!.getAttribute("data-park"));
     };
     addEventListener("scroll", follow, { passive: true });
     return () => { removeEventListener("scroll", follow); clearTimeout(wait.current); };
@@ -44,7 +45,7 @@ export function ParkList({ parks, near, onNear }: Props) {
       {parks.toSorted((a, b) => shortName(a.name).localeCompare(shortName(b.name))).map(({ id, name, species }, i) => (
         <li key={id} data-park={id} className={i < rows ? undefined : "second"}>
           <Link href={`/life/${id}`} prefetch={false} scroll={false} className={near === id ? "on" : undefined}
-            onPointerEnter={(event) => { if (event.pointerType === "mouse") point(id); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") leave(); }}
+            onPointerMove={(event) => { if (near !== id && event.pointerType === "mouse" && (event.movementX || event.movementY)) point(id); /* Not when the list appears under a mouse that is still. */ }} onPointerLeave={(event) => { if (event.pointerType === "mouse") leave(); }}
             onFocus={() => point(id)} onBlur={leave} onClick={() => point(id)}>
             <span>{shortName(name)}</span><span className="count">{species.toLocaleString("en-US")}</span>
           </Link>

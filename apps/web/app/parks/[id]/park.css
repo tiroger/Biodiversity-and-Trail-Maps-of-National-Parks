@@ -72,7 +72,7 @@
 .things h3 a:hover { text-decoration-color: var(--lift); }
 
 /* One strip as wide as the screen. The more kinds in a group, the more of it that group takes. */
-.heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; padding: var(--gap) var(--edge) 1.75rem; }
+.wide-heading { align-items: end; gap: 1rem; padding: var(--gap) var(--edge) 1.75rem; }
 .indent { padding: 0 var(--edge) var(--gap); }
 .wildlife { display: flex; min-height: 21rem; }
 .wildlife li { display: flex; flex-direction: column; justify-content: end; flex: var(--n) 1 0; min-width: 9rem; padding: 1.1rem; background: var(--c); color: #0d141b; font-weight: 600; line-height: 1.2; --hole: var(--c); }

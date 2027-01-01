@@ -96,7 +96,7 @@
 /* The photo passes under the shade, the words and the links, as it lies on the page. */
 ::view-transition-group(.travel) { z-index: 1; }
 ::view-transition-group(.travel-shade), ::view-transition-group(words-shade) { z-index: 2; }
-::view-transition-group(.travel-words), ::view-transition-group(park-intro) { z-index: 3; }
+::view-transition-group(.travel-words), ::view-transition-group(park-intro), ::view-transition-group(visit-close) { z-index: 3; }
 .hero .intro { view-transition-name: park-intro; }
 .hero .words-shade { view-transition-name: words-shade; }
 header.site { view-transition-name: site-links; }
@@ -108,7 +108,8 @@ header.site { view-transition-name: site-links; }
 [data-other-lines]::view-transition-old(.travel-words) { display: block; animation: var(--fade-out) .2s ease-out both; }
 [data-other-lines]::view-transition-new(.travel-words) { animation: var(--fade-in) .3s ease-out .15s both; }
 ::view-transition-old(park-intro) { animation: var(--words-leave) .2s ease-out both; }
-::view-transition-new(words-shade) { animation: var(--fade-in) .4s ease-out .2s both; }
+::view-transition-old(visit-close) { animation: var(--fade-out) .15s ease-out both; }
+::view-transition-new(words-shade), ::view-transition-new(visit-close) { animation: var(--fade-in) .4s ease-out .2s both; }
 ::view-transition-new(park-intro) { animation: var(--words-come) .5s var(--smooth) .32s both; }
 /* A small tile and a full screen have different shapes, so the photo is cropped on the way and never stretched. */
 ::view-transition-old(.travel), ::view-transition-new(.travel) { width: 100%; height: 100%; object-fit: cover; overflow: clip; mix-blend-mode: normal; }

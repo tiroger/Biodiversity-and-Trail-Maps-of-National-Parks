@@ -7,6 +7,7 @@ import { area, photoCredit, parkPhoto, parkPhotos, shortName, stateNames } from 
 import { photoAhead, PLACES } from "@/lib/ahead";
 import { grow } from "@/lib/grow";
 import { useTight } from "@/lib/tight";
+import { CloseButton } from "./CloseButton";
 import type { HomePark } from "./ParkExplorer";
 import { ParkMarks } from "./ParkMarks";
 
@@ -106,7 +107,7 @@ export function ChosenPark({ park, pick, stage, opening, travels, onStage, onClo
   function start(event: PointerEvent<HTMLElement>) {
     dragged.current = false;
     const on = event.target as Element;
-    if (!isSheet() || on.closest("input, .marks, .close") || (stage === "full" && !on.closest(".grab, figure, h2"))) return;
+    if (!isSheet() || on.closest("input, .marks, .unpick") || (stage === "full" && !on.closest(".grab, figure, h2"))) return;
     drag.current = { y: event.clientY, base: down(stage), lastY: event.clientY, speed: 0, time: event.timeStamp, moving: false };
   }
   function move(event: PointerEvent<HTMLElement>) {
@@ -143,9 +144,7 @@ export function ChosenPark({ park, pick, stage, opening, travels, onStage, onClo
       onClickCapture={(event) => { if (dragged.current) { event.preventDefault(); event.stopPropagation(); dragged.current = false; } }}
       onDragStart={(event) => { if (isSheet()) event.preventDefault(); }}>
       <button type="button" className="grab" aria-expanded={stage === "full"} aria-label={stage === "full" ? "Show less" : "Show more"} onClick={() => onStage(stage === "full" ? "peek" : "full")} />
-      <button type="button" className="close" aria-label="Close" onClick={onClose}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7L17 17M17 7L7 17" /></svg>
-      </button>
+      <CloseButton onClose={onClose} />
       <div ref={last} className="last" aria-hidden="true" />
       {park.photo && (
         <figure>
