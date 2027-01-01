@@ -14,8 +14,6 @@
 .blaze { display: block; position: relative; width: 100%; height: 100%; transform-origin: 50% 100%; }
 .blaze::before { content: ""; position: absolute; inset: -95% -110% -70%; background: radial-gradient(closest-side, rgb(255 138 43 / .5), rgb(255 138 43 / .16) 45%, transparent); pointer-events: none; }
 .blaze svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
-.flame { fill: #ff8426; }
-.heart { fill: #ffe7ae; }
 .campfire[data-out] .blaze { scale: .55; }
 .campfire[data-out] .blaze::before { opacity: 0; }
 .campfire[data-out] .flame { fill: #6c7c94; }
@@ -36,16 +34,6 @@
 .camp-level h2 { font-size: 1.625rem; margin-bottom: .75rem; }
 
 /* A question to the camp helper. While it looks, a fire burns on the button. */
-.camp-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.camp-ask input { min-width: 0; min-height: 3.5rem; border: 2px solid var(--line); border-right: 0; }
-.camp-ask input:is(:hover, :focus-visible) { border-color: var(--ink); }
-.camp-level .camp-ask .button { display: grid; place-items: center; min-width: 5.5rem; }
-.camp-ask .button > * { grid-area: 1 / 1; }
-.camp-ask svg { width: 1.6rem; height: 1.9rem; opacity: 0; overflow: visible; }
-.camp-ask[aria-busy="true"] svg { opacity: 1; }
-.camp-ask[aria-busy="true"] .button span { opacity: 0; }
-.camp-ask p { grid-column: 1 / -1; margin-top: .5rem; }
-.camp-ask p:empty { display: none; }
 .camp-level .helper-says { font-size: clamp(1.75rem, 2.4vw, 2.5rem); line-height: 1.12; text-wrap: balance; }
 
 .month-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; }
@@ -62,12 +50,6 @@
 .picker-words::after { content: ""; width: .6rem; height: .6rem; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-.15rem) rotate(45deg); }
 .camp-picker .park-name:is(:hover, :focus-within) .picker-words { border-color: var(--ink); }
 
-.camp-rows li { border-top: 2px solid var(--line); }
-.camp-rows li:last-child { border-bottom: 2px solid var(--line); }
-.camp-rows button { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; padding: .5rem 0; border: 0; background: none; text-align: left; line-height: 1.25; font-weight: 600; cursor: pointer; }
-.camp-rows button > :last-child { flex: none; max-width: 55%; text-align: right; color: var(--ink-soft); font-weight: 500; }
-.camp-rows small { display: block; color: var(--ink-soft); font-size: .9375rem; font-weight: 400; }
-.camp-rows button:is(:hover, [aria-pressed="true"]) { background: var(--raised); box-shadow: -.75rem 0 var(--raised), .75rem 0 var(--raised); }
 .is-shut button { color: var(--ink-soft); }
 
 .ridges { display: block; width: 100%; height: auto; overflow: visible; }
@@ -126,12 +108,9 @@ input.days[type="range"] { min-height: 0; padding: 0; border: 0; appearance: non
   .campfire { transition: opacity .4s; }
   .blaze { transition: scale .5s var(--bounce); }
   .blaze::before { transition: opacity .5s; }
-  .flame, .heart { transition: fill .5s; }
+  .campfire :is(.flame, .heart) { transition: fill .5s; }
   .fire-name { transition: opacity .2s; }
   .campfire:not([data-out]) .blaze svg { transform-origin: 50% 100%; animation: flicker 1.9s ease-in-out var(--late) infinite alternate; }
-  .camp-ask :is(svg, span) { transition: opacity .25s; }
-  .camp-ask[aria-busy="true"] svg { transform-origin: 50% 100%; animation: flicker .8s ease-in-out infinite alternate; }
-  @keyframes flicker { 0% { transform: scale(1, .96) skewX(-2deg); } 35% { transform: scale(.97, 1.05) skewX(1.5deg); } 70% { transform: scale(1.03, .98) skewX(-1deg); } 100% { transform: scale(.99, 1.06) skewX(2deg); } }
   .month-bar { transition: height .5s var(--smooth); }
   .ridge path { transition: fill .35s, stroke .35s; }
   .hill { animation: fade-in .35s ease-out backwards; }

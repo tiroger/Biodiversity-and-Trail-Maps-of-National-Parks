@@ -10,7 +10,7 @@ import { dayName, photoCredit, parkPhoto, parkShot, shortName, today } from "@/l
 import { journal, useJournal } from "@/lib/journal";
 import { type Great, greatTree, grownTree } from "@/lib/great-tree";
 import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
-import { choosePark, chosenPark, useChosenPark } from "@/lib/chosen";
+import { choosePark, chosenPark, found as foundIt, useChosenPark, useLookedFor } from "@/lib/chosen";
 import { calm } from "@/lib/grow";
 import { hush, say } from "@/lib/speak";
 import { speciesIn, speciesNow } from "@/lib/species";
@@ -153,6 +153,14 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     requestAnimationFrame(() => (matchMedia("(max-width: 64rem)").matches ? card : stage).current?.scrollIntoView({ behavior: calm ? "auto" : "smooth" }));
   }
+  // Somebody asked about it, and came here to see it.
+  const wanted = useLookedFor();
+  useEffect(() => {
+    if (!wanted || !tree || treeId !== parkId) return;
+    foundIt();
+    const leaf = tree.leaves.find((entry) => entry.species.id === wanted);
+    if (leaf) requestAnimationFrame(() => show(leaf));
+  }); // `show` is made anew each time, and this does nothing until there is something to look for.
   function open(group: string | null) {
     setFocus(group);
     if (group && pinned && pinned.group.id !== group) choose.current(null);

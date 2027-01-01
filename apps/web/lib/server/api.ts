@@ -65,7 +65,7 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
   /** The family's journal, for a device where an adult has signed in. */
   async "GET /api/journal"(visit) {
     const adult = await visit.signedIn();
-    return visit.answer(adult ? { account: "in", records: await visit.home.read(adult.familyId), ...(helperIsOn() && { helper: true }) } : { account: "out" });
+    return visit.answer(adult ? { account: "in", records: await visit.home.read(adult.familyId), ...(helperIsOn() && { helper: true }) } : { account: "out", ...(helperIsOn() && { helper: true }) });
   },
 
   /** Saves changes. One that makes no sense is refused by name, so it cannot hold up the others. */
@@ -107,8 +107,8 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
     return visit.answer({ account: "in" });
   },
 
-  /** Asks Claude where to camp. Claude gets the question and the public park facts, and nothing about the family. */
-  async "POST /api/camp-helper"(visit) {
+  /** Asks Claude about the parks. Claude gets the question and the public park facts, and nothing about the family. */
+  async "POST /api/ask"(visit) {
     if (!helperIsOn()) return visit.answer({ error: "off" }, 400);
     const adult = await visit.signedIn();
     if (!adult) return visit.answer({ account: "out" });

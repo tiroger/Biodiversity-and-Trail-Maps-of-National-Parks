@@ -1,6 +1,7 @@
-# The camp helper: lets the website's server ask Claude where to camp. Claude
+# The park helper: lets the website's server ask Claude about the parks. Claude
 # runs in Amazon Bedrock, and is paid for by the question. Without this module
-# the site works as before, and the question field is not there.
+# the site works as before, and the Ask button is not there. The module keeps
+# its first name, from when it only knew campgrounds.
 
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
@@ -40,10 +41,10 @@ data "aws_iam_policy_document" "server" {
 
   # The nightly build puts it there. It holds public facts only.
   statement {
-    sid       = "ReadTheCampFacts"
+    sid       = "ReadTheParkFacts"
     effect    = "Allow"
     actions   = ["s3:GetObject"]
-    resources = ["${var.work_bucket.arn}/data/camp-facts.sqlite"]
+    resources = ["${var.work_bucket.arn}/data/helper-facts.sqlite"]
   }
 }
 

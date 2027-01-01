@@ -153,28 +153,29 @@ describe("in AWS Lambda", () => {
   });
 });
 
-describe("the camp helper's door", () => {
+describe("the helper's door", () => {
   const question = { question: "A shady site", park: null, month: 8 };
   const helperSite = async (answer: () => Promise<unknown> = async () => ({ say: "Here.", month: 8, needs: [], picks: [] })) => {
     const asked = vi.fn(answer);
-    vi.doMock("@/lib/server/camp-helper", () => ({ askCampHelper: asked }));
+    vi.doMock("@/lib/server/park-helper", () => ({ askParkHelper: asked }));
     vi.doMock("@parks/core/open", () => ({ openFacts: () => ({}) }));
     const made = await site({ FAMILY_FILE: ":memory:", HELPER_MODEL: "test" });
-    return { ...made, asked, helper: made.to("POST", "camp-helper") };
+    return { ...made, asked, helper: made.to("POST", "ask") };
   };
   it("is shut where no model is set", async () => {
     const { journal, signIn, to } = await site();
     await signIn();
     expect(await body(await journal.GET())).toEqual({ account: "in", records: [] });
-    expect((await to("POST", "camp-helper")(send(question))).status).toBe(400);
+    expect((await to("POST", "ask")(send(question))).status).toBe(400);
   });
   it("opens only for a signed-in adult, from this site, with a real question", async () => {
     const { journal, signIn, helper, asked } = await helperSite();
     expect(await body(await helper(send(question)))).toEqual({ account: "out" });
+    expect(await body(await journal.GET())).toEqual({ account: "out", helper: true });
     await signIn();
     expect(await body(await journal.GET())).toEqual({ account: "in", records: [], helper: true });
     expect((await helper(send(question, { "sec-fetch-site": "cross-site" }))).status).toBe(400);
-    for (const wrong of [{ question: "" }, { question: "x".repeat(301) }, { park: "../x" }, { month: 13 }]) expect((await helper(send({ ...question, ...wrong }))).status).toBe(400);
+    for (const wrong of [{ question: "" }, { question: "x".repeat(301) }, { park: "../x" }, { month: 13 }, { before: Array(4).fill({ question: "a", say: "b" }) }, { before: [{ question: "a", say: "x".repeat(701) }] }]) expect((await helper(send({ ...question, ...wrong }))).status).toBe(400);
     expect(asked).not.toHaveBeenCalled();
     expect(await body(await helper(send(question)))).toEqual({ account: "in", answer: { say: "Here.", month: 8, needs: [], picks: [] } });
     expect(asked).toHaveBeenCalledTimes(1);
@@ -183,9 +184,9 @@ describe("the camp helper's door", () => {
     const { signIn, helper, asked } = await helperSite();
     await signIn();
     const many = async (n: number) => (await Promise.all(Array.from({ length: n }, () => helper(send(question))))).map(({ status }) => status);
-    expect((await many(32)).filter((status) => status === 200)).toHaveLength(30);
+    expect((await many(12)).filter((status) => status === 200)).toHaveLength(10);
     expect((await many(1))).toEqual([429]);
-    expect(asked).toHaveBeenCalledTimes(30);
+    expect(asked).toHaveBeenCalledTimes(10);
     const { fileHome } = await import("@/lib/server/at-home");
     let time = Date.parse("2027-01-01T23:00:00Z");
     const home = fileHome(":memory:", () => {}, () => time);

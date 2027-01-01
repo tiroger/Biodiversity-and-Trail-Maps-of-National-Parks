@@ -1,11 +1,11 @@
 variable "model" {
   description = "The Claude model in Amazon Bedrock that answers."
   type        = string
-  default     = "us.anthropic.claude-haiku-5-5"
+  default     = "us.anthropic.claude-sonnet-5-6"
 }
 
 variable "work_bucket" {
-  description = "Where the nightly build leaves the campground facts."
+  description = "Where the nightly build leaves the park facts."
   type        = object({ name = string, arn = string })
 }
 

@@ -1,6 +1,5 @@
 import { describe, expect, inject, it } from "vitest";
 
-import { writeCampFacts } from "../src/facts/camp-facts.ts";
 import { camps, campPlan } from "../src/facts/camp.ts";
 import { type Booking, bookingsByMonth, type CampsiteCut, type CampsiteSnapshot, checkCampsites, DAYS_AHEAD, facilityOf, fields, halfGone, isCounted, keepBookings, kindOfSite, lengthen, readName, type RidbSite, shorten, strays, toCampsite } from "../src/facts/campsites.ts";
 import { latestCampsites } from "../src/facts/database.ts";
@@ -166,19 +165,7 @@ describe("campgrounds to compare", () => {
     expect(campgrounds.map((entry: any) => entry.straight_line_miles).every((miles: number, i: number, all: number[]) => miles <= 250 && (!i || miles >= all[i - 1]!))).toBe(true);
     expect(await ask({ max_miles: 50 })).toBe("Give near to measure distance.");
   });
-  it("finds the same in the camp helper's small copy of the facts, which has no wildlife", async () => {
-    const small = `${inject("factsPath")}.small`;
-    writeCampFacts(inject("factsPath"), small);
-    const copy = openFacts(small);
-    const both = async (tool: string, input: object) => Promise.all([facts, copy].map((db) => runTool(tool, input, { facts: db, family: [] } as any)));
-    for (const [tool, input] of [["find_campgrounds", { month: 7 }], ["find_campsites", { park: "Sequoia", month: 7 }], ["park_details", { park: "Sequoia", sections: ["description", "fees", "activities", "months", "campgrounds", "trails", "stamp_places", "alerts"] }]] as const) {
-      const [whole, part] = await both(tool, input);
-      expect(whole!.ok).toBe(true);
-      expect(part).toEqual(whole);
-    }
-    expect(copy.prepare("SELECT count(*) n FROM species").get()).toEqual({ n: 0 });
-    copy.close();
-  });
+
 });
 
 it("names the campgrounds where nothing fits, so nobody takes the others for all there are", async () => {

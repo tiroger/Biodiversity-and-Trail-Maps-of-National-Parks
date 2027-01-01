@@ -42,7 +42,7 @@ export const findCampsites = defineTool({
     month: z.int().min(1).max(12).describe("The month of the stay. Chances depend on it."),
     campground: z.string().optional().describe("Part of a campground's name."),
     ...siteNeeds,
-    limit: z.int().min(1).max(20).default(6).describe("Sites to return for each campground."),
+    limit: z.int().min(1).max(20).optional().describe("Sites to return for each campground. Without it, 6 for a campground that is named, and otherwise 3."),
   }),
   run(input, { facts }) {
     const park = resolvePark(facts, input.park);
@@ -71,7 +71,7 @@ export const findCampsites = defineTool({
       return [{
         campground_id: ground.campground_id, campground: ground.name, about: ground.about, open_this_month: ground.status, last_year: booking ?? null, sites_that_fit: sites.length,
         // Without bookings that month its sites cannot be booked then, so only the campground is worth naming.
-        sites: (booking ? sites : []).slice(0, input.limit).map((site) => ({ ...site, book: `https://www.recreation.gov/camping/campsites/${site.site_id}` })),
+        sites: (booking ? sites : []).slice(0, input.limit ?? (input.campground ? 6 : 3)).map((site) => ({ ...site, book: `https://www.recreation.gov/camping/campsites/${site.site_id}` })),
       }];
     });
     if (unfit.length) notes.push(`These campgrounds have sites, but none that fits what was asked: ${unfit.join(", ")}.`);
