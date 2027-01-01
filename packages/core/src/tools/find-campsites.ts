@@ -1,0 +1,68 @@
+import type { SQLInputValue } from "node:sqlite";
+import { z } from "zod";
+
+import { all, defineTool, resolvePark, sourcesFor, ToolInputError } from "./shared.ts";
+
+/** Kinds of site each way of camping can use. */
+const FITS = { tent: ["any", "tent", "walk_in"], rv: ["any", "rv"], cabin: ["cabin"], group: ["group"] } as const;
+
+export const findCampsites = defineTool({
+  name: "find_campsites",
+  description:
+    "Find campsites in one park that suit a family, with how last year's bookings of them went: how many days ahead they were usually taken, and how often they opened up again after a cancellation. " +
+    "The best chances come first. This never says which sites are free now: nobody can know that here, so always send the family to the book link for their dates.",
+  input: z.strictObject({
+    park: z.string().describe("Park ID or name."),
+    month: z.int().min(1).max(12).describe("The month of the stay. Chances depend on it."),
+    campground: z.string().optional().describe("Part of a campground's name."),
+    camping_in: z.enum(["tent", "rv", "cabin", "group"]).default("tent"),
+    vehicle_ft: z.int().positive().optional().describe("Length of the RV or trailer."),
+    people: z.int().positive().optional(),
+    shade: z.boolean().optional().describe("true to require shade."),
+    electric: z.boolean().optional().describe("true to require an electric hookup."),
+    pets: z.boolean().optional().describe("true to require that pets are allowed."),
+    accessible: z.boolean().optional().describe("true only if somebody in the family needs an accessible site. These are kept for people who do, and are left out otherwise."),
+    limit: z.int().min(1).max(20).default(6).describe("Sites to return for each campground."),
+  }),
+  run(input, { facts }) {
+    const park = resolvePark(facts, input.park);
+    type Ground = { campground_id: string; name: string; reservation_url: string | null; status: string; sites: number };
+    const grounds = all<Ground>(facts,
+      `SELECT c.campground_id, c.name, c.reservation_url, m.status, (SELECT count(*) FROM campsite s WHERE s.campground_id = c.campground_id) sites
+         FROM campground c JOIN campground_month m ON m.campground_id = c.campground_id AND m.month = ?
+        WHERE c.park_id = ? AND (? IS NULL OR instr(lower(c.name), lower(?))) ORDER BY c.name`, input.month, park.park_id, input.campground ?? null, input.campground ?? null);
+    if (input.campground && !grounds.length) throw new ToolInputError(`${park.name} has no campground called "${input.campground}".`);
+
+    const where = ["s.campground_id = ?", "s.reservable = 1", `s.kind IN (${FITS[input.camping_in].map(() => "?").join(", ")})`];
+    const params: SQLInputValue[] = [...FITS[input.camping_in]];
+    const unsure: string[] = [];
+    const need = (test: string, unknown: string, label: string, ...values: SQLInputValue[]) => { where.push(test); params.push(...values); unsure.push(`count(CASE WHEN ${unknown} THEN 1 END) "${label}"`); };
+    if (input.vehicle_ft) need("s.vehicle_ft >= ?", "vehicle_ft IS NULL", "vehicle length", input.vehicle_ft);
+    if (input.people) need("s.people_max >= ?", "people_max IS NULL", "number of people", input.people);
+    if (input.shade) need("s.shade = 'yes'", "shade = 'unknown'", "shade");
+    if (input.electric) need("s.electric = 'yes'", "electric = 'unknown'", "electricity");
+    if (input.pets) need("s.pets = 'yes'", "pets = 'unknown'", "pets");
+    where.push(`s.accessible = ${input.accessible ? 1 : 0}`);
+
+    const notes = ["Booking figures are from last year. They show chances, not which sites are free now."];
+    const gaps = unsure.length ? all<Record<string, number>>(facts, `SELECT ${unsure.join(", ")} FROM campsite WHERE campground_id IN (SELECT campground_id FROM campground WHERE park_id = ?)`, park.park_id)[0]! : {};
+    for (const [label, sites] of Object.entries(gaps)) if (sites) notes.push(`${sites} sites in this park do not say anything about ${label} and could not match.`);
+
+    const found = grounds.filter(({ sites }) => sites > 0).flatMap((ground) => {
+      const sites = all<{ site_id: string }>(facts,
+        `SELECT s.site_id, s.name, s.loop, s.kind, s.people_max, s.vehicle_ft, s.shade, s.electric, s.pets,
+                m.nights_open, m.nights_taken, m.days_ahead usually_booked_days_ahead, m.nights_again nights_opened_up_again
+           FROM campsite s LEFT JOIN campsite_month m ON m.site_id = s.site_id AND m.month = ? WHERE ${where.join(" AND ")}
+          ORDER BY m.nights_open IS NULL, coalesce(m.days_ahead, -1), 1.0 * m.nights_taken / m.nights_open, m.nights_again DESC, s.rowid`, input.month, ground.campground_id, ...params);
+      if (!sites.length) return [];
+      const booking = all(facts, "SELECT round(100.0 * nights_taken / nights_open) percent_booked, half_gone half_booked_days_ahead, again_percent percent_opened_up_again, late_percent percent_last_booked_in_final_week FROM campground_booking WHERE campground_id = ? AND month = ?", ground.campground_id, input.month)[0];
+      return [{
+        campground_id: ground.campground_id, campground: ground.name, open_this_month: ground.status, last_year: booking ?? null, sites_that_fit: sites.length,
+        sites: sites.slice(0, input.limit).map((site) => ({ ...site, book: `https://www.recreation.gov/camping/campsites/${site.site_id}` })),
+      }];
+    });
+    const other = grounds.filter(({ sites }) => !sites).map(({ campground_id, name, status, reservation_url }) => ({ campground_id, campground: name, open_this_month: status, book: reservation_url }));
+    if (other.length) notes.push("other_campgrounds have no single sites listed here. Without a book link they are first come, first served, or need a permit: read the park's page.");
+    return { park: park.name, month: input.month, campgrounds: found, other_campgrounds: other, notes, sources: sourcesFor(facts, ["recreation-gov", "nps-api"]) };
+  },
+});

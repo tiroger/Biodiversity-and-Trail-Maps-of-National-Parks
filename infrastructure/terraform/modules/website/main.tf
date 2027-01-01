@@ -14,7 +14,7 @@ locals {
     # Next.js puts its page data in inline scripts.
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://www.nps.gov https://*.wikimedia.org https://*.mapbox.com",
+    "img-src 'self' data: blob: https://www.nps.gov https://*.wikimedia.org https://*.mapbox.com https://cdn.recreation.gov",
     "connect-src 'self' https://*.mapbox.com",
     "worker-src blob:",
     "object-src 'none'",

@@ -26,8 +26,8 @@ export function arrived() { inside = true; }
  * Where a link in the menu leads: to the chosen park's part of that page. On
  * the page itself, the same link goes back to where the page starts.
  */
-export function wayTo(page: "/" | "/life" | "/album" | "/badges", park: string | null, here: boolean, treeless: readonly string[]): string {
+export function wayTo(page: "/" | "/camp" | "/life" | "/album" | "/badges", park: string | null, here: boolean, treeless: readonly string[]): string {
   if (!park || here) return page;
   if (page === "/life") return treeless.includes(park) ? page : `/life/${park}`;
-  return page === "/album" ? `/album?park=${park}` : page;
+  return page === "/album" || page === "/camp" ? `${page}?park=${park}` : page;
 }

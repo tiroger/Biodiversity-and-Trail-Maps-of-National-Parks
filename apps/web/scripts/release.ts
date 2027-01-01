@@ -37,7 +37,7 @@ for (const part of ["server", "notices"]) {
 const failed = read("aws", "lambda", "invoke", "--function-name", `${name}-notices`, "--query", "FunctionError", "--output", "text", "/dev/null");
 if (failed !== "None") stop("The pages are online, but the notices could not be checked. See the function's log.");
 
-for (const [page, expected] of [["/", "Park Journal"], ["/parks/yell", "Yellowstone"], ["/life/data/yell", "Bison"], ["/live/notices.json", "checked_at"], ["/api/journal", '"account":"out"']] as const) {
+for (const [page, expected] of [["/", "Park Journal"], ["/parks/yell", "Yellowstone"], ["/camp", "Where shall we camp?"], ["/life/data/yell", "Bison"], ["/live/notices.json", "checked_at"], ["/api/journal", '"account":"out"']] as const) {
   const response = await fetch(address + page);
   const good = response.ok && (await response.text()).includes(expected);
   console.log(`${good ? "Works" : "DOES NOT WORK"}: ${page}`);

@@ -8,7 +8,7 @@ import { family } from "./fixtures/family.ts";
 const context = { facts: openFacts(inject("factsPath")), family, model: "test", now: new Date(), newId: () => "d", saveDraft: async () => {} };
 
 it("describes every tool with a closed object schema", () => {
-  expect(toolDefinitions.map((tool) => tool.name)).toEqual(["find_parks", "park_details", "find_things_to_do", "search_species", "family_history", "propose_trip"]);
+  expect(toolDefinitions.map((tool) => tool.name)).toEqual(["find_parks", "park_details", "find_campsites", "find_things_to_do", "search_species", "family_history", "propose_trip"]);
   for (const tool of toolDefinitions) expect(tool.input_schema).toMatchObject({ type: "object", additionalProperties: false });
 });
 

@@ -8,6 +8,7 @@ npm run sync:nps          # needs NPS_API_KEY in .env
 npm run sync:boundaries   # park outlines, a few seconds
 npm run sync:species      # species lists, a minute or two
 npm run sync:pictures     # species photos, slow the first time, can be stopped and resumed
+npm run sync:campsites    # each spring, needs RECREATIONS_GOVERNMENT_API_KEY in .env
 npm run sync:sounds       # only after a change to data/source/sounds.csv, needs ffmpeg
 npm run build:facts
 npm run dev               # http://localhost:3000
@@ -17,6 +18,7 @@ npm run dev               # http://localhost:3000
 |---|---|
 | `/` | All parks on a map, by size or by age, with filters |
 | `/parks/[id]` | Notices, fees, campgrounds, things to do, wildlife and photos |
+| `/camp` | Every campground as a campfire on a night map, down to single sites: how last year's nights went, and the best chances for each month |
 | `/life` | One tree with every kind of living thing in all the parks. Point at a park to light up its share |
 | `/life/[id]` | The park's tree of life, and "I saw it!" |
 | `/album` | The family's own photos on a map, visit by visit. Without a sign-in it shows an example |
@@ -35,6 +37,7 @@ To put it on AWS, see `infrastructure/terraform/README.md`.
 | Species lists | The daily download also fetches these once a week | The nightly build does the same |
 | Each park's colour | Worked out from its main photo after every download. A new photo that cannot be read leaves its park in the site's usual blue | The nightly build does the same |
 | Animal sounds | By hand: `npm run sync:sounds`, then look at the drawings in `public/sounds`. Both are in the repository | With the next publish |
+| Campsites and last year's bookings | By hand, each spring: `npm run sync:campsites`. The result is in the repository | With the next publish |
 | Species photos | By hand: `npm run sync:pictures`, then look at the new ones | Same, then `npm run deploy` |
 
 - A download that is incomplete, or has lost half of something, is refused. The last good version stays, and the page shows its date.

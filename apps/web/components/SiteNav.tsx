@@ -8,7 +8,7 @@ import { arrived, choosePark, useChosenPark, wayTo } from "@/lib/chosen";
 import { greatTree } from "@/lib/great-tree";
 import { speciesIn } from "@/lib/species";
 
-const LINKS = [{ page: "/", label: "Parks", of: /^\/($|parks)/ }, { page: "/life", label: "Tree of life", of: /^\/life/ }, { page: "/album", label: "Album", of: /^\/album/ }, { page: "/badges", label: "Badges", of: /^\/badges/ }] as const;
+const LINKS = [{ page: "/", label: "Parks", of: /^\/($|parks)/ }, { page: "/camp", label: "Camp", of: /^\/camp/ }, { page: "/life", label: "Tree of life", of: /^\/life/ }, { page: "/album", label: "Album", of: /^\/album/ }, { page: "/badges", label: "Badges", of: /^\/badges/ }] as const;
 
 export function SiteNav({ treeless }: { /** Parks without a species list. */ treeless: string[] }) {
   const path = usePathname();
