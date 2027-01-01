@@ -20,12 +20,13 @@ export function ParkList({ parks, near, onNear }: Props) {
     const narrow = matchMedia("(max-width: 64rem)");
     const hovers = matchMedia("(hover: hover)");
     const follow = () => {
-      if (!narrow.matches || hovers.matches) return;
-      const box = list.current!.getBoundingClientRect();
+      // The page can still scroll for a moment after the list has gone.
+      if (!list.current || !narrow.matches || hovers.matches) return;
+      const box = list.current.getBoundingClientRect();
       const top = document.querySelector(".stage")!.getBoundingClientRect().bottom;
       // A third of the way down the part of the list that can be seen.
-      const row = Math.floor((top + (innerHeight - top) * 0.33 - box.top) / (list.current!.firstElementChild as HTMLElement).offsetHeight);
-      scrolled.current(scrollY < 12 ? null : list.current!.children[Math.max(0, Math.min(list.current!.childElementCount - 1, row))]!.getAttribute("data-park"));
+      const row = Math.floor((top + (innerHeight - top) * 0.33 - box.top) / (list.current.firstElementChild as HTMLElement).offsetHeight);
+      scrolled.current(scrollY < 12 ? null : list.current.children[Math.max(0, Math.min(list.current.childElementCount - 1, row))]!.getAttribute("data-park"));
     };
     addEventListener("scroll", follow, { passive: true });
     return () => { removeEventListener("scroll", follow); clearTimeout(wait.current); };
