@@ -74,6 +74,7 @@ npm run sync:nps      # downloads NPS data to data/build/nps.json; needs NPS_API
 npm run sync:species  # park species lists; a minute or two, no key
 npm run sync:pictures # finds species photos; about 15 minutes the first time, and it can be stopped and resumed
 npm run sync:boundaries # park outlines from the NPS Land Resources Division; a few seconds
+npm run sync:campsites # campsites and last year's bookings; needs RECREATIONS_GOVERNMENT_API_KEY in .env, and unzip
 npm run build:facts   # builds the park facts, with whichever downloads are there
 npm test
 npm run typecheck

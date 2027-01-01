@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs
 import { fileURLToPath } from "node:url";
 
 import type { BoundarySnapshot } from "./boundaries.ts";
+import type { CampsiteSnapshot } from "./campsites.ts";
 import { buildFacts } from "./database.ts";
 import type { NpsSnapshot } from "./nps.ts";
 import type { PictureSnapshot } from "./pictures.ts";
@@ -22,7 +23,7 @@ const species = read<SpeciesSnapshot>("species.json");
 if (!species) throw new Error("Run npm run sync:species first. It needs no key.");
 const nps = read<NpsSnapshot>("nps.json");
 const pictures = read<PictureSnapshot>("pictures.json");
-const report = buildFacts(draft, species, nps, pictures, read<BoundarySnapshot>("boundaries.json"));
+const report = buildFacts(draft, species, nps, pictures, read<BoundarySnapshot>("boundaries.json"), read<CampsiteSnapshot>("campsites.json"));
 renameSync(draft, target);
 console.table(report);
 console.log(`Species lists are from ${species.fetched_on}.`);

@@ -46,9 +46,10 @@ module "updates" {
   pages_bucket = module.website.pages_bucket
   distribution = module.website.distribution
 
-  nps_api_key  = var.nps_api_key
-  mapbox_token = var.mapbox_token
-  keys_version = var.keys_version
+  nps_api_key        = var.nps_api_key
+  recreation_api_key = var.recreation_api_key
+  mapbox_token       = var.mapbox_token
+  keys_version       = var.keys_version
 }
 
 module "publishing" {

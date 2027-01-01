@@ -17,14 +17,14 @@ const upload = (from: string, to: string, ...options: string[]) => run("aws", "s
 const problems: string[] = [];
 
 run("aws", "s3", "cp", `s3://${WORK_BUCKET}/data/`, "data/build/", "--recursive", "--only-show-errors");
-for (const [name, file] of [["nps", "nps.json"], ["boundaries", "boundaries.json"], ["species", "species.json"]] as const) {
-  try {
-    run("npm", "run", `sync:${name}`);
-    run("aws", "s3", "cp", `data/build/${file}`, `s3://${WORK_BUCKET}/data/${file}`, "--only-show-errors");
-  } catch {
-    if (!existsSync(path.join(root, "data/build", file))) throw new Error(`There is no ${file} to build from.`);
-    problems.push(`sync:${name}`);
-  }
+for (const [name, file] of [["nps", "nps.json"], ["boundaries", "boundaries.json"], ["species", "species.json"], ["campsites", "campsites.json"]] as const) {
+  const attempt = (...command: [string, ...string[]]) => { try { run(...command); } catch { if (!problems.includes(`sync:${name}`)) problems.push(`sync:${name}`); } };
+  attempt("npm", "run", `sync:${name}`);
+  // Each file is only replaced by a good one, so it can be kept also after a problem. That matters for
+  // the campsites, which are saved before the yearly bookings are counted.
+  if (existsSync(path.join(root, "data/build", file))) attempt("aws", "s3", "cp", `data/build/${file}`, `s3://${WORK_BUCKET}/data/${file}`, "--only-show-errors");
+  // For the campsites there is also a copy in the repository.
+  else if (name !== "campsites") throw new Error(`There is no ${file} to build from.`);
 }
 run("npm", "run", "build:facts");
 try {

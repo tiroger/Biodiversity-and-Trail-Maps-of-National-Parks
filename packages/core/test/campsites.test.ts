@@ -1,7 +1,8 @@
 import { describe, expect, inject, it } from "vitest";
 
 import { camps, campPlan } from "../src/facts/camp.ts";
-import { type Booking, bookingsByMonth, DAYS_AHEAD, facilityOf, fields, halfGone, kindOfSite, lengthen, type RidbSite, shorten, strays, toCampsite } from "../src/facts/campsites.ts";
+import { type Booking, bookingsByMonth, type CampsiteCut, type CampsiteSnapshot, checkCampsites, DAYS_AHEAD, facilityOf, fields, halfGone, isCounted, keepBookings, kindOfSite, lengthen, type RidbSite, shorten, strays, toCampsite } from "../src/facts/campsites.ts";
+import { latestCampsites } from "../src/facts/database.ts";
 import { openFacts } from "../src/facts/open.ts";
 import { runTool } from "../src/tools/index.ts";
 
@@ -58,6 +59,45 @@ describe("last year's bookings", () => {
   it("knows when half were gone", () => {
     expect(halfGone(DAYS_AHEAD.map((days) => (days <= 90 ? 60 : 10)))).toBe(90);
     expect(halfGone(DAYS_AHEAD.map(() => 20))).toBeNull();
+  });
+});
+
+describe("the weekly update", () => {
+  const cut = (id: string, booked = false): CampsiteCut => lengthen({ id, name: id, kind: "any", months: booked ? { 7: [31, 20, 60, 2] } : {} });
+  const month = { 7: { open: 31, taken: 20, gone: [], again: 10, late: 5 } };
+  const file = { year: 2025, changed: "Wed, 20 May 2026 15:38:01 GMT" };
+  const last: CampsiteSnapshot = {
+    fetched_on: "2026-12-01", nights: ["2024-10-01", "2025-09-30"], bookings: { ...file, count: 9, campgrounds: ["10", "20"] },
+    campgrounds: { 10: { name: "Pines", months: month, sites: [cut("a", true), cut("b", true)] }, 20: { name: "Lake", months: month, sites: [cut("c", true)] } },
+  };
+  const fresh = (campgrounds: Record<string, string[]>) => keepBookings(last, { fetched_on: "2026-12-08", campgrounds: Object.fromEntries(Object.entries(campgrounds).map(([id, sites]) => [id, { name: "New name", months: {}, sites: sites.map((site) => cut(site)) }])) });
+
+  it("takes the new details and keeps last year's bookings", () => {
+    const now = fresh({ 10: ["a", "new"], 20: ["c"] });
+    expect(now).toMatchObject({ fetched_on: "2026-12-08", nights: last.nights, bookings: last.bookings });
+    expect(now.campgrounds[10]).toMatchObject({ name: "New name", months: month });
+    expect(now.campgrounds[10]!.sites.map(({ id, months }) => [id, Object.keys(months).length])).toEqual([["a", 1], ["new", 0]]);
+    expect(isCounted(now, file)).toBe(true);
+  });
+  it("counts again for a new year, a corrected file or a new campground", () => {
+    const same = fresh({ 10: ["a"], 20: ["c"] });
+    expect(isCounted(same, { ...file, year: 2026 })).toBe(false);
+    expect(isCounted(same, { ...file, changed: "Mon, 01 Jun 2026 00:00:00 GMT" })).toBe(false);
+    expect(isCounted(fresh({ 10: ["a"], 20: ["c"], 30: ["d"] }), file)).toBe(false);
+  });
+  it("counts a campground again that was away for a week", () => {
+    const without = fresh({ 10: ["a"] });
+    expect(isCounted(without, file)).toBe(true);
+    expect(isCounted(keepBookings(without, { fetched_on: "2026-12-15", campgrounds: last.campgrounds }), file)).toBe(false);
+  });
+  it("refuses half a download", () => {
+    expect(() => checkCampsites(last, fresh({ 10: ["a"] }))).toThrow(/Last time there were 2 with 3/);
+    expect(() => checkCampsites(last, fresh({ 10: ["a"], 20: ["c"] }))).not.toThrow();
+  });
+  it("uses the newer of the download and the copy in the repository", () => {
+    const copy = latestCampsites();
+    expect(latestCampsites({ ...last, fetched_on: "2020-01-01" }).fetched_on).toBe(copy.fetched_on);
+    expect(latestCampsites({ ...last, fetched_on: "2999-01-01" }).fetched_on).toBe("2999-01-01");
   });
 });
 

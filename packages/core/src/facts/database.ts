@@ -58,7 +58,7 @@ export type BuildReport = {
 export { openFacts } from "./open.ts";
 
 /** Builds the whole facts database, or throws and leaves nothing usable behind. */
-export function buildFacts(path: string, species: SpeciesSnapshot, nps?: NpsSnapshot, pictures?: PictureSnapshot, boundaries?: BoundarySnapshot): BuildReport {
+export function buildFacts(path: string, species: SpeciesSnapshot, nps?: NpsSnapshot, pictures?: PictureSnapshot, boundaries?: BoundarySnapshot, campsites?: CampsiteSnapshot): BuildReport {
   const db = new DatabaseSync(path);
   try {
     db.exec(readFileSync(PATHS.schema, "utf8"));
@@ -68,7 +68,7 @@ export function buildFacts(path: string, species: SpeciesSnapshot, nps?: NpsSnap
     if (nps) {
       addProfiles(db, nps.parks);
       addCampgrounds(db, nps.campgrounds);
-      addCampsites(db);
+      addCampsites(db, latestCampsites(campsites));
       addAlerts(db, nps.alerts);
       addThingsToDo(db, nps.thingstodo);
       addStampPlaces(db, nps.stamps ?? []);
@@ -101,16 +101,25 @@ function addBoundaries(db: DatabaseSync, { fetched_on, outlines }: BoundarySnaps
   for (const [parkId, outline] of Object.entries(outlines)) insert.run(parkId, JSON.stringify(outline));
 }
 
+/** The last download, or the copy in the repository when that is newer. The copy is where a new computer starts. */
+export function latestCampsites(download?: CampsiteSnapshot): CampsiteSnapshot {
+  const copy = JSON.parse(readFileSync(PATHS.campsites, "utf8")) as CampsiteSnapshot;
+  return download && download.fetched_on >= copy.fetched_on ? download : copy;
+}
+
 /** Each campground is known at Recreation.gov by the number in its reservation address. */
-function addCampsites(db: DatabaseSync): void {
-  const { fetched_on, nights, campgrounds } = JSON.parse(readFileSync(PATHS.campsites, "utf8")) as CampsiteSnapshot;
+function addCampsites(db: DatabaseSync, { fetched_on, nights, campgrounds }: CampsiteSnapshot): void {
   db.prepare("INSERT INTO source VALUES ('recreation-gov', 'Recreation.gov', 'https://ridb.recreation.gov/', ?, ?)").run(fetched_on, `Bookings for ${nights.join(" to ")}. Not which sites are free now.`);
+  const used = new Set<string>();
   const site = db.prepare("INSERT INTO campsite VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recreation-gov')");
   const siteMonth = db.prepare("INSERT INTO campsite_month VALUES (?, ?, ?, ?, ?, ?)");
   const month = db.prepare("INSERT INTO campground_booking VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'recreation-gov')");
   for (const { campground_id, reservation_url } of db.prepare("SELECT campground_id, reservation_url FROM campground").all() as { campground_id: string; reservation_url: string | null }[]) {
-    const campground = campgrounds[facilityOf(reservation_url) ?? ""];
-    if (!campground) continue;
+    const facility = facilityOf(reservation_url) ?? "";
+    const campground = campgrounds[facility];
+    // When NPS gives two campgrounds one address, the sites belong to the first.
+    if (!campground || used.has(facility)) continue;
+    used.add(facility);
     const sites = campground.sites.map(lengthen);
     const lost = strays(sites);
     for (const entry of sites) {

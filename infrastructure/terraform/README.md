@@ -19,6 +19,7 @@ visitor -> CloudFront -> S3                       every page, picture list and n
                       -> S3                       /photos only, with a pass that Lambda signed
 every hour   Lambda    -> NPS -> S3               closures and dangers
 every night  CodeBuild -> NPS -> build -> S3      everything else
+                       -> Recreation.gov          campsites, once a week
 ```
 
 ## The address

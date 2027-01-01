@@ -20,7 +20,39 @@ export type CampsiteCut = {
 /** All of a campground's sites in one month. `gone` is the percentage of nights booked by each of DAYS_AHEAD. `again` and `late` are the percentages of booked nights that were booked again after a cancellation, and whose last booking came in the final week. */
 export type CampgroundMonth = { open: number; taken: number; gone: number[]; again: number; late: number };
 export type CampgroundCut = { name: string; sites: CampsiteCut[]; months: Record<string, CampgroundMonth> };
-export type CampsiteSnapshot = { fetched_on: string; /** The first and last night of the bookings. */ nights: [string, string]; campgrounds: Record<string, CampgroundCut> };
+/** One of Recreation.gov's yearly files, and when it last changed. */
+export type BookingsFile = { year: number; changed: string };
+export type CampsiteSnapshot = {
+  fetched_on: string;
+  /** The first and last night of the bookings. */
+  nights: [string, string];
+  /** The file they came from, how many there were, and the campgrounds they were counted for. */
+  bookings: BookingsFile & { count: number; campgrounds: string[] };
+  campgrounds: Record<string, CampgroundCut>;
+};
+
+/** New site details with the bookings that were counted before, which are only published once a year. */
+export function keepBookings(last: CampsiteSnapshot, { fetched_on, campgrounds }: Pick<CampsiteSnapshot, "fetched_on" | "campgrounds">): CampsiteSnapshot {
+  const counted = new Set(last.bookings.campgrounds);
+  const kept = Object.fromEntries(Object.entries(campgrounds).map(([id, campground]) => {
+    const before = new Map(last.campgrounds[id]?.sites.map((site) => [site.id, site.months]));
+    return [id, { ...campground, months: last.campgrounds[id]?.months ?? {}, sites: campground.sites.map((site) => ({ ...site, months: before.get(site.id) ?? {} })) }];
+  }));
+  // One that is away for a week loses its bookings, so it is counted again when it comes back.
+  return { fetched_on, nights: last.nights, bookings: { ...last.bookings, campgrounds: Object.keys(kept).filter((id) => counted.has(id)).sort() }, campgrounds: kept };
+}
+
+/** Whether this file is the one already counted, for every campground. */
+export function isCounted({ bookings, campgrounds }: CampsiteSnapshot, file: BookingsFile): boolean {
+  return file.year === bookings.year && file.changed === bookings.changed && Object.keys(campgrounds).every((id) => bookings.campgrounds.includes(id));
+}
+
+/** Half a download is worse than last week's. */
+export function checkCampsites(last: CampsiteSnapshot, now: CampsiteSnapshot): void {
+  const size = ({ campgrounds }: CampsiteSnapshot) => [Object.keys(campgrounds).length, Object.values(campgrounds).reduce((sum, { sites }) => sum + sites.length, 0)] as const;
+  const [[camps, sites], [hadCamps, hadSites]] = [size(now), size(last)];
+  if (camps < hadCamps / 2 || sites < hadSites / 2) throw new Error(`Recreation.gov sent ${camps} campgrounds with ${sites} sites. Last time there were ${hadCamps} with ${hadSites}.`);
+}
 
 export const PHOTOS = "https://cdn.recreation.gov/public/";
 
