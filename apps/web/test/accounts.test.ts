@@ -184,9 +184,9 @@ describe("the helper's door", () => {
     const { signIn, helper, asked } = await helperSite();
     await signIn();
     const many = async (n: number) => (await Promise.all(Array.from({ length: n }, () => helper(send(question))))).map(({ status }) => status);
-    expect((await many(32)).filter((status) => status === 200)).toHaveLength(30);
+    expect((await many(12)).filter((status) => status === 200)).toHaveLength(10);
     expect((await many(1))).toEqual([429]);
-    expect(asked).toHaveBeenCalledTimes(30);
+    expect(asked).toHaveBeenCalledTimes(10);
     const { fileHome } = await import("@/lib/server/at-home");
     let time = Date.parse("2027-01-01T23:00:00Z");
     const home = fileHome(":memory:", () => {}, () => time);

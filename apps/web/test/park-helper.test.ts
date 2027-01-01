@@ -45,7 +45,7 @@ describe("the helper", () => {
     // What Claude said comes back to it unchanged, its thinking too, and the results follow in one message.
     expect(sent[1]!.messages[1]).toEqual({ role: "assistant", content: search().content });
     expect(sent[1]!.messages[2]!.content).toEqual([{ type: "tool_result", tool_use_id: "t1", content: expect.stringContaining(first.site_id), cache_control: { type: "ephemeral" } }]);
-    expect(sent[1]!.messages[2]!.content[0]!.content).not.toMatch(/https?:/);
+    expect(sent[1]!.messages[2]!.content[0]!.content).not.toMatch(/https?:|nights_|usually_booked/);
   });
   it("sends the question, the date and public facts, and nothing else", async () => {
     const { client, sent } = claude(says({}));
@@ -115,6 +115,8 @@ describe("the helper", () => {
     for (const fine of ["Zion has sites with full hookups.", "We cannot see where your family camped last year.", "Many Glacier is closed in January.", "Is open from May, and has shady sites.", "Estas parcelas tienen sombra."]) expect(onlySafe(fine, "")).toBe(fine);
     expect(onlySafe("B010 is in the shade.", "Which one? B010")).toBe("B010 is in the shade.");
     expect(onlySafe("They fit your 24 foot trailer.", "We have a 24 ft trailer")).toBe("They fit your 24 foot trailer.");
+    const long = "These sites lie under tall trees and close to the lake. ";
+    expect(onlySafe(long.repeat(9), "")).toBe(long.repeat(5).trim());
     expect(onlySafe("Look at https://example.com for more. Bring a <b>tent</b>.", "")).toBe("");
   });
 });

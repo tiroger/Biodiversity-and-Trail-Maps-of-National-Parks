@@ -103,18 +103,19 @@ async function main() {
     for (let next = waiting.shift(); next && spent() < MOST_TO_SPEND; next = waiting.shift()) {
       const { question, n } = next;
       let use: HelperUse | undefined;
+      let said = "";
       let answer: HelperAnswer | null = null;
       let failed = "";
       try {
-        answer = await askParkHelper({ question: question.ask, park: question.park ?? null, month: question.month ?? null, before: question.before ?? [] }, { client, model, facts, onUse: (used) => { use = used; } });
+        answer = await askParkHelper({ question: question.ask, park: question.park ?? null, month: question.month ?? null, before: question.before ?? [] }, { client, model, facts, onUse: (used, all) => { use = used; said = all; } });
       } catch (error) { failed = error instanceof Error ? `${error.name}: ${error.message}` : String(error); }
       const wrong = failed ? [failed] : problems(question, answer, use!);
       done.push({ n, good: !wrong.length, ms: use!.ms, cost: costOf(use!) });
       console.log([
-        `\n${n}. ${question.ask}`, `   ${answer?.say || "-"}`,
+        `\n${n}. ${question.ask}`, `   ${answer?.say || "-"}`, ...(said && said !== answer?.say ? [`   CUT FROM: ${said}`] : []),
         `   ${[...(answer?.species.map(titleOf) ?? []), ...(answer?.parks.map(({ name }) => name) ?? []), ...(answer?.things.map(({ title }) => title) ?? [])].join(", ") || "nothing to show"}`,
         `   ${answer?.picks.map(({ camp, site }) => `${nameOf(camp).name.replace(/ Campground$/, "")}${site ? ` ${site.name}` : ""} (${nameOf(camp).park_id})`).join(", ") || "no picks"}. Month ${answer?.month ?? "-"}. ${answer?.needs.join(", ") ?? ""}`,
-        `   ${wrong.length ? `WRONG: ${[...new Set(wrong)].join("; ")}` : "Right"}. ${(use!.ms / 1000).toFixed(1)} s, ${use!.calls} calls, ${(costOf(use!) * 100).toFixed(3)} cents. ${use!.tools.join(", ")}`,
+        `   ${wrong.length ? `WRONG: ${[...new Set(wrong)].join("; ")}` : "Right"}. ${(use!.ms / 1000).toFixed(1)} s, ${use!.calls} calls, ${(costOf(use!) * 100).toFixed(3)} cents. ${use!.input} read, ${use!.written} kept, ${use!.cached} again, ${use!.output} written. ${use!.tools.join(", ")}`,
       ].join("\n"));
       // Without permission no other question will work either.
       if (/PermissionDenied|Authentication|NotFound|credential/i.test(failed)) waiting.length = 0;

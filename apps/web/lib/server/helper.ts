@@ -8,8 +8,8 @@ import type { Readable } from "node:stream";
 
 import type { HelperAnswer, Question } from "../helper-answer";
 
-/** Questions one family can ask in a day. It keeps the cost to cents, also if someone else got hold of a signed-in device. */
-export const MOST_IN_A_DAY = 30;
+/** Questions one family can ask in a day. It keeps the cost to a few dollars a month at most, also if someone else got hold of a signed-in device. */
+export const MOST_IN_A_DAY = 10;
 
 /** The helper is there only where a model is set: on AWS by Terraform, at home by hand. */
 export const helperIsOn = () => Boolean(process.env.HELPER_MODEL);

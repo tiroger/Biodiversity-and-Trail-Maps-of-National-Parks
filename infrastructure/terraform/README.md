@@ -54,7 +54,7 @@ npm run photos:send         # says how many and how large, and sends them after 
 
 ## The park helper
 
-Only a signed-in device can ask, and each family 30 times a day. The server may call one model and no other, in the United States. It reads the park facts from one file that the nightly build leaves in the work bucket.
+Only a signed-in device can ask, and each family 10 times a day. The server may call one model and no other, in the United States. It reads the park facts from one file that the nightly build leaves in the work bucket.
 
 - Using Claude for the first time accepts Anthropic's terms for the whole AWS account. A person has to do that, signed in with more rights than the server has: `AWS_PROFILE=... npm run helper:check -w web`. It asks twenty real questions, checks the answers, prints what they cost, and stops at $1.
 - At home the helper is off. `HELPER_MODEL=us.anthropic.claude-sonnet-5-6` in the environment switches it on, and it then uses the AWS account this computer is signed in to.
