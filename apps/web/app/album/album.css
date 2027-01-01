@@ -32,9 +32,11 @@
 .label { position: absolute; top: calc(100% + .7rem); left: 50%; translate: -50% 0; padding: .15rem .5rem; background: var(--ground); font: 700 1rem/1.25 var(--sign); white-space: nowrap; opacity: 0; pointer-events: none; }
 .stack:is(.lit, :focus-visible) .label { opacity: 1; }
 
-.strip { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(12rem, 1fr); height: clamp(11rem, 25svh, 17rem); overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.strip { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(12rem, 1fr); grid-template-rows: minmax(0, 1fr); height: clamp(11rem, 25svh, 17rem); overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
 .strip button { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; overflow: clip; }
-.strip img { width: 100%; height: 100%; object-fit: cover; }
+/* A tall photo must not make its tile taller than the row: the words at the bottom would be cut off. */
+.strip li { min-height: 0; }
+.strip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .strip button:focus-visible { outline-offset: -5px; }
 .strip .words { position: absolute; inset: auto 0 0; display: grid; padding: 4rem 1rem .85rem; background: linear-gradient(transparent, var(--shade, rgb(0 0 0 / .75)) 4.75rem); font-size: .9375rem; line-height: 1.35; }
 .strip strong { font: 800 clamp(1.25rem, 1.7vw, 1.75rem)/1.02 var(--sign); font-stretch: 88%; letter-spacing: -.02em; margin-bottom: .15rem; }
