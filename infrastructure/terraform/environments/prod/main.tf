@@ -20,8 +20,20 @@ module "website" {
   domain_name        = var.domain_name
   certificate_arn    = data.aws_acm_certificate.site.arn
   server_file        = "${path.root}/../../../../apps/web/.aws/functions/server.js"
-  server_settings    = module.family_accounts.environment_variables
   journal_policy_arn = module.family_accounts.journal_policy_arn
+  photos             = module.family_photos.delivery
+
+  server_settings = merge(module.family_accounts.environment_variables, module.family_photos.environment_variables, {
+    SITE_ADDRESS = "https://${var.domain_name}"
+  })
+}
+
+module "family_photos" {
+  source = "../../modules/family-photos"
+
+  environment      = "prod"
+  distribution_arn = module.website.distribution.arn
+  server_role      = module.website.server_role
 }
 
 module "updates" {
@@ -33,6 +45,10 @@ module "updates" {
   alert_email  = var.sender_email
   pages_bucket = module.website.pages_bucket
   distribution = module.website.distribution
+
+  nps_api_key  = var.nps_api_key
+  mapbox_token = var.mapbox_token
+  keys_version = var.keys_version
 }
 
 module "publishing" {

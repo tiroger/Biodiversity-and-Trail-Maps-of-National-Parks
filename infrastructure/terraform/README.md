@@ -5,6 +5,7 @@ Online since December 31, 2026.
 ```text
 bootstrap/                 The private bucket for Terraform's state, and the certificate. Applied once, by hand
 modules/family-accounts/   Cognito sign-in, the DynamoDB journal, and SES for the codes
+modules/family-photos/     A private S3 bucket for the album, and the key for passes to it
 modules/website/           S3 and CloudFront for the pages, Lambda and API Gateway for /api
 modules/updates/           Hourly notices, the nightly build, and an email when one fails
 modules/publishing/        Lets GitHub publish the site after a merge, and nothing else
@@ -15,6 +16,7 @@ environments/prod/         Puts the modules together, with a spending alert
 visitor -> CloudFront -> S3                       every page, picture list and notice
                       -> API Gateway -> Lambda    /api only: sign-in and the journal
                                         -> Cognito, DynamoDB
+                      -> S3                       /photos only, with a pass that Lambda signed
 every hour   Lambda    -> NPS -> S3               closures and dangers
 every night  CodeBuild -> NPS -> build -> S3      everything else
 ```
@@ -35,6 +37,19 @@ terraform fmt -recursive -check
 (cd environments/prod && terraform init -backend=false && terraform validate)
 ```
 
+## The family's photos
+
+A signed-in device gets a pass from the server: three cookies that open one family's folder for 12 hours. CloudFront checks them on every picture, so the bucket stays private and the server never handles a picture. Signing out takes the pass back. A pass from a lost phone stops working by itself.
+
+```bash
+npm run photos              # finds new park photos on the Mac
+npm run photos:send         # says how many and how large, and sends them after a yes
+```
+
+- The bucket holds copies without place, date or camera details. The list, with each photo's park and time, is in the journal's table.
+- The server may delete a photo that someone leaves out. It cannot open one or add one.
+- A photo that is left out on the live site stays in the home site's album, because those are separate copies. It is never sent again.
+
 ## The first time
 
 Sign in to AWS and choose the account with `AWS_PROFILE` first. `aws sts get-caller-identity` shows which one it is.
@@ -53,7 +68,16 @@ Nothing has to be run to keep the facts up to date.
 ## Changes
 
 - **To the site:** open a pull request. GitHub tests it, and merging it to `master` tests it again and puts it online. When something fails, the last good version stays.
-- **To the AWS setup or its keys:** `npm run deploy`, from a computer. This repository is public, so its action logs are too, and Terraform's output shows the adults' email addresses. Terraform also needs far more access than publishing does.
+- **To the AWS setup or its keys:** `npm run deploy -- --plan` shows what would change, and `npm run deploy` does it, from a computer. This repository is public, so its action logs are too, and Terraform's output shows the adults' email addresses. Terraform also needs far more access than publishing does.
+
+## Taking it all down, and building it again
+
+Everything on AWS is made by Terraform. Outside it are only the two DNS records at Wix, the links in AWS's confirmation emails, the cost tag, and GitHub's `live` environment.
+
+1. **Save the journal.** On the live site's badges page, choose "Keep a copy" for each family. Nothing else is lost for good: the photos are copies, and accounts are made again from `terraform.tfvars`.
+2. The user pool and the journal table refuse to be deleted. In `modules/family-accounts/main.tf`, set `deletion_protection` to `"INACTIVE"`, `deletion_protection_enabled` to `false` and both `prevent_destroy` to `false`, and run `npm run deploy`.
+3. In `environments/prod`, run `terraform destroy`. It asks for the two keys: anything will do. Leave `bootstrap/` alone, so the state and the certificate stay.
+4. To build it again, undo step 2 and run `npm run deploy`. CloudFront gets a new address, so change that CNAME record. Give GitHub the new role as in step 7 above, load the copy of the journal, and run `npm run photos:send`.
 
 ## What keeps publishing safe
 
@@ -75,4 +99,4 @@ AWS's documentation does not settle these, and nobody has signed in to the live 
 
 For one family this should be under $1 a month: CloudFront's free 1 TB a month, 10,000 free Cognito users, 100 free CodeBuild minutes a month, and a few cents for storage and requests. An email goes out at half of `monthly_budget_usd`, which is $5. API Gateway takes at most 10 requests a second, which limits what a stranger's script can cost.
 
-The user pool and the journal table refuse to be deleted. Everything else can be made again.
+A thousand photos take about 1.4 GB, which is a few cents a month.

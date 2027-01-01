@@ -34,6 +34,7 @@ variables {
   server_file        = "index.js"
   server_settings    = { FAMILY_TABLE = "family" }
   journal_policy_arn = "arn:aws:iam::111122223333:policy/journal"
+  photos             = { bucket_domain = "photos.s3.us-east-1.amazonaws.com", key_group = "group" }
 }
 
 run "website" {
@@ -44,6 +45,18 @@ run "website" {
   assert {
     condition     = data.aws_cloudfront_cache_policy.never.name == "Managed-CachingDisabled" && aws_cloudfront_distribution.site.ordered_cache_behavior[0].path_pattern == "/api/*"
     error_message = "A family's answers must never be cached."
+  }
+  assert {
+    condition = one([
+      for rule in aws_cloudfront_distribution.site.ordered_cache_behavior : rule.trusted_key_groups == tolist(["group"]) && rule.target_origin_id == "photos" if rule.path_pattern == "/photos/*"
+    ])
+    error_message = "A family's photo needs a signed pass."
+  }
+  assert {
+    condition = alltrue([
+      for rule in concat(aws_cloudfront_distribution.site.default_cache_behavior, aws_cloudfront_distribution.site.ordered_cache_behavior) : rule.target_origin_id != "photos" || length(rule.trusted_key_groups) == 1
+    ])
+    error_message = "There must be no way to the photos without a pass."
   }
   assert {
     condition     = [for origin in aws_cloudfront_distribution.site.origin : origin.domain_name if origin.origin_id == "server"] == ["abc.execute-api.us-east-1.amazonaws.com"]

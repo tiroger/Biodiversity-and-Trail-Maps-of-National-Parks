@@ -1,10 +1,10 @@
 import "server-only";
 
-import { PhotoId, SHARED_TYPES, SharedRecord } from "@parks/core/records";
+import { PhotoId, PICTURE_SIZES, SHARED_TYPES, SharedRecord } from "@parks/core/records";
 import type { Change } from "@parks/core/sync";
 import { z } from "zod";
 
-import { familyHome, PICTURE_SIZES } from "./family";
+import { familyHome } from "./family";
 import { Visit } from "./visit";
 
 const email = z.email().max(200).transform((address) => address.toLowerCase());
@@ -55,6 +55,7 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
     if (!asked) return visit.answer({ error: "request" }, 400);
     if (visit.renewTicket) await visit.home.signOut(visit.renewTicket, asked.everywhere);
     visit.dropTickets();
+    visit.dropPhotoPass();
     visit.forgetPictures();
     return visit.answer({ account: "out" });
   },
@@ -85,10 +86,14 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
     return visit.answer({ account: "in", refused });
   },
 
-  /** The family's photos on this site. `photos` is null where none are kept. */
+  /** The family's photos on this site. `photos` is null where none are kept. `folder` is where the pictures are, if not in this server. */
   async "GET /api/album"(visit) {
     const adult = await visit.signedIn();
-    return visit.answer(adult ? { account: "in", photos: await visit.home.album(adult.familyId)?.list() ?? null } : { account: "out" });
+    if (!adult) return visit.answer({ account: "out" });
+    const album = visit.home.album(adult.familyId);
+    const [photos, pass] = await Promise.all([album?.list(), album?.pass?.()]);
+    if (pass) visit.keepPhotoPass(pass);
+    return visit.answer({ account: "in", photos: photos ?? null, folder: pass?.folder });
   },
 
   async "POST /api/album"(visit) {

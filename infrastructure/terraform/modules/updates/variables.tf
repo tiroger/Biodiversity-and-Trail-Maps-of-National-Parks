@@ -27,3 +27,22 @@ variable "distribution" {
   description = "The CloudFront distribution that serves them."
   type        = object({ id = string, arn = string })
 }
+
+variable "nps_api_key" {
+  description = "Key for the National Park Service's data."
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "mapbox_token" {
+  description = "Public Mapbox token that only works on the live site."
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "keys_version" {
+  description = "Any number that changes when a key does."
+  type        = object({ nps_api_key = number, mapbox_token = number })
+}

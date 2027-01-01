@@ -27,3 +27,8 @@ variable "journal_policy_arn" {
   description = "Lets the family's server read and write journals."
   type        = string
 }
+
+variable "photos" {
+  description = "Where the family's photos are, and the keys that sign a pass to them."
+  type        = object({ bucket_domain = string, key_group = string })
+}

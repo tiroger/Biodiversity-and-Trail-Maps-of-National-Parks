@@ -14,6 +14,7 @@
     "deploy": "node apps/web/scripts/deploy.ts",
     "start:home": "npm run start:home -w web",
     "photos": "tools/photo-helper/run.sh",
+    "photos:send": "node apps/web/scripts/send-photos.ts",
     "photos:check": "node tools/photo-helper/check.mjs",
     "build": "npm run build:facts && npm run build -w web",
     "sync:nps": "npm run sync:nps -w @parks/core",

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { LoosePhoto } from "@parks/core/album";
 import type { JournalRecord } from "@parks/core/journal";
+import type { PictureSize } from "@parks/core/records";
 import type { Change } from "@parks/core/sync";
 
 /** A signed-in adult. Children have profiles in the journal and never sign in. */
@@ -16,9 +17,10 @@ export type Album = {
   picture(id: string, size: PictureSize): Promise<Uint8Array<ArrayBuffer> | null>;
   /** Deletes the copies, and remembers not to take them again. */
   leaveOut(ids: string[]): Promise<void>;
+  /** Where the pictures are not given by this server but by CloudFront: their folder, and the cookies that open it. */
+  pass?(): Promise<PhotoPass>;
 };
-export const PICTURE_SIZES = ["tiny", "small", "large"] as const;
-export type PictureSize = (typeof PICTURE_SIZES)[number];
+export type PhotoPass = { folder: string; cookies: Record<string, string>; seconds: number };
 
 /** Where the family's accounts and journal are kept: AWS, or a file on the computer at home. */
 export type FamilyHome = {
@@ -44,9 +46,12 @@ let home: Promise<FamilyHome> | undefined;
 
 /** Null when this site has no family accounts, and journals stay in the browser. */
 export async function familyHome(): Promise<FamilyHome | null> {
-  const { FAMILY_TABLE, FAMILY_USER_POOL, FAMILY_CLIENT, FAMILY_FILE } = process.env;
+  const { FAMILY_TABLE, FAMILY_USER_POOL, FAMILY_CLIENT, FAMILY_FILE, PHOTOS_BUCKET, PHOTOS_KEY_ID, PHOTOS_KEY_NAME, SITE_ADDRESS } = process.env;
   if (FAMILY_TABLE && FAMILY_USER_POOL && FAMILY_CLIENT) {
-    home ??= import("./aws").then(({ awsHome }) => awsHome({ table: FAMILY_TABLE, userPool: FAMILY_USER_POOL, client: FAMILY_CLIENT }));
+    home ??= import("./aws").then(({ awsHome }) => awsHome({
+      table: FAMILY_TABLE, userPool: FAMILY_USER_POOL, client: FAMILY_CLIENT,
+      photos: PHOTOS_BUCKET && PHOTOS_KEY_ID && PHOTOS_KEY_NAME && SITE_ADDRESS ? { bucket: PHOTOS_BUCKET, keyId: PHOTOS_KEY_ID, keyName: PHOTOS_KEY_NAME, address: SITE_ADDRESS } : undefined,
+    }));
   } else if (FAMILY_FILE) {
     home ??= import("./at-home").then(({ fileHome }) => fileHome(FAMILY_FILE));
   } else {

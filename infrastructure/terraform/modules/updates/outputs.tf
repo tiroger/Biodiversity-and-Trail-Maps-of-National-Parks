@@ -17,8 +17,3 @@ output "notices_function_arn" {
   description = "The hourly check."
   value       = aws_lambda_function.notices.arn
 }
-
-output "settings_path" {
-  description = "Where npm run deploy puts the NPS key and the Mapbox token."
-  value       = local.settings_path
-}

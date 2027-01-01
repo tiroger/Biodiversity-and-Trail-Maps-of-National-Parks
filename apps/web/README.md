@@ -71,7 +71,7 @@ macOS asks for permission the first time, and again after a change to `tools/pho
 - Copies are in `data/family/album/`, which git ignores. Only the helper writes `photos.json`, and only the site writes `left-out.json`. A photo that was left out is deleted there and never copied again. The library is never changed.
 - A photo that is later deleted from the library stays in the album. Take it out on the site.
 - Before anyone signs in, the page shows an example with made-up visits and public park photos (`lib/example.ts`).
-- `GET /api/picture` gives a picture only to the signed-in family. On AWS there is no place for photos yet, and the page says so.
+- `GET /api/picture` gives a picture only to the signed-in family. On AWS, CloudFront gives them, with a pass from the server: see `infrastructure/terraform/README.md`. `npm run photos:send` puts the copies there.
 
 ## Good to know
 
