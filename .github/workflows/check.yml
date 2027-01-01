@@ -24,7 +24,17 @@ jobs:
           package-manager-cache: false
       # Packages may not run programs of their own while they are installed.
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm audit signatures
+      # Now and then npm's server leaves out the key a signature is checked with. Only that is tried again.
+      # A wrong or missing signature stops here at once, and so does a key that stays away.
+      - name: Check that every package is signed
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if result=$(npm audit signatures 2>&1); then echo "$result"; exit 0; fi
+            echo "$result"
+            grep -q 'npm error code EMISSINGSIGNATUREKEY' <<< "$result" || exit 1
+            if [ "$attempt" -lt 5 ]; then echo "npm left out a key. Trying again."; sleep $((attempt * 15)); fi
+          done
+          exit 1
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
