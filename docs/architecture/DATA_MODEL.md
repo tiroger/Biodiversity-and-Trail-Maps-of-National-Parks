@@ -42,6 +42,7 @@ Family records point to park facts by ID: `park_id`, `trail_id`, `campground_id`
 - `src/family/journal.ts` holds the rules. It also runs in the browser, so it imports only types.
 - `src/family/sync.ts` holds the rules for sharing one journal between devices. Browsers get members, visits, photos, sightings and wishes (`SharedRecord`), and never the home position, a login ID or a draft.
 - `src/family/album.ts` turns new photos into visits to look through. A `photo` record says which visit a photo is on and when it was taken, by the clock of that place. It never says where: the park is enough. The pictures themselves are not in the journal.
+- **Where the family has been** is worked out from the visits and the days of the photos, by `stopsOf` in `family/album.ts`, and never stored. Photos count for everyone until a visit says who was there. Leaving the photos out takes the park off again.
 - `photo_copy` lists the copies that are on AWS, and `left_out_photo` the ones nobody wants there. Neither goes to browsers with the journal.
 - **What Claude may later say about a photo is a proposal, like a trip is.** Save it as an `ai_draft` of a new kind that names the photo's ID, and turn it into a `caption` or a `sighting` only when an adult accepts it. The ID stays the same wherever the copies are kept, so nothing has to be moved for this.
 - **Badges are worked out from sightings, not stored by the page.** Undoing a mistaken sighting undoes its badge. `badge_award` records are for the site, to keep the date an award was first shown.

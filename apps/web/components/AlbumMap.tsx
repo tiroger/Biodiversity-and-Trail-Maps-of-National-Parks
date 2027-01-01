@@ -1,19 +1,20 @@
 "use client";
 
-import type { JournalRecord } from "@parks/core/journal";
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
 import { type AlbumPhoto, picture, pictureAhead } from "@/lib/album";
 import { count, monthName } from "@/lib/format";
 import { calm } from "@/lib/grow";
-import { journal } from "@/lib/journal";
+import { journal, useJournal } from "@/lib/journal";
 import { FRAME, settle, type Spot } from "@/lib/settle";
+import { trail, wayOf } from "@/lib/trail";
 import { Arrivals } from "./Arrivals";
 import type { AlbumPark, Chapter, Way } from "./FamilyAlbum";
 import { shade } from "./Tone";
+import { Trail } from "./Trail";
 
 type Props = {
-  parks: AlbumPark[]; land: string; insets: { id: string; name: string; x: number; y: number; box: number; path: string }[]; chapters: Chapter[]; records: JournalRecord[];
+  parks: AlbumPark[]; land: string; insets: { id: string; name: string; x: number; y: number; box: number; path: string }[]; chapters: Chapter[];
   account: "unknown" | "off" | "out" | "in"; status: "waiting" | "ready" | "none" | "unreachable"; way: Way; added: string | null; onShow: (key: string, place: Way["place"]) => void;
 };
 type Stack = { park: AlbumPark; chapters: Chapter[]; /** The one it opens: a new one first, then the last visit. */ first: Chapter; photos: AlbumPhoto[] };
@@ -22,21 +23,11 @@ type Stack = { park: AlbumPark; chapters: Chapter[]; /** The one it opens: a new
 const isNarrow = () => matchMedia("(max-width: 64rem)").matches;
 const middle = ({ x, y, w, h }: Spot) => [x + w / 2, y + h / 2] as const;
 
-/** A line from visit to visit, bending a little so it never looks like a road. */
-function journey(points: (readonly [number, number])[]): string {
-  return points.map(([x, y], i) => {
-    if (!i) return `M${x} ${y}`;
-    const [fromX, fromY] = points[i - 1]!;
-    const bend = x >= fromX ? -.16 : .16;
-    return `Q${(fromX + x) / 2 - (y - fromY) * -bend} ${(fromY + y) / 2 + (x - fromX) * bend} ${x} ${y}`;
-  }).join("");
-}
-
 /** The photos land in the order of the visits, but only the first time the map is shown. */
 const landed = new Set<boolean>();
 
 /** Every park the family has photos of, as a small pile of prints on the map. */
-export function AlbumMap({ parks, land, insets, chapters, records, account, status, way, added, onShow }: Props) {
+export function AlbumMap({ parks, land, insets, chapters, account, status, way, added, onShow }: Props) {
   /** On a phone the map comes closer once somebody swipes through the photos, and is still there after a visit. */
   const [close, setClose] = useState(() => way.key !== null && isNarrow());
   const [lit, setLit] = useState(close ? way.key : null);
@@ -46,6 +37,7 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
   const strip = useRef<HTMLOListElement>(null);
   useEffect(() => { if (chapters.length) landed.add(example); }, [chapters.length, example]);
 
+  const { trail: family } = useJournal();
   const { stacks, wide, narrow, lines } = useMemo(() => {
     const all = [...Map.groupBy(chapters, (chapter) => chapter.park.id).values()].map((own): Stack => {
       const [first] = own as [Chapter];
@@ -55,13 +47,17 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
     const side = (most: number, share: number) => Math.min(most, Math.sqrt((FRAME.width * FRAME.height * share) / Math.max(1, all.length)));
     const lay = (size: number) => new Map(settle(all.map(({ park }) => park), Math.round(size), 12).map((spot, i) => [all[i]!.park.id, spot]));
     const [wide, narrow] = [lay(side(78, .25)), lay(side(130, .3))];
-    const order = chapters.filter((chapter) => !chapter.waiting).toReversed().map((chapter) => chapter.park.id).filter((id, i, ids) => id !== ids[i - 1]);
-    return { stacks: all, wide, narrow, lines: [wide, narrow].map((spots) => journey(order.map((id) => middle(spots.get(id)!)))) };
-  }, [chapters]);
-  const been = useMemo(() => new Set(records.flatMap((record) => (record.type === "visit" ? [record.park_id] : []))), [records]);
+    // Every visit is on the way, also one without photos.
+    const own = new Map(parks.map((park) => [park.id, park]));
+    const order = wayOf(example ? chapters.toReversed().map((chapter) => ({ park_id: chapter.park.id })) : family).filter((id) => own.has(id));
+    const place = (spots: Map<string, Spot>, id: string) => { const spot = spots.get(id); const { x, y } = own.get(id)!; return spot ? middle(spot) : [x, y] as const; };
+    return { stacks: all, wide, narrow, lines: order.length > 1 && all.length ? [wide, narrow].map((spots) => trail(order.map((id) => place(spots, id)))) : [] };
+  }, [chapters, parks, family, example]);
+  const been = useMemo(() => new Set(family.map((stop) => stop.park_id)), [family]);
 
   const visits = chapters.filter((chapter) => !chapter.waiting);
   const waiting = chapters.filter((chapter) => chapter.waiting);
+  const inOrder = chapters.toSorted((a, b) => (a.start_on < b.start_on ? -1 : a.start_on > b.start_on ? 1 : 0));
   // The large photo of the one pointed at, or in the middle on a phone, is likely to be next.
   const likely = chapters.find((chapter) => chapter.key === lit) ?? chapters[0];
   useEffect(() => { if (!likely) return; const soon = setTimeout(() => pictureAhead(likely.cover), 120); return () => clearTimeout(soon); }, [likely]);
@@ -100,11 +96,11 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
 
   const words = example ? (
     <>
-      <p className="lead">{account === "out" ? "Your own photos, on the map of where you took them. Only your family can see them." : "This copy of the site keeps no family photos yet."}</p>
+      <p className="lead">{account === "out" ? "Your own photos, on the map. Only your family can see them." : "No photos here yet."}</p>
       {account === "out" && <button type="button" className="sun" onClick={() => journal.showAccount(true)}>Sign in to open yours</button>}
-      <p className="soft note">This one is an example. Its visits are made up, with public photos of each park.</p>
+      <p className="soft note">These visits are an example.</p>
     </>
-  ) : (status === "none" && !chapters.length) ? <p className="lead">This copy of the site keeps no family photos yet.</p>
+  ) : (status === "none" && !chapters.length) ? <p className="lead">No photos here yet.</p>
     : status === "unreachable" && !chapters.length ? <p className="lead">The album could not be reached. Check your internet and try again.</p>
       : status !== "waiting" ? (
         <>
@@ -113,10 +109,9 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
             <p className={visits.length ? "soft" : "lead"}>{count(waiting.length, "visit")} {waiting.length === 1 ? "is" : "are"} waiting for you to look through.</p>
             <button type="button" className="sun" onClick={() => onShow(waiting[0]!.key, isNarrow() ? "strip" : "map")}>{visits.length ? "See the new photos" : "Start the album"}</button>
           </>}
-          {!chapters.length && <p className="lead">No photos from a park yet. They come from the Mac that runs this site.</p>}
-          {visits.length > 1 && <p className="soft note">The line follows your visits, from the first to the last.</p>}
+          {!chapters.length && <p className="lead">No photos here yet.</p>}
         </>
-      ) : null;
+      ) : <p className="lead fetching">Fetching your album.</p>;
 
   return (
     <div className={`album over-wide ${chapters.length && !example ? "with-photos" : ""} ${fresh ? "landing" : ""}`}>
@@ -134,13 +129,12 @@ export function AlbumMap({ parks, land, insets, chapters, records, account, stat
                 {insets.map((inset) => <g key={inset.id}><rect x={inset.x} y={inset.y} width={inset.box} height={inset.box} /><path d={inset.path} /></g>)}
               </g>
               <g className="others">{parks.map(({ id, x, y }) => !wide.has(id) && <rect key={id} className={been.has(id) ? "been" : undefined} x={x - 4.5} y={y - 4.5} width={9} height={9} />)}</g>
-              {lines.map((line, i) => <path key={i} className={`journey ${i ? "for-narrow" : "for-wide"}`} d={line} pathLength={1} />)}
+              {lines.map((line, i) => <Trail key={`${i} ${line}`} path={line} className={i ? "for-narrow" : "for-wide"} />)}
             </svg>
             {stacks.map(({ park, first, photos, chapters: own }) => {
               const [a, b] = [wide.get(park.id)!, narrow.get(park.id)!];
-              // From 0 for the first visit to 1 for the last. Photos that still wait come right after.
-              const oldest = own.findLast((chapter) => !chapter.waiting);
-              const turn = !oldest ? (visits.length ? 1.05 : waiting.indexOf(first) / waiting.length) : visits.length > 1 ? 1 - visits.indexOf(oldest) / (visits.length - 1) : 0;
+              // From 0 for the first visit to 1 for the last.
+              const turn = inOrder.length > 1 ? inOrder.findIndex((chapter) => own.includes(chapter)) / (inOrder.length - 1) : 0;
               const named = way.place === "map" && own.some((chapter) => chapter.key === way.key);
               return (
                 <button key={park.id} type="button" className={`stack ${first.waiting ? "waiting" : ""} ${pointed?.park === park ? "lit" : ""} ${own.some((chapter) => chapter.key === added) ? "added" : ""}`}

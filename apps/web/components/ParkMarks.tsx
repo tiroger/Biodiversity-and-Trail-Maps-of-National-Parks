@@ -4,21 +4,23 @@ import { photosOf } from "@parks/core/album";
 import Link from "next/link";
 import { useState } from "react";
 
-import { count, dayName, today } from "@/lib/format";
+import { count, dayName, daysName, today } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
 import { Fold } from "./Fold";
 
 /** Been there, and want to go. */
 export function ParkMarks({ parkId }: { parkId: string }) {
-  const { person, visits, sightings, marks, records } = useJournal();
+  const { person, visits, sightings, marks, records, stops } = useJournal();
   const [asking, setAsking] = useState(false);
   const [on, setOn] = useState("");
   const here = visits.filter((visit) => visit.park_id === parkId).sort((a, b) => (a.start_on < b.start_on ? 1 : -1));
+  /** Visits that only the photos know of. */
+  const seen = stops.filter((stop) => stop.park_id === parkId && !stop.visit).toReversed();
   const wanted = marks.want.has(parkId);
   return (
     <div className="marks">
       <div className="actions">
-        <button type="button" className="sun" aria-expanded={asking} onClick={() => { setOn(today()); setAsking(!asking); }}>{here.length ? "Add another visit" : "I have been here"}</button>
+        <button type="button" className="sun" aria-expanded={asking} onClick={() => { setOn(today()); setAsking(!asking); }}>{here.length || seen.length ? "Add another visit" : "I have been here"}</button>
         <button type="button" className="outline" aria-pressed={wanted} onClick={() => journal.wish(parkId)}>{wanted ? "On my wishlist" : "I want to go"}</button>
       </div>
       <Fold open={asking}>
@@ -27,8 +29,9 @@ export function ParkMarks({ parkId }: { parkId: string }) {
           <button className="quiet" type="submit">Save visit</button>
         </form>
       </Fold>
-      {here.length > 0 && (
+      {here.length + seen.length > 0 && (
         <ul className="visits">
+          {seen.map((stop) => <li key={stop.key} className="unfold"><span>You were here on {daysName(stop.start_on, stop.end_on)}</span><Link href={`/album?visit=new-${stop.key}`}>See the photos</Link></li>)}
           {here.map((visit) => {
             const finds = sightings.filter((sighting) => sighting.visit_id === visit.id).length;
             const photos = photosOf(records, visit.id).length;

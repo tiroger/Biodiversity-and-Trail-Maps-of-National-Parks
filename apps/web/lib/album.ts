@@ -4,7 +4,7 @@ import type { LoosePhoto } from "@parks/core/album";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { ask } from "./account";
-import { useJournal } from "./journal";
+import { journal, useJournal } from "./journal";
 
 /** The copies of the family's photos this site has. `null` until they are fetched, or where none are kept. */
 type State = { photos: LoosePhoto[] | null; status: "waiting" | "ready" | "none" | "unreachable" };
@@ -21,11 +21,17 @@ let folder = "";
 
 async function fetchPhotos() {
   const { body } = await ask<{ account?: string; photos?: LoosePhoto[] | null; folder?: string }>("album", "GET");
-  if (body?.account !== "in") return state.photos ? undefined : set({ photos: null, status: body ? "waiting" : "unreachable" });
+  if (body?.account !== "in") {
+    if (!state.photos) set({ photos: null, status: "unreachable" });
+    // Signed out somewhere else. The journal finds out the same way, and shows the way in.
+    if (body?.account === "out") void journal.sync();
+    return;
+  }
   folder = body.folder ?? "";
   // The same list again would only make the page work for nothing.
   if (body.photos && state.photos && JSON.stringify(body.photos) === JSON.stringify(state.photos)) return;
   set({ photos: body.photos ?? null, status: body.photos ? "ready" : "none" });
+  journal.tookPhotos(body.photos ?? []);
 }
 
 /** Deletes the site's copies of these photos. The library they came from still has them. */
@@ -33,6 +39,7 @@ export async function leaveOut(ids: string[]): Promise<boolean> {
   if (!ids.length) return true;
   const gone = new Set(ids);
   set({ ...state, photos: state.photos?.filter((photo) => !gone.has(photo.id)) ?? null });
+  journal.tookPhotos(state.photos ?? []);
   const { body } = await ask<{ account?: string }>("album", "POST", { leave_out: ids });
   if (body?.account === "in") return true;
   void fetchPhotos();
@@ -58,7 +65,10 @@ export function pictureAhead(next: LoosePhoto) {
 }
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-export function useAlbum(): State {
+export const useAlbum = (): State => useSyncExternalStore(subscribe, () => state, () => NOTHING);
+
+/** Fetches the list on every page, because it also says which parks the family has been to. Used once, in the header. */
+export function useAlbumList() {
   const { account, shared } = useJournal();
   useEffect(() => {
     if (account === "out" || account === "off") { asked.clear(); return set(NOTHING); }
@@ -70,5 +80,4 @@ export function useAlbum(): State {
     const renew = setInterval(look, 60 * 60_000);
     return () => { clearInterval(renew); document.removeEventListener("visibilitychange", look); };
   }, [account, shared]);
-  return useSyncExternalStore(subscribe, () => state, () => NOTHING);
 }

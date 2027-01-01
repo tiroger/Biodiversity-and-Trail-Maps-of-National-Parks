@@ -29,6 +29,45 @@ const byTime = (a: { id: string; taken_at: string }, b: { id: string; taken_at: 
 
 /** A family can spend a day or two in a park without taking a photo. A longer gap starts another visit. */
 const LONGEST_GAP = 3;
+/** A photo from the day before or after belongs to the same visit. */
+const isDuring = ({ start_on, end_on }: Visit, day: string) => days(start_on, day) >= -1 && days(end_on, day) <= 1;
+
+/** A day with photos from a park, and the first photo of that day. */
+export type ParkDay = { park_id: string; on: string; photo: string };
+/** One time in a park. `visit` is null while only the photos say so. */
+export type Stop = { /** The first photo, as in a suggestion, or the visit. */ key: string; park_id: string; start_on: string; end_on: string; visit: Visit | null };
+
+/** All that has to be kept of the photos to know where the family has been. */
+export function daysInParks(photos: LoosePhoto[]): ParkDay[] {
+  const days = new Map<string, ParkDay>();
+  for (const photo of photos.toSorted(byTime)) {
+    const { id, park_id } = photo;
+    const on = dayOf(photo);
+    if (park_id !== null && !days.has(`${park_id} ${on}`)) days.set(`${park_id} ${on}`, { park_id, on, photo: id });
+  }
+  return [...days.values()];
+}
+
+/**
+ * Where somebody has been, from the first time to the last. Photos count for
+ * the whole family, until a visit in the journal says who was there.
+ * Without a member, it is where any of them has been.
+ */
+export function stopsOf(records: JournalRecord[], photoDays: ParkDay[], memberId: string | null): Stop[] {
+  const visits = records.filter((record): record is Visit => record.type === "visit");
+  const stops = visits.filter((visit) => memberId === null || visit.member_ids.includes(memberId))
+    .map((visit): Stop => ({ key: visit.id, park_id: visit.park_id, start_on: visit.start_on, end_on: visit.end_on, visit }));
+  const last = new Map<string, Stop>();
+  for (const { park_id, on, photo } of photoDays) {
+    if (visits.some((visit) => visit.park_id === park_id && isDuring(visit, on))) { last.delete(park_id); continue; }
+    const open = last.get(park_id);
+    if (open && days(open.end_on, on) <= LONGEST_GAP) { open.end_on = on; continue; }
+    const stop: Stop = { key: photo, park_id, start_on: on, end_on: on, visit: null };
+    last.set(park_id, stop);
+    stops.push(stop);
+  }
+  return stops.toSorted((a, b) => (a.start_on < b.start_on ? -1 : a.start_on > b.start_on ? 1 : a.end_on < b.end_on ? -1 : a.end_on > b.end_on ? 1 : 0));
+}
 
 /** Turns the photos that are not in the album yet into visits to look through, newest first. */
 export function suggestVisits(loose: LoosePhoto[], records: JournalRecord[]): Suggestion[] {
@@ -40,7 +79,7 @@ export function suggestVisits(loose: LoosePhoto[], records: JournalRecord[]): Su
     let open: Suggestion | undefined;
     for (const photo of photos) {
       const day = dayOf(photo);
-      const visit = visits.find(({ start_on, end_on }) => days(start_on, day) >= -1 && days(end_on, day) <= 1) ?? null;
+      const visit = visits.find((visit) => isDuring(visit, day)) ?? null;
       if (open && open.visit === visit && days(open.end_on, day) <= LONGEST_GAP) {
         open.photos.push(photo);
         open.end_on = day;

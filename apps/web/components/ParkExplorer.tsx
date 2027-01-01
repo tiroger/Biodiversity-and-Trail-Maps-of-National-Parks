@@ -11,10 +11,12 @@ import { photoAhead } from "@/lib/ahead";
 import { calm, grow } from "@/lib/grow";
 import { useKept } from "@/lib/kept";
 import type { Layout } from "@/lib/layouts";
+import { trail, wayOf } from "@/lib/trail";
 import { ChosenPark, isSheet, type Pick, type Stage } from "./ChosenPark";
 import { type Start, Starts } from "./Starts";
 import { Tabs } from "./Tabs";
 import { shade, type SiteColor, Tone } from "./Tone";
+import { Trail } from "./Trail";
 import { Wall } from "./Wall";
 
 export type HomePark = {
@@ -32,9 +34,9 @@ type Props = {
   activities: { id: string; label: string }[];
 };
 
-const SHAPES: { id: Shape; label: string; note?: string }[] = [
-  { id: "map", label: "On the map", note: "Tap a park. Where they are close together, they have moved aside a little." },
-  { id: "size", label: "By size", note: "The bigger the photo, the bigger the park. The smallest are drawn a little too large." },
+const SHAPES: { id: Shape; label: string }[] = [
+  { id: "map", label: "On the map" },
+  { id: "size", label: "By size" },
   { id: "age", label: "By age" },
 ];
 const idOf = (park: HomePark) => park.id;
@@ -58,7 +60,7 @@ function wordsLeave(panel: HTMLElement) {
 let landed = false;
 
 export function ParkExplorer({ parks, starts, land, insets, frame, decades, activities }: Props) {
-  const { person, marks } = useJournal();
+  const { person, marks, stops } = useJournal();
   const [shape, setShape] = useKept<Shape>("shape", "map");
   const [pick, setPick] = useKept<Pick | null>("pick", null);
   /** Nothing is chosen while this is "closed". */
@@ -92,6 +94,13 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
       notes: unsure ? `${unsure} more ${unsure === 1 ? "park does" : "parks do"} not say clearly when ${unsure === 1 ? "its" : "their"} campgrounds open.` : "",
     };
   }, [parks, name, month, activity, mark, marks.been, marks.want]);
+
+  /** From park to park, in the order they were visited. */
+  const way = useMemo(() => {
+    const places = new Map(parks.map(({ id, layout: { map } }) => [id, [map.x + map.w / 2, map.y + map.h / 2] as const]));
+    const ids = wayOf(stops).filter((id) => places.has(id));
+    return ids.length > 1 ? trail(ids.map((id) => places.get(id)!)) : "";
+  }, [parks, stops]);
 
   /** Still the last one while its panel is leaving. */
   const park = parks.find((entry) => entry.id === pick?.id);
@@ -193,6 +202,7 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
                 </g>
                 <g className="decades">{decades.map(({ name: decade, x }) => <text key={decade} x={x} y={frame.height - 9}>{decade}</text>)}</g>
               </svg>
+              {way && <svg className="way" viewBox={`0 0 ${frame.width} ${frame.height}`} aria-hidden="true"><Trail key={way} path={way} /></svg>}
               {parks.map((entry, i) => {
                 const { x, y, w, h } = entry.layout[shape];
                 const state = [marks.been.has(entry.id) && "been", marks.want.has(entry.id) && "want", !matching.has(entry.id) && "dim", entry.id === chosen && "chosen", entry.id === lit && "lit"].filter(Boolean).join(" ");
@@ -209,10 +219,9 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
               })}
             </div>
           </div>
-          <p className="soft note" style={{ minHeight: "1lh" }}>{SHAPES.find((entry) => entry.id === shape)!.note}</p>
           {(marks.been.size > 0 || marks.want.size > 0) && (
             <p className="legend">
-              <span className="key been" /> {person?.nickname} has been to {marks.been.size} of 64
+              <span className="key been" /> {person ? `${person.nickname} has` : "You have"} been to {marks.been.size} of 64
               <span className="key want" /> {marks.want.size} on the wishlist
             </p>
           )}
@@ -240,10 +249,10 @@ export function ParkExplorer({ parks, starts, land, insets, frame, decades, acti
               {activities.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
             </select>
           </label>
-          {person && (
-            <label><span className="visually-hidden">{person.nickname}&rsquo;s parks</span>
+          {(person || marks.been.size > 0) && (
+            <label><span className="visually-hidden">{person ? `${person.nickname}’s` : "Your"} parks</span>
               <select value={mark} onChange={(event) => setMark(event.currentTarget.value)}>
-                <option value="">All of {person.nickname}&rsquo;s parks</option><option value="been">Been there</option><option value="new">Not been yet</option><option value="want">On the wishlist</option>
+                <option value="">{person ? `All of ${person.nickname}’s` : "All"} parks</option><option value="been">Been there</option><option value="new">Not been yet</option><option value="want">On the wishlist</option>
               </select>
             </label>
           )}

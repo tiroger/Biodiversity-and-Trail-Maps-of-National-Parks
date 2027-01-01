@@ -40,8 +40,9 @@ function trim() {
 }
 
 export function FamilyAlbum({ parks, land, insets, example }: Props) {
-  const { records, members, account } = useJournal();
-  const { photos: loose, status } = useAlbum();
+  const { records, members, account, silent } = useJournal();
+  const { photos: loose, status: fetched } = useAlbum();
+  const status = account === "unknown" && silent ? "unreachable" : fetched;
   const [open, setOpen] = useState<string | null>(null);
   const [way, setWay] = useState<Way>({ place: "strip", key: null, from: null });
   /** A visit that has just changed its name or gone, kept on the screen until its photo has left. */
@@ -120,7 +121,7 @@ export function FamilyAlbum({ parks, land, insets, example }: Props) {
         <div>
           {chapter
             ? <VisitAlbum chapter={chapter} members={members} records={records} next={next === chapter ? null : next} way={way} onShow={show} onClose={close} onAdd={add} onTakeOut={takeOut} />
-            : <AlbumMap key={visiting ? "example" : "own"} parks={parks} land={land} insets={insets} chapters={chapters} records={records} account={account} status={status} way={way} added={added} onShow={show} />}
+            : <AlbumMap key={visiting ? "example" : "own"} parks={parks} land={land} insets={insets} chapters={chapters} account={account} status={status} way={way} added={added} onShow={show} />}
         </div>
       </ViewTransition>
     </>

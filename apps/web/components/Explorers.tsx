@@ -4,6 +4,7 @@ import { AGE_BAND, type LifeGroup } from "@parks/core/vocab";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { GROUPS } from "@/lib/life-names";
+import { useAlbumList } from "@/lib/album";
 import { journal, type Member, useJournal } from "@/lib/journal";
 import { afterLeaving } from "@/lib/leaving";
 import { newId } from "@/lib/new-id";
@@ -22,6 +23,7 @@ const release = () => {
 
 export function Explorers() {
   const { members, person, editing } = useJournal();
+  useAlbumList();
   const row = useRef<HTMLDivElement>(null);
   const shown = members.map((member) => `${member.nickname} ${member === person}`).join();
   // Only the size of this row is noted, for the next page that opens. See Arrivals.

@@ -166,8 +166,8 @@ export function removeSighting(records: JournalRecord[], sightingId: string): Jo
 }
 
 /** Parks one person has been to, and parks on their wishlist. */
-export function parkMarks(records: JournalRecord[], memberId: string | null): { been: Set<string>; want: Set<string> } {
-  const been = new Set<string>();
+export function parkMarks(records: JournalRecord[], memberId: string | null, stops: { park_id: string }[] = []): { been: Set<string>; want: Set<string> } {
+  const been = new Set(stops.map((stop) => stop.park_id));
   const want = new Set<string>();
   for (const record of records) {
     if (record.type === "visit" && record.member_ids.includes(memberId!)) been.add(record.park_id);

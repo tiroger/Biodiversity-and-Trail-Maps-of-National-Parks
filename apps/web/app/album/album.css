@@ -3,6 +3,9 @@
 .journeys { display: grid; grid-template-columns: minmax(17rem, 25rem) minmax(0, 1fr); gap: 0 2rem; min-width: 0; padding: 5.25rem var(--edge) 1rem; }
 .album-words { display: grid; align-content: space-between; gap: 2rem; padding-bottom: 1rem; }
 .album-says { display: grid; justify-items: start; gap: 1.1rem; }
+/* Only when it takes a while. */
+.album-says .fetching { animation: fetching .3s ease-out 1s backwards; }
+@keyframes fetching { from { opacity: 0; } }
 .album-says .number { font: 800 2.5rem/1 var(--sign); letter-spacing: -.03em; }
 .atlas-frame { display: grid; place-items: center end; min-width: 0; }
 .atlas { position: relative; container-type: inline-size; width: 100%; max-width: calc((100svh - 21rem) * 1.61); min-width: 0; }
@@ -11,7 +14,6 @@
 .album .land rect { fill: none; stroke: var(--line); }
 .others rect { fill: var(--line); }
 .others .been { fill: var(--sun); }
-.journey { fill: none; stroke: var(--lift); stroke-width: 2; opacity: .55; }
 .for-narrow { display: none; }
 
 /* A small pile of prints. Pointed at, it opens like a hand of cards. */
@@ -118,8 +120,6 @@
   /* The first time, the prints fall onto the map in the order of the visits, and the line follows them. */
   .landing .stack { animation: print .6s var(--bounce) var(--land) backwards; }
   @keyframes print { from { opacity: 0; scale: 2.6; rotate: -14deg; } }
-  .landing .journey { stroke-dasharray: 1; animation: journey 1.1s cubic-bezier(.4, 0, .5, 1) .3s backwards; }
-  @keyframes journey { from { stroke-dashoffset: 1; } }
   .landing .strip li { animation: reveal var(--very-slow) var(--smooth) calc(.25s + var(--i) * 60ms) backwards; }
   /* A visit that was just added is stamped once its photo has landed. */
   .stack.added::after { content: ""; position: absolute; inset: -3px; border: 4px solid var(--sun); opacity: 0; animation: stamp .9s ease-out .6s; }
