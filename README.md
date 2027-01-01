@@ -17,6 +17,7 @@ It needs Node 22.18 or newer, and a free [National Park Service API key](https:/
 ```bash
 NPS_API_KEY=...
 MAPBOX_TOKEN=...   # optional, for the trail maps
+RECREATIONS_GOVERNMENT_API_KEY=...   # optional, for newer campsites
 ```
 
 ```bash

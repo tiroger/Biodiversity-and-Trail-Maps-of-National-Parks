@@ -8,7 +8,7 @@ npm run sync:nps          # needs NPS_API_KEY in .env
 npm run sync:boundaries   # park outlines, a few seconds
 npm run sync:species      # species lists, a minute or two
 npm run sync:pictures     # species photos, slow the first time, can be stopped and resumed
-npm run sync:campsites    # each spring, needs RECREATIONS_GOVERNMENT_API_KEY in .env
+npm run sync:campsites    # needs RECREATIONS_GOVERNMENT_API_KEY in .env
 npm run sync:sounds       # only after a change to data/source/sounds.csv, needs ffmpeg
 npm run build:facts
 npm run dev               # http://localhost:3000
@@ -37,7 +37,8 @@ To put it on AWS, see `infrastructure/terraform/README.md`.
 | Species lists | The daily download also fetches these once a week | The nightly build does the same |
 | Each park's colour | Worked out from its main photo after every download. A new photo that cannot be read leaves its park in the site's usual blue | The nightly build does the same |
 | Animal sounds | By hand: `npm run sync:sounds`, then look at the drawings in `public/sounds`. Both are in the repository | With the next publish |
-| Campsites and last year's bookings | By hand, each spring: `npm run sync:campsites`. The result is in the repository | With the next publish |
+| Campsites | The daily download also fetches these once a week | The nightly build does the same |
+| Last year's bookings of them | Once a week it looks for a new file, which Recreation.gov publishes about once a year, and only then downloads it | The nightly build does the same |
 | Species photos | By hand: `npm run sync:pictures`, then look at the new ones | Same, then `npm run deploy` |
 
 - A download that is incomplete, or has lost half of something, is refused. The last good version stays, and the page shows its date.

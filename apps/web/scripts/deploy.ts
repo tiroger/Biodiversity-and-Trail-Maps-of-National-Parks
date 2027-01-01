@@ -22,9 +22,10 @@ const stop = (message: string): never => { console.error(`\n${message}`); proces
 if (read("git", "status", "--porcelain")) stop("Commit your changes first. Only what is committed goes online.");
 run("npm", "run", "build:functions", "-w", "web");
 
-const { NPS_API_KEY, MAPBOX_TOKEN, MAPBOX_TOKEN_LIVE } = process.env;
+const { NPS_API_KEY, RECREATIONS_GOVERNMENT_API_KEY, MAPBOX_TOKEN, MAPBOX_TOKEN_LIVE } = process.env;
 const stated = /variable "domain_name" \{[^}]*default\s*=\s*"([^"]+)"/.exec(readFileSync(path.join(root, "infrastructure/terraform/environments/prod/variables.tf"), "utf8"))![1]!;
 if (!NPS_API_KEY) stop("Put NPS_API_KEY in .env first.");
+if (!RECREATIONS_GOVERNMENT_API_KEY) stop("Put RECREATIONS_GOVERNMENT_API_KEY in .env first. It is free: https://ridb.recreation.gov/");
 if (!MAPBOX_TOKEN_LIVE) stop(`The live site needs its own Mapbox token. At account.mapbox.com, make a public token limited to https://${stated}, put it in .env as MAPBOX_TOKEN_LIVE, and run this again.`);
 // Everyone can see the live token in the page, so it must not work anywhere else. Mapbox gives
 // everyone the same saved answer, so each try is made unique, and one refusal shows there is a limit.
@@ -34,8 +35,9 @@ if (MAPBOX_TOKEN_LIVE === MAPBOX_TOKEN || !elsewhere.includes(403)) stop(`MAPBOX
 // Terraform hands these to AWS and keeps no copy, so it cannot see when one changes. The number, made from each key, tells it.
 const version = (key: string) => createHash("sha256").update(key).digest().readUInt32BE() >>> 1;
 process.env.TF_VAR_nps_api_key = NPS_API_KEY;
+process.env.TF_VAR_recreation_api_key = RECREATIONS_GOVERNMENT_API_KEY;
 process.env.TF_VAR_mapbox_token = MAPBOX_TOKEN_LIVE;
-process.env.TF_VAR_keys_version = JSON.stringify({ nps_api_key: version(NPS_API_KEY!), mapbox_token: version(MAPBOX_TOKEN_LIVE!) });
+process.env.TF_VAR_keys_version = JSON.stringify({ nps_api_key: version(NPS_API_KEY!), recreation_api_key: version(RECREATIONS_GOVERNMENT_API_KEY!), mapbox_token: version(MAPBOX_TOKEN_LIVE!) });
 
 run("terraform", ...terraform, "init", "-backend-config=backend.hcl");
 // "npm run deploy -- --plan" only shows what would change.

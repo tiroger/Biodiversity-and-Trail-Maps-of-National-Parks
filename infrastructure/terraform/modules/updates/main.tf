@@ -23,6 +23,13 @@ resource "aws_ssm_parameter" "nps_key" {
   overwrite        = true
 }
 
+resource "aws_ssm_parameter" "recreation_key" {
+  name             = "/park-journal/${var.environment}/recreation-api-key"
+  type             = "SecureString"
+  value_wo         = var.recreation_api_key
+  value_wo_version = var.keys_version.recreation_api_key
+}
+
 resource "aws_ssm_parameter" "mapbox_token" {
   name             = "/park-journal/${var.environment}/mapbox-token"
   type             = "String"
@@ -202,7 +209,7 @@ data "aws_iam_policy_document" "build" {
     sid       = "ReadSettings"
     effect    = "Allow"
     actions   = ["ssm:GetParameters"]
-    resources = [aws_ssm_parameter.nps_key.arn, aws_ssm_parameter.mapbox_token.arn]
+    resources = [aws_ssm_parameter.nps_key.arn, aws_ssm_parameter.recreation_key.arn, aws_ssm_parameter.mapbox_token.arn]
   }
 
   statement {
@@ -271,6 +278,12 @@ resource "aws_codebuild_project" "site" {
       name  = "NPS_API_KEY"
       type  = "PARAMETER_STORE"
       value = aws_ssm_parameter.nps_key.name
+    }
+
+    environment_variable {
+      name  = "RECREATIONS_GOVERNMENT_API_KEY"
+      type  = "PARAMETER_STORE"
+      value = aws_ssm_parameter.recreation_key.name
     }
 
     environment_variable {

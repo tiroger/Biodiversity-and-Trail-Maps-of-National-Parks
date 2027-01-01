@@ -35,6 +35,13 @@ variable "nps_api_key" {
   ephemeral   = true
 }
 
+variable "recreation_api_key" {
+  description = "Key for Recreation.gov's list of campsites."
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}
+
 variable "mapbox_token" {
   description = "Public Mapbox token that only works on the live site."
   type        = string
@@ -44,5 +51,5 @@ variable "mapbox_token" {
 
 variable "keys_version" {
   description = "Any number that changes when a key does."
-  type        = object({ nps_api_key = number, mapbox_token = number })
+  type        = object({ nps_api_key = number, recreation_api_key = number, mapbox_token = number })
 }
