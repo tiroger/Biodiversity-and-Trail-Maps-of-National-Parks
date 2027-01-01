@@ -11,7 +11,8 @@ let last = { name: "", lines: 0 };
  */
 export function useTight(heading: RefObject<HTMLElement | null>, text: string) {
   useLayoutEffect(() => {
-    const box = heading.current!;
+    const box = heading.current;
+    if (!box) return;
     const fit = () => {
       box.style.removeProperty("width");
       const range = document.createRange();

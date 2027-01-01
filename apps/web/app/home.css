@@ -144,6 +144,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .starts li, .start img { transition: translate .6s var(--smooth), opacity .4s; }
+  .start img[data-here="still"] { transition: translate .6s var(--smooth); }
   .start > span { transition: translate .6s var(--smooth), scale .6s var(--smooth); }
   .land path { transition: fill .35s; }
   .spread .spot { transition: translate .7s var(--smooth) var(--wait, 0ms), width .7s var(--smooth) var(--wait, 0ms), height .7s var(--smooth) var(--wait, 0ms), scale .35s var(--smooth), transform .5s var(--smooth), outline-color .2s, opacity .3s; }

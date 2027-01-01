@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useSta
 
 import { type AlbumPhoto, picture, pictureAhead } from "@/lib/album";
 import { count, monthName } from "@/lib/format";
+import { isInside } from "@/lib/chosen";
 import { calm } from "@/lib/grow";
 import { journal, useJournal } from "@/lib/journal";
 import { FRAME, settle, type Spot } from "@/lib/settle";
@@ -11,7 +12,8 @@ import { trail, wayOf } from "@/lib/trail";
 import { Arrivals } from "./Arrivals";
 import { CloseButton, useEscape } from "./CloseButton";
 import type { AlbumPark, Chapter, Way } from "./FamilyAlbum";
-import { shade, Tone } from "./Tone";
+import { PageTone } from "./PageTone";
+import { shade } from "./Tone";
 import { Trail } from "./Trail";
 
 type Props = {
@@ -35,6 +37,8 @@ export function AlbumMap({ parks, land, insets, chapters, account, status, way, 
   /** Shown to visitors in place of a family's own photos. */
   const example = account === "out" || account === "off";
   const [fresh] = useState(!landed.has(example));
+  /** The prints land once the page has arrived. */
+  const [arriving] = useState(isInside);
   const strip = useRef<HTMLOListElement>(null);
   useEffect(() => { if (chapters.length) landed.add(example); }, [chapters.length, example]);
 
@@ -118,9 +122,9 @@ export function AlbumMap({ parks, land, insets, chapters, account, status, way, 
       ) : <p className="lead fetching">Fetching your album.</p>;
 
   return (
-    <div className={`album over-wide ${chapters.length && !example ? "with-photos" : ""} ${fresh ? "landing" : ""}`}>
+    <div className={`album over-wide ${chapters.length && !example ? "with-photos" : ""} ${fresh ? "landing" : ""} ${arriving ? "after-page" : ""}`}>
       <Arrivals />
-      <Tone color={here?.color ?? null} />
+      <PageTone color={here?.color ?? null} />
       {here && <CloseButton onClose={onClose} />}
       <div className="journeys">
         <div className="album-words">

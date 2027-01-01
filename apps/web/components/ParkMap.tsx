@@ -65,13 +65,19 @@ export function ParkMap({ name, outline, box, camps, centre }: Props) {
     // Reading the map's code takes a moment, so that is done while nobody is scrolling yet.
     const early = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(() => { if (!gone) import("mapbox-gl").catch(() => {}); }), 1500);
     // Mapbox counts each map that opens, so this one waits until it is nearly on screen.
+    // Starting it holds up the page for a moment, so it also waits for a pause in the scrolling.
+    let pause: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => { clearTimeout(pause); pause = setTimeout(() => { stop(); draw().catch(() => setFailed(true)); }, 140); };
     const watcher = new IntersectionObserver(([entry]) => {
+      clearTimeout(pause);
+      removeEventListener("scroll", soon);
       if (!entry!.isIntersecting) return;
-      watcher.disconnect();
-      draw().catch(() => setFailed(true));
+      addEventListener("scroll", soon, { passive: true });
+      soon();
     }, { rootMargin: "300px" });
+    const stop = () => { clearTimeout(pause); removeEventListener("scroll", soon); watcher.disconnect(); };
     watcher.observe(holder.current!);
-    return () => { gone = true; clearTimeout(early); watcher.disconnect(); map.current?.remove(); map.current = null; };
+    return () => { gone = true; clearTimeout(early); stop(); map.current?.remove(); map.current = null; };
   }, [outline, box, camps, centre]);
 
   function choose(next: Style) {

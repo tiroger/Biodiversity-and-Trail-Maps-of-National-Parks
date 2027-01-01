@@ -148,7 +148,7 @@ export function ChosenPark({ park, pick, stage, opening, travels, onStage, onClo
       <div ref={last} className="last" aria-hidden="true" />
       {park.photo && (
         <figure>
-          <ViewTransition name={travels ? `park-photo-${park.id}` : undefined} share="travel" default="none">
+          <ViewTransition name={travels ? `park-photo-${park.id}` : undefined} share="travel of-park" default="none">
             <img key={park.id} ref={photo} src={parkPhoto(park.photo.url, 800)} srcSet={parkPhotos(park.photo.url)} sizes={PLACES.panel} alt={park.photo.alt} />
           </ViewTransition>
           <ViewTransition name={travels ? `park-shade-${park.id}` : undefined} share="travel-shade" default="none"><div className="panel-shade" /></ViewTransition>

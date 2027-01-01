@@ -14,10 +14,12 @@ import { useKept } from "@/lib/kept";
 import type { Layout } from "@/lib/layouts";
 import { trail, wayOf } from "@/lib/trail";
 import { ChosenPark, isSheet, type Pick, type Stage } from "./ChosenPark";
+import { useUnseen } from "@/lib/unseen";
+import { PageTone } from "./PageTone";
 import { Peek, type Peeking } from "./Peek";
 import { type Start, Starts } from "./Starts";
 import { Tabs } from "./Tabs";
-import { shade, type SiteColor, Tone } from "./Tone";
+import { shade, type SiteColor } from "./Tone";
 import { Trail } from "./Trail";
 import { Wall } from "./Wall";
 
@@ -85,6 +87,8 @@ export function ParkExplorer({ parks, starts, lands, insets, frame, decades, act
   const [opening, setOpening] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const peek = useRef<Peeking>(null);
+  const list = useRef<HTMLElement>(null);
+  useUnseen(list);
   const hops = useRef<ReturnType<typeof setTimeout>>(undefined);
   const chosen = stage === "closed" ? null : pick?.id;
 
@@ -192,9 +196,26 @@ export function ParkExplorer({ parks, starts, lands, insets, frame, decades, act
     peek.current!.clear();
   }
 
+  /** Opening a park on the map changes nothing down here, so these photos are not gone through again. */
+  const wall = useMemo(() => (
+    <Wall items={parks} show={matching} id={idOf} style={shadeOf}>
+      {(entry, _, sizes) => (
+        <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => setLeaving(entry.id)}>
+          {entry.photo && (
+            <ViewTransition name={leaving === entry.id ? `park-photo-${entry.id}` : undefined} share="travel of-park" default="none">
+              <img src={parkPhoto(entry.photo.url, 800)} srcSet={parkPhotos(entry.photo.url)} sizes={sizes} alt="" loading="lazy" className="arrives" />
+            </ViewTransition>
+          )}
+          {marks.been.has(entry.id) ? <span className="mark been">Been there</span> : marks.want.has(entry.id) && <span className="mark want">Wishlist</span>}
+          <span className="words"><strong>{shortName(entry.name)}</strong> <span>{stateNames(entry.states)}</span></span>
+        </Link>
+      )}
+    </Wall>
+  ), [parks, matching, leaving, marks.been, marks.want]);
+
   return (
     <>
-      <Tone color={chosen && park ? park.color : null} />
+      <PageTone color={chosen && park ? park.color : null} />
       <div className={`explore over-wide ${chosen ? "with-park" : ""}`} ref={top} onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
         <div className="ways">
           <h1 className="title">Where shall we go?</h1>
@@ -246,7 +267,7 @@ export function ParkExplorer({ parks, starts, lands, insets, frame, decades, act
         </div>
       </div>
 
-      <section className="find" aria-labelledby="find-title">
+      <section ref={list} className="find" aria-labelledby="find-title">
         <div className="filters">
           <h2 id="find-title">Find a park</h2>
           <label><span className="visually-hidden">Name or state</span> <input type="search" placeholder="Name or state" value={name} onChange={(event) => setName(event.currentTarget.value)} /></label>
@@ -273,19 +294,7 @@ export function ParkExplorer({ parks, starts, lands, insets, frame, decades, act
           {filtered && <button type="button" className="quiet" onClick={() => { setName(""); setMonth(""); setActivity(""); setMark(""); }}>Show all</button>}
           {notes && <p className="soft unsure">{notes}</p>}
         </div>
-        <Wall items={parks} show={matching} id={idOf} style={shadeOf}>
-          {(entry, _, sizes) => (
-            <Link href={`/parks/${entry.id}`} prefetch={false} onClick={() => setLeaving(entry.id)}>
-              {entry.photo && (
-                <ViewTransition name={leaving === entry.id ? `park-photo-${entry.id}` : undefined} share="travel" default="none">
-                  <img src={parkPhoto(entry.photo.url, 800)} srcSet={parkPhotos(entry.photo.url)} sizes={sizes} alt="" loading="lazy" className="arrives" />
-                </ViewTransition>
-              )}
-              {marks.been.has(entry.id) ? <span className="mark been">Been there</span> : marks.want.has(entry.id) && <span className="mark want">Wishlist</span>}
-              <span className="words"><strong>{shortName(entry.name)}</strong> <span>{stateNames(entry.states)}</span></span>
-            </Link>
-          )}
-        </Wall>
+        {wall}
       </section>
     </>
   );
