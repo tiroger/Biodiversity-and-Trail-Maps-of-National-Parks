@@ -186,6 +186,11 @@ it("names the campgrounds where nothing fits, so nobody takes the others for all
   expect(outcome).toMatchObject({ ok: true, result: { campgrounds: [], notes: expect.arrayContaining([expect.stringContaining("none that fits what was asked: Lodgepole Campground.")]) } });
 });
 
+it("gives the campground's own words, which can hold its rules", async () => {
+  const outcome = (await runTool("find_campsites", { park: "Sequoia", month: 7 }, { facts: openFacts(inject("factsPath")), family: [] } as any)) as any;
+  expect(outcome.result.campgrounds[0].about.length).toBeGreaterThan(20);
+});
+
 it("says which parks are mild in winter, and only then", async () => {
   const ask = async (month: number) => ((await runTool("find_campgrounds", { month }, { facts: openFacts(inject("factsPath")), family: [] } as any)) as any).result;
   const winter = await ask(1);

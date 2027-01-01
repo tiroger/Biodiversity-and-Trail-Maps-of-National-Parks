@@ -46,9 +46,9 @@ export const findCampsites = defineTool({
   }),
   run(input, { facts }) {
     const park = resolvePark(facts, input.park);
-    type Ground = { campground_id: string; name: string; reservation_url: string | null; status: string; sites: number };
+    type Ground = { campground_id: string; name: string; about: string | null; reservation_url: string | null; status: string; sites: number };
     const grounds = all<Ground>(facts,
-      `SELECT c.campground_id, c.name, c.reservation_url, m.status, (SELECT count(*) FROM campsite s WHERE s.campground_id = c.campground_id) sites
+      `SELECT c.campground_id, c.name, c.reservation_url, substr(c.description, 1, 600) about, m.status, (SELECT count(*) FROM campsite s WHERE s.campground_id = c.campground_id) sites
          FROM campground c JOIN campground_month m ON m.campground_id = c.campground_id AND m.month = ?
         WHERE c.park_id = ? AND (? IS NULL OR instr(lower(c.name), lower(?))) ORDER BY c.name`, input.month, park.park_id, input.campground ?? null, input.campground ?? null);
     if (input.campground && !grounds.length) throw new ToolInputError(`${park.name} has no campground called "${input.campground}".`);
@@ -69,7 +69,7 @@ export const findCampsites = defineTool({
       if (!sites.length) { unfit.push(ground.name); return []; }
       const booking = all(facts, "SELECT round(100.0 * nights_taken / nights_open) percent_booked, half_gone half_booked_days_ahead, again_percent percent_opened_up_again, late_percent percent_last_booked_in_final_week FROM campground_booking WHERE campground_id = ? AND month = ?", ground.campground_id, input.month)[0];
       return [{
-        campground_id: ground.campground_id, campground: ground.name, open_this_month: ground.status, last_year: booking ?? null, sites_that_fit: sites.length,
+        campground_id: ground.campground_id, campground: ground.name, about: ground.about, open_this_month: ground.status, last_year: booking ?? null, sites_that_fit: sites.length,
         // Without bookings that month its sites cannot be booked then, so only the campground is worth naming.
         sites: (booking ? sites : []).slice(0, input.limit).map((site) => ({ ...site, book: `https://www.recreation.gov/camping/campsites/${site.site_id}` })),
       }];
