@@ -3,17 +3,22 @@
 import type { LifeSpecies } from "@parks/core/life";
 import * as d3 from "d3";
 import Link from "next/link";
-import { type CSSProperties, type FormEvent, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type CSSProperties, type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState, ViewTransition } from "react";
 
 import { dayName, photoCredit, parkPhoto, parkShot, shortName, today } from "@/lib/format";
 import { journal, useJournal } from "@/lib/journal";
+import { type Great, greatTree } from "@/lib/great-tree";
 import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
+import { calm } from "@/lib/grow";
 import { hush, say } from "@/lib/speak";
 import { speciesIn } from "@/lib/species";
 import { growTree, type Leaf, type Tree } from "@/lib/tree-layout";
 import { TreeView } from "@/lib/tree-view";
 import { Fold } from "./Fold";
 import { Icon, tint } from "./Icon";
+import { ParkList } from "./ParkList";
+import { ParkPicker } from "./ParkPicker";
 import { PhotoButton, type Shot } from "./PhotoViewer";
 import { SwapPhoto } from "./SwapPhoto";
 import { Tick } from "./Tick";
@@ -23,9 +28,17 @@ export type TreePark = { id: string; name: string; species: number; photos: { ur
 type Light = "protect" | "found" | "only";
 const LIGHTS: { id: Light; name: string }[] = [{ id: "protect", name: "Needs protection" }, { id: "found", name: "Found by you" }, { id: "only", name: "On no other park's list" }];
 
-export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePark[]; first: string; land: string; listsFrom: string }) {
+export function LifeExplorer({ parks, kinds, land, listsFrom }: { parks: TreePark[]; /** How many kinds of living things all the parks have together. */ kinds: number; land: string; listsFrom: string }) {
   const { person, sightings } = useJournal();
-  const [parkId, setParkId] = useState(first);
+  const router = useRouter();
+  /** From the address. Null for the great tree of every park. */
+  const parkId = usePathname().split("/")[2] ?? null;
+  const [great, setGreat] = useState<Great | null>(null);
+  /** The park that shines in the great tree. */
+  const [near, setNear] = useState<string | null>(null);
+  const [shown, setShown] = useState(parkId);
+  /** Whether the tree has just changed places with the great one. */
+  const [turned, setTurned] = useState(false);
   const [loaded, setLoaded] = useState<{ parkId: string; tree: Tree } | null>(null);
   const [failed, setFailed] = useState(false);
   const [focus, setFocus] = useState<string | null>(null);
@@ -38,9 +51,16 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
   const view = useRef<TreeView | null>(null);
   const follow = useRef<LifeSpecies | null>(null);
 
-  const park = parks.find((entry) => entry.id === parkId)!;
+  if (shown !== parkId) {
+    setShown(parkId);
+    setTurned(parkId === null || shown === null);
+    setFailed(false);
+    if (parkId === null) { setNear(null); setLoaded(null); setPinnedId(null); }
+  }
+  const park = parks.find((entry) => entry.id === parkId) ?? null;
+  const place = (id: string | null) => { const at = parks.findIndex((entry) => entry.id === id); return at < 0 ? null : at; };
   // Until the next park's list arrives, the last tree stays, and everything about it is still about that park.
-  const treeId = loaded?.parkId ?? parkId;
+  const treeId = loaded?.parkId ?? parkId ?? "";
   const tree = failed ? null : loaded?.tree ?? null;
   const waiting = loaded !== null && treeId !== parkId;
   const pinned = tree?.leaves.find((leaf) => leaf.species.id === pinnedId) ?? null;
@@ -59,7 +79,15 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
     return () => { made.destroy(); view.current = null; hush(); };
   }, []);
 
+  // From a park's page the great tree can wait until that park's own tree has grown.
   useEffect(() => {
+    let current = true;
+    const wait = setTimeout(() => greatTree().then((all) => { if (current) setGreat(all); }, () => { if (current && parkId === null) setFailed(true); }), parkId === null || great ? 0 : 2500);
+    return () => { current = false; clearTimeout(wait); };
+  }, [parkId, great]);
+
+  useEffect(() => {
+    if (parkId === null) return;
     let current = true;
     Promise.all([speciesIn(parkId), document.fonts.load('700 19px "Archivo Variable"'), document.fonts.load('400 13px "Atkinson Hyperlegible Next Variable"')]).then(([species]) => {
       if (!current) return;
@@ -76,15 +104,18 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
   }, [parkId]);
 
   useEffect(() => {
-    if (tree) view.current?.show(tree, { focus, pinned, lit: lit && lights[lit], found: new Set(found.keys()) });
+    if (parkId && tree) view.current?.show(tree, { focus, pinned, lit: lit && lights[lit], found: new Set(found.keys()) }, place(treeId)!);
+    // Until a park's list is here, it shines in the great tree.
+    else if (great) view.current?.showAll(great, place(parkId ?? near));
   });
+  useStage(stage, parkId !== null);
 
   function go(id: string, species: LifeSpecies | null = null) {
     hush();
     follow.current = species;
-    setFailed(false);
-    setParkId(id);
-    window.history.replaceState(null, "", `/life/${id}`);
+    setNear(id);
+    if (parkId) router.replace(`/life/${id}`, { scroll: false });
+    else router.push(`/life/${id}`, { scroll: false });
   }
   function show(leaf: Leaf) {
     setFocus(leaf.group.id);
@@ -120,28 +151,34 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
   }
   function saw(leaf: Leaf) { journal.saw(leaf.species, treeId, () => view.current?.celebrate(leaf.species.id)); }
 
-  const picture = park.photos[0];
+  const picture = park?.photos[0];
+  const shining = parks.find((entry) => entry.id === near);
   const count = (id: string) => tree?.root.children.find((n) => n.key === id)?.leaves ?? 0;
   return (
-    <div className="life">
-      <Tone color={park.color} />
-      <header className="life-head">
-        <label className="park-name">
-          <span className="visually-hidden">National park</span>
-          <span key={park.id} className="title rise" aria-hidden="true">{shortName(park.name)}</span>
-          <select value={parkId} onChange={(event) => go(event.currentTarget.value)}>{parks.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select>
-        </label>
+    <div className={`life ${park ? "" : "all"}`}>
+      <Tone color={park?.color ?? null} />
+      <header key={park ? "park" : "all"} className={`life-head ${turned ? "turned" : ""}`}>
+        {!park ? (
+          <>
+            <ParkPicker parks={parks} value={null} onChange={(id) => go(id)}><span className="title rise" aria-hidden="true">Pick a park</span></ParkPicker>
+            <p className="lead">{failed ? "The tree did not load. Check your connection and open this page again." : <><strong>{(shining?.species ?? kinds).toLocaleString("en-US")}</strong> kinds of living things{shining && ` in ${shortName(shining.name)}`}</>}</p>
+          </>
+        ) : <>
+        <Link className="quiet back" href="/life" scroll={false}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19" /></svg>All parks</Link>
+        <ParkPicker parks={parks} value={parkId} onChange={(id) => go(id)}><span key={park.id} className="title rise" aria-hidden="true">{shortName(park.name)}</span></ParkPicker>
         <p className="lead">{failed ? "This park's list did not load. Check your connection and choose it again." : <><strong key={park.id} className="number">{park.species.toLocaleString("en-US")}</strong> kinds of living things are on this park&rsquo;s list. Every leaf is one of them.</>}</p>
         <Link href={`/parks/${parkId}`}>Plan a trip to {shortName(park.name)}</Link>
+        </>}
       </header>
 
         <figure className={`stage ${waiting || failed ? "waiting" : ""}`} ref={stage} inert={waiting}>
-          <canvas ref={canvas} tabIndex={0} role="img" aria-label={`Tree of life for ${shortName(park.name)}`} aria-describedby="tree-help" />
+          <canvas ref={canvas} tabIndex={park ? 0 : -1} role="img" aria-label={park ? `Tree of life for ${shortName(park.name)}` : "Tree of life for all the parks"} aria-describedby={park ? "tree-help" : undefined} />
           <div ref={tip} className="tip" hidden />
           <p id="tree-help" className="visually-hidden">Use the left and right arrow keys to move from leaf to leaf, and Enter to keep one open. Every species is also in the list below.</p>
         </figure>
 
-        <aside>
+        {!park && <aside><ParkList parks={parks} near={near} onNear={setNear} /></aside>}
+        {park && <aside>
           {picture && (
             <figure className="photo">
               <ViewTransition name={`park-photo-${parkId}`} share="travel" default="none">
@@ -177,15 +214,40 @@ export function LifeExplorer({ parks, first, land, listsFrom }: { parks: TreePar
               return <button key={entry.id} type="button" disabled={!n} aria-pressed={lit === entry.id} onClick={() => setLight(light === entry.id ? null : entry.id)}><span className="ring" /><span>{entry.name}</span><span className="count">{n ? n.toLocaleString("en-US") : "none"}</span></button>;
             })}
           </div>
-        </aside>
+        </aside>}
 
         {tree && <Deck key={treeId} tree={tree} found={found} onOpen={show} onSaw={saw} />}
-        <div className="life-foot">
+        {park && <div className="life-foot">
           <p>Species lists as of {dayName(listsFrom)}. Scientists have searched some parks for insects and fungi much more than others, so a small branch can mean nobody has looked closely yet.</p>
           {tree && <WholeList key={treeId} tree={tree} />}
-        </div>
+        </div>}
     </div>
   );
+}
+
+/** Going to a park and back, the tree slides to its new place, and the list is where it was. */
+function useStage(stage: React.RefObject<HTMLElement | null>, inPark: boolean) {
+  const before = useRef({ top: 0, scroll: 0 });
+  const list = useRef(0);
+  const was = useRef(inPark);
+  useEffect(() => {
+    history.scrollRestoration = "manual";
+    const note = () => { before.current = { top: stage.current?.getBoundingClientRect().top ?? 0, scroll: scrollY }; };
+    note();
+    addEventListener("scroll", note, { passive: true });
+    addEventListener("resize", note);
+    return () => { history.scrollRestoration = "auto"; removeEventListener("scroll", note); removeEventListener("resize", note); };
+  }, [stage]);
+  useLayoutEffect(() => {
+    if (was.current === inPark) return;
+    was.current = inPark;
+    const { top, scroll } = before.current;
+    if (inPark) list.current = scroll;
+    scrollTo({ top: inPark ? 0 : list.current, behavior: "instant" });
+    const now = stage.current!.getBoundingClientRect().top;
+    before.current = { top: now, scroll: scrollY };
+    if (!calm()) stage.current!.animate([{ translate: `0 ${top - now}px` }, { translate: "0 0" }], { duration: 900, easing: "cubic-bezier(.3, 0, .1, 1)" });
+  }, [stage, inPark]);
 }
 
 /** Short sentences, for children who are not reading yet. */

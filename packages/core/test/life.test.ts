@@ -1,7 +1,7 @@
 import { inject, expect, it } from "vitest";
 
 import { openFacts } from "../src/facts/database.ts";
-import { lifeParks, parkLife } from "../src/facts/life.ts";
+import { allLife, lifeParks, parkLife, readParks } from "../src/facts/life.ts";
 
 const db = openFacts(inject("factsPath"));
 const parks = lifeParks(db);
@@ -28,4 +28,21 @@ it("does not call grizzlies unique to a park that files them under another scien
   const bears = ["glac", "dena"].map((id) => parkLife(db, parks, id).find((species) => species.common === "Grizzly Bear")!);
   expect(bears[0]!.id).not.toBe(bears[1]!.id);
   expect(bears[0]!.parks).toEqual(bears[1]!.parks);
+});
+
+it("puts every kind in every park on the great tree, once", () => {
+  const all = allLife(db, parks);
+  const kinds = all.groups.flatMap(([, orders]) => orders.flatMap(([, families]) => families.map(([, n]) => n))).reduce((a, b) => a + b, 0);
+  const lists = readParks(all.parks);
+  expect(lists).toHaveLength(kinds);
+  expect(lists.every((list) => list.length > 0 && new Set(list).size === list.length)).toBe(true);
+  const name = (species: { group: string; common: string | null; scientific: string }) => `${species.group}:${species.common ?? species.scientific}`;
+  for (const id of ["yell", "ever", "hale"]) {
+    const at = parks.findIndex((park) => park.id === id);
+    const own = new Set(parkLife(db, parks, id).map(name)).size;
+    const here = lists.filter((list) => list.includes(at)).length;
+    // Two categories of one group may share a common name.
+    expect(here).toBeGreaterThanOrEqual(own);
+    expect(here - own).toBeLessThan(own * 0.01);
+  }
 });

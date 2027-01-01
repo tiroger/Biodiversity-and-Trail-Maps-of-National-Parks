@@ -16,6 +16,7 @@ npm run dev               # http://localhost:3000
 |---|---|
 | `/` | All parks on a map, by size or by age, with filters |
 | `/parks/[id]` | Notices, fees, campgrounds, things to do, wildlife and photos |
+| `/life` | One tree with every kind of living thing in all the parks. Point at a park to light up its share |
 | `/life/[id]` | The park's tree of life, and "I saw it!" |
 | `/album` | The family's own photos on a map, visit by visit. Without a sign-in it shows an example |
 | `/badges` | Badges, and keeping or loading a copy of the journal |

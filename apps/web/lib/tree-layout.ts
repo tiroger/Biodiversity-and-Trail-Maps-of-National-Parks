@@ -5,7 +5,7 @@ import { GROUPS } from "./life-names";
 
 const TAU = 2 * Math.PI;
 const GAP = 0.035;
-const DEPTH_RADIUS = [0, 0.16, 0.42, 0.66, 1];
+export const DEPTH_RADIUS = [0, 0.16, 0.42, 0.66, 1];
 
 type Polar = { a: number; r: number };
 export type TreeNode = {
@@ -29,16 +29,28 @@ export type TreeNode = {
 export type Leaf = TreeNode & { species: LifeSpecies; parent: TreeNode };
 export type Tree = { root: TreeNode; nodes: TreeNode[]; leaves: Leaf[] };
 
+export function node(key: string, parent: TreeNode | null, extra: Partial<TreeNode>): TreeNode {
+  const made: TreeNode = {
+    key, depth: parent ? parent.depth + 1 : 0, parent, children: [], leaves: 0, group: parent?.group ?? GROUPS[0]!, order: null, family: null, species: null,
+    target: { a: 0, r: 0 }, now: null, at: { a: 0, r: 0 }, span: [0, 0], leafRoom: 0, leafSize: 1.5, ...extra,
+  };
+  parent?.children.push(made);
+  return made;
+}
+
+/** Counts the leaves of every branch, and lists its nodes from the root outwards. */
+export function finish(root: TreeNode): TreeNode[] {
+  const nodes: TreeNode[] = [];
+  (function walk(n: TreeNode) {
+    nodes.push(n);
+    n.children.forEach(walk);
+    if (n.children.length) n.leaves = d3.sum(n.children, (c) => c.leaves);
+  })(root);
+  return nodes;
+}
+
 /** Builds the tree once per park: root, group, order, family, species. */
 export function growTree(species: LifeSpecies[]): Tree {
-  const node = (key: string, parent: TreeNode | null, extra: Partial<TreeNode>): TreeNode => {
-    const made: TreeNode = {
-      key, depth: parent ? parent.depth + 1 : 0, parent, children: [], leaves: 0, group: parent?.group ?? GROUPS[0]!, order: null, family: null, species: null,
-      target: { a: 0, r: 0 }, now: null, at: { a: 0, r: 0 }, span: [0, 0], leafRoom: 0, leafSize: 1.5, ...extra,
-    };
-    parent?.children.push(made);
-    return made;
-  };
   const byName = <T>(entries: Iterable<[string, T]>) => d3.sort(entries, (a, b) => d3.ascending(a[0], b[0]));
   const root = node("root", null, {});
   const grouped = d3.group(species, (s) => s.group, (s) => s.order ?? "", (s) => s.family ?? "");
@@ -54,12 +66,7 @@ export function growTree(species: LifeSpecies[]): Tree {
       }
     }
   }
-  const nodes: TreeNode[] = [];
-  (function walk(n: TreeNode) {
-    nodes.push(n);
-    n.children.forEach(walk);
-    if (n.children.length) n.leaves = d3.sum(n.children, (c) => c.leaves);
-  })(root);
+  const nodes = finish(root);
   return { root, nodes, leaves: nodes.filter((n): n is Leaf => n.depth === 4) };
 }
 
@@ -68,7 +75,7 @@ export function growTree(species: LifeSpecies[]): Tree {
  * square root of their size, so 60 mammals stay visible beside 1,700 plants.
  * An opened branch takes most of the circle.
  */
-export function arrange(tree: Tree, focus: string | null, radius: number) {
+export function arrange(tree: { root: TreeNode }, focus: string | null, radius: number) {
   const groups = tree.root.children;
   const weight = (g: TreeNode) => Math.sqrt(g.leaves) + 3;
   const free = TAU - GAP * groups.length;

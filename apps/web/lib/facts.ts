@@ -4,7 +4,7 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
 import type { ColorSnapshot } from "@parks/core/colors";
-import { lifeParks, parkLife, speciesDate } from "@parks/core/life";
+import { type AllLife, allLife, lifeParks, parkLife, speciesDate } from "@parks/core/life";
 import { openFacts } from "@parks/core/open";
 import { type ParkCard, parkCards, parkPage } from "@parks/core/site";
 
@@ -42,5 +42,9 @@ export const allCodes = () => facts().prepare("SELECT DISTINCT nps_api_code code
 
 let trees: (ReturnType<typeof lifeParks>[number] & { color: SiteColor | null })[] | undefined;
 export const treeParks = () => (trees ??= plain(lifeParks(facts())).map((park) => ({ ...park, color: colorOf(park.photos[0]?.url) })));
+let everything: AllLife | undefined;
+export const allSpecies = () => (everything ??= allLife(facts(), treeParks()));
+/** How many kinds of living things there are in all the parks together. */
+export const allKinds = () => allSpecies().groups.reduce((sum, [, orders]) => sum + orders.reduce((n, [, families]) => n + families.reduce((m, [, kinds]) => m + kinds, 0), 0), 0);
 export const listsFrom = () => speciesDate(facts());
 export const speciesOf = (id: string) => parkLife(facts(), treeParks(), id);
