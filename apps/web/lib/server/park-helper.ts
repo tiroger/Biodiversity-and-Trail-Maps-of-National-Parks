@@ -204,7 +204,7 @@ function isClosed(facts: DatabaseSync, camp: string, month: number): boolean {
 
 /** Claude misread the figures too often: it took the few easiest sites for the whole campground. The page shows the real chances. */
 const CHANCES = new RegExp([
-  String.raw`\b(book(ed|s|ings?)?|reserv\w*|cancel\w*|chances?|easiest|hardest|busy|full(?! hook)|fill(s|ed)?( up)?|sold out|reopen\w*|open(s|ed)? up|last.minute)\b`,
+  String.raw`\b(book(ed|s|ings?)?|reserv\w*|cancel\w*|chances?|easiest|hardest|busy|full(?! hook)|fill(s|ed)?(?! (water|your|the|a)\b)( up)?|sold out|reopen\w*|open(s|ed)? up|last.minute)\b`,
   // Praise sounds like a yes to "is it free?".
   String.raw`\b(good|great|best|better|safe) (\w+ )?(choices?|bets?|picks?|options?|places?)\b`,
   String.raw`\b(had|were|was)( \w+){0,3} (room|space|free|openings|spots?|available)\b`, String.raw`\b(llen\w+|ocupad\w+|solicitad\w+|libres?)\b`,
