@@ -150,6 +150,53 @@ CREATE TABLE thing_tag (
   PRIMARY KEY (thing_id, kind, value)
 ) STRICT, WITHOUT ROWID;
 
+-- Single campsites, for campgrounds that are booked at Recreation.gov.
+CREATE TABLE campsite (
+  site_id       TEXT PRIMARY KEY,                   -- Recreation.gov's own number
+  campground_id TEXT NOT NULL REFERENCES campground,
+  name          TEXT NOT NULL,
+  loop          TEXT,
+  kind          TEXT NOT NULL CHECK (kind IN ('any','tent','rv','walk_in','group','cabin','horse')),
+  latitude      REAL,
+  longitude     REAL,
+  people_max    INTEGER,
+  vehicle_ft    INTEGER,                            -- longest vehicle or trailer
+  shade         TEXT NOT NULL CHECK (shade IN ('yes','no','unknown')),
+  electric      TEXT NOT NULL CHECK (electric IN ('yes','no','unknown')),
+  campfire      TEXT NOT NULL CHECK (campfire IN ('yes','no','unknown')),
+  pets          TEXT NOT NULL CHECK (pets IN ('yes','no','unknown')),
+  accessible    INTEGER NOT NULL CHECK (accessible IN (0, 1)),
+  reservable    INTEGER NOT NULL CHECK (reservable IN (0, 1)),
+  photo_url     TEXT,
+  photo_credit  TEXT,
+  source_id     TEXT NOT NULL REFERENCES source
+) STRICT;
+CREATE INDEX campsite_campground ON campsite (campground_id);
+
+-- How last year's nights went. This is never whether a site is free now.
+CREATE TABLE campsite_month (
+  site_id      TEXT NOT NULL REFERENCES campsite,
+  month        INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  nights_open  INTEGER NOT NULL CHECK (nights_open > 0),
+  nights_taken INTEGER NOT NULL,
+  days_ahead   INTEGER,                             -- when the usual night was first booked; null if the usual night stayed free
+  nights_again INTEGER NOT NULL,                    -- booked again after somebody cancelled
+  PRIMARY KEY (site_id, month),
+  CHECK (nights_taken <= nights_open AND nights_again <= nights_taken)
+) STRICT, WITHOUT ROWID;
+CREATE TABLE campground_booking (
+  campground_id TEXT NOT NULL REFERENCES campground,
+  month         INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  nights_open   INTEGER NOT NULL CHECK (nights_open > 0),
+  nights_taken  INTEGER NOT NULL,
+  half_gone     INTEGER,                            -- days ahead by which half the nights were booked; null if they never were
+  again_percent INTEGER NOT NULL,                   -- of the booked nights, those booked again after somebody cancelled
+  late_percent  INTEGER NOT NULL,                   -- of the booked nights, those last booked in the final week
+  gone          TEXT NOT NULL,                      -- JSON: percent booked by each of DAYS_AHEAD in campsites.ts
+  source_id     TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (campground_id, month)
+) STRICT, WITHOUT ROWID;
+
 -- Places with a stamp for a Passport To Your National Parks. A family's stamps name one by its ID.
 CREATE TABLE stamp_place (
   place_id  TEXT NOT NULL,

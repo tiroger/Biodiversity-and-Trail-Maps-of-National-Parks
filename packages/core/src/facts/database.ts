@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { parse } from "csv-parse/sync";
 
 import type { BoundarySnapshot } from "./boundaries.ts";
+import { type CampsiteSnapshot, facilityOf, halfGone, lengthen, PHOTOS, strays } from "./campsites.ts";
 import { toNotice } from "./notices.ts";
 import type { NpsSnapshot } from "./nps.ts";
 import { durationMinutes, isKingsCanyon, isKingsCanyonStamp, openMonths, siteCount, stampPlaces, toProfile, yesNo } from "./nps.ts";
@@ -20,6 +21,7 @@ const PATHS = {
   photos: new URL("data/source/park-photos.csv", root),
   sounds: new URL("data/source/sounds.csv", root),
   cuts: new URL("data/source/sounds.json", root),
+  campsites: new URL("data/source/campsites.json", root),
 };
 
 export const PARK_COUNT = 64;
@@ -40,6 +42,7 @@ export type BuildReport = {
   parks: number;
   profiles: number;
   campgrounds: number;
+  campsites: number;
   alerts: number;
   thingsToDo: number;
   speciesPhotos: number;
@@ -65,6 +68,7 @@ export function buildFacts(path: string, species: SpeciesSnapshot, nps?: NpsSnap
     if (nps) {
       addProfiles(db, nps.parks);
       addCampgrounds(db, nps.campgrounds);
+      addCampsites(db);
       addAlerts(db, nps.alerts);
       addThingsToDo(db, nps.thingstodo);
       addStampPlaces(db, nps.stamps ?? []);
@@ -95,6 +99,28 @@ function addBoundaries(db: DatabaseSync, { fetched_on, outlines }: BoundarySnaps
   db.prepare("INSERT INTO source VALUES ('nps-boundaries', 'NPS Land Resources Division', 'https://public-nps.opendata.arcgis.com/', ?, 'Simplified. Not for legal or navigation use.')").run(fetched_on);
   const insert = db.prepare("INSERT INTO park_boundary VALUES (?, ?, 'nps-boundaries')");
   for (const [parkId, outline] of Object.entries(outlines)) insert.run(parkId, JSON.stringify(outline));
+}
+
+/** Each campground is known at Recreation.gov by the number in its reservation address. */
+function addCampsites(db: DatabaseSync): void {
+  const { fetched_on, nights, campgrounds } = JSON.parse(readFileSync(PATHS.campsites, "utf8")) as CampsiteSnapshot;
+  db.prepare("INSERT INTO source VALUES ('recreation-gov', 'Recreation.gov', 'https://ridb.recreation.gov/', ?, ?)").run(fetched_on, `Bookings for ${nights.join(" to ")}. Not which sites are free now.`);
+  const site = db.prepare("INSERT INTO campsite VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recreation-gov')");
+  const siteMonth = db.prepare("INSERT INTO campsite_month VALUES (?, ?, ?, ?, ?, ?)");
+  const month = db.prepare("INSERT INTO campground_booking VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'recreation-gov')");
+  for (const { campground_id, reservation_url } of db.prepare("SELECT campground_id, reservation_url FROM campground").all() as { campground_id: string; reservation_url: string | null }[]) {
+    const campground = campgrounds[facilityOf(reservation_url) ?? ""];
+    if (!campground) continue;
+    const sites = campground.sites.map(lengthen);
+    const lost = strays(sites);
+    for (const entry of sites) {
+      const [longitude, latitude] = (!lost.has(entry.id) && entry.at) || [null, null];
+      site.run(entry.id, campground_id, entry.name, entry.loop, entry.kind, latitude, longitude, entry.people, entry.vehicle_ft, entry.shade, entry.electric, entry.campfire, entry.pets,
+        Number(entry.accessible), Number(entry.reservable), entry.photo && PHOTOS + entry.photo[0], entry.photo?.[1] ?? null);
+      for (const [number, [open, taken, ahead, again]] of Object.entries(entry.months)) siteMonth.run(entry.id, Number(number), open, taken, ahead < 0 ? null : ahead, again);
+    }
+    for (const [number, { open, taken, gone, again, late }] of Object.entries(campground.months)) month.run(campground_id, Number(number), open, taken, halfGone(gone), again, late, JSON.stringify(gone));
+  }
 }
 
 function addPictures(db: DatabaseSync, snapshot: PictureSnapshot): void {
@@ -281,6 +307,7 @@ function totals(db: DatabaseSync) {
     parks: count(db, "SELECT count(*) n FROM park"),
     profiles: count(db, "SELECT count(*) n FROM park_profile"),
     campgrounds: count(db, "SELECT count(*) n FROM campground"),
+    campsites: count(db, "SELECT count(*) n FROM campsite"),
     alerts: count(db, "SELECT count(DISTINCT alert_id) n FROM alert"),
     thingsToDo: count(db, "SELECT count(*) n FROM thing_to_do"),
     speciesPhotos: count(db, "SELECT count(*) n FROM species_image"),

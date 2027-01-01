@@ -5,6 +5,7 @@ Explore the 64 US national parks, see what lives in each one, and keep a family 
 **https://nationalparks.cyclingscientist.com**
 
 - **Parks**: a map of them all, and a page for each with notices, fees, campgrounds, things to do and a 3D trail map.
+- **Camp**: a night map of every campground, with how early each site went last year and how often sites opened up again.
 - **Tree of life**: every kind of living thing on the parks' species lists, drawn with D3.
 - **Album**: the family's own photos on a map. Only the signed-in family sees them. Everyone else sees an example.
 - **Badges**: for visits, and for plants and animals seen.
@@ -36,8 +37,4 @@ npm run dev             # http://localhost:3000
 | [infrastructure/terraform](infrastructure/terraform/README.md) | Everything on AWS |
 | `tools/photo-helper` | Copies park photos from a Mac's photo library |
 
-Park facts are from the National Park Service and Wikipedia, and photos from the National Park Service and Wikimedia Commons. The site credits each one.
-
-## Where it began
-
-In 2019, as a Flask app by Joe Zhuo, Ming Lei, Roger Lefort and Serge Guilao. That version is in the git history.
+Park facts are from the National Park Service and Wikipedia, photos from the National Park Service and Wikimedia Commons, and campsites from Recreation.gov. The site credits each one.

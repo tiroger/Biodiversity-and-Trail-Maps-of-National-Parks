@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 
+import { type Camp, campPlan, camps } from "@parks/core/camp";
 import type { ColorSnapshot } from "@parks/core/colors";
 import { type AllLife, allLife, lifeParks, parkLife, speciesDate } from "@parks/core/life";
 import { openFacts } from "@parks/core/open";
@@ -50,3 +51,7 @@ export const allSpecies = () => (everything ??= allLife(facts(), treeParks()));
 export const allKinds = () => allSpecies().groups.reduce((sum, [, orders]) => sum + orders.reduce((n, [, families]) => n + families.reduce((m, [, kinds]) => m + kinds, 0), 0), 0);
 export const listsFrom = () => speciesDate(facts());
 export const speciesOf = (id: string) => parkLife(facts(), treeParks(), id);
+
+let grounds: Camp[] | undefined;
+export const allCamps = () => (grounds ??= plain(camps(facts())));
+export const campOf = (id: string) => campPlan(facts(), id);

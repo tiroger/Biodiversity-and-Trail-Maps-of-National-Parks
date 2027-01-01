@@ -83,6 +83,7 @@ export default async function ParkPage({ params }: Props) {
         <h2 id="camping">{park.campgrounds.length ? "Camping" : "The map"}</h2>
         <div>
         {park.campgrounds.length > 0 && <>
+          <Link className="button" href={`/camp?park=${park.id}`}>Find a campsite</Link>
           <p className="soft">We worked out the open months from the closing dates each park lists. Check with the park before you book.</p>
           <MonthsKey />
           <ul className="camps">
