@@ -2,7 +2,7 @@
 
 import type { BadgeProgress, Find, JournalRecord } from "@parks/core/journal";
 import {
-  addSighting, addVisit, badgeProgress, parkMarks, readJournal, removeMember, removeSighting, removeVisit, toggleWish,
+  addSighting, addStamp, addVisit, badgeProgress, parkMarks, readJournal, removeMember, removeVisit, takeBack, toggleWish,
 } from "@parks/core/journal";
 import { addPhotos, daysInParks, type LoosePhoto, type ParkDay, type Stop, stopsOf, type Suggestion, togglePresence } from "@parks/core/album";
 import { addChanges, type Change, changesBetween, dropSent, joinJournals, sameRecords, withUnsent } from "@parks/core/sync";
@@ -26,6 +26,7 @@ const FAMILY = "park-family-journal";
 const DAYS = "park-photo-days";
 export type Member = Extract<JournalRecord, { type: "member" }>;
 export type Sighting = Extract<JournalRecord, { type: "sighting" }>;
+export type Stamp = Extract<JournalRecord, { type: "stamp" }>;
 export type Visit = Extract<JournalRecord, { type: "visit" }>;
 
 type State = {
@@ -216,11 +217,20 @@ export const journal = {
       else if (member.read_aloud) say(`You found ${article(titleOf(species))}!`);
     });
   },
-  takeBack(sighting: Sighting) { void save({ records: removeSighting(state.records, sighting.id) }); },
-  changeDay(sighting: Sighting, on: string) {
-    if (!on || on > today() || !sighting.species_id) return;
-    const { park_id, species_id, label } = sighting;
-    void save({ records: addSighting(removeSighting(state.records, sighting.id), { member_id: state.memberId!, park_id, species_id, label, on }, newId) });
+  /** Stamps the passport, and says when that is done, which is later if it has to ask who is exploring. */
+  stamp(place: { place_id: string; name: string }, parkId: string, done?: () => void) {
+    asPerson((member) => {
+      void save({ records: addStamp(state.records, { member_id: member.id, park_id: parkId, place_id: place.place_id, label: place.name, on: today() }, newId) });
+      done?.();
+    });
+  },
+  takeBack(entry: Sighting | Stamp) { void save({ records: takeBack(state.records, entry.id) }); },
+  changeDay(entry: Sighting | Stamp, on: string) {
+    if (!on || on > today()) return;
+    const left = takeBack(state.records, entry.id);
+    const again = { member_id: state.memberId!, park_id: entry.park_id, label: entry.label, on };
+    if (entry.type === "stamp") void save({ records: addStamp(left, { ...again, place_id: entry.place_id }, newId) });
+    else if (entry.species_id) void save({ records: addSighting(left, { ...again, species_id: entry.species_id }, newId) });
   },
   visited(parkId: string, on: string) {
     asPerson((member) => { if (on && on <= today()) void save({ records: addVisit(state.records, { member_id: member.id, park_id: parkId, on }, newId) }); });
@@ -335,6 +345,7 @@ export function useJournal() {
     ...current, members: all,
     person: all.find((member) => member.id === current.memberId) ?? null,
     sightings: sightingsOf(current),
+    stamps: current.records.filter((record): record is Stamp => record.type === "stamp" && record.member_ids.includes(current.memberId!)),
     visits: current.records.filter((record): record is Visit => record.type === "visit" && record.member_ids.includes(current.memberId!)),
     /** Where the current explorer has been, from the first time to the last. `trail` is where anyone in the family has. */
     stops, trail, marks,

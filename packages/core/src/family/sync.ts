@@ -62,6 +62,9 @@ export function withUnsent(family: JournalRecord[], unsent: Change[], here: Jour
 
 const near = (day: string, by: number) => new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10);
 
+/** What was found, or where the stamp is from. */
+const of = (record: Extract<JournalRecord, { on: string }>) => (record.type === "sighting" ? `species ${record.species_id}` : `place ${record.place_id}`);
+
 /**
  * Brings one journal into another. Explorers with the same nickname are the
  * same person, and what both journals already have is not added twice.
@@ -78,12 +81,11 @@ export function joinJournals(family: JournalRecord[], other: JournalRecord[]): J
   }
   const who = (ids: string[]) => [...new Set(ids.flatMap((id) => people.get(id) ?? []))];
 
-  // Finds first: a visit that was only made by a find is not needed if the family already has the find.
+  // Finds and stamps first: a visit that was only made by one is not needed if the family already has it.
   const finds = other.flatMap((record) => {
-    if (record.type !== "sighting") return [];
-    const member_ids = who(record.member_ids).filter((id) => !records.some((entry) =>
-      entry.type === "sighting" && entry.park_id === record.park_id && entry.species_id === record.species_id && entry.member_ids.includes(id)));
-    return member_ids.length && !records.some((entry) => entry.type === "sighting" && entry.id === record.id) ? [{ ...record, member_ids }] : [];
+    if (record.type !== "sighting" && record.type !== "stamp") return [];
+    const member_ids = who(record.member_ids).filter((id) => !records.some((entry) => "on" in entry && entry.park_id === record.park_id && of(entry) === of(record) && entry.member_ids.includes(id)));
+    return member_ids.length && !records.some((entry) => entry.type === record.type && entry.id === record.id) ? [{ ...record, member_ids }] : [];
   });
   /** What each visit is called in the joined journal. */
   const visits = new Map<string, string>();

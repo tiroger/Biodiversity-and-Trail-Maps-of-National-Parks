@@ -22,6 +22,7 @@
     "sync:species": "node src/facts/sync-species.ts",
     "sync:pictures": "node src/facts/build.ts && node src/facts/sync-pictures.ts",
     "sync:boundaries": "node src/facts/sync-boundaries.ts",
+    "sync:sounds": "node src/facts/sync-sounds.ts",
     "sync:colors": "node src/facts/sync-colors.ts",
     "build:facts": "node src/facts/build.ts",
     "test": "vitest run",

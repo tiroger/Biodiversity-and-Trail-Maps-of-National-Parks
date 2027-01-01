@@ -61,6 +61,8 @@ export type ParkPage = ParkCard & {
   nps_code: string;
   campgrounds: Campground[];
   things: ThingToDo[];
+  /** Where a passport can be stamped. */
+  stamp_places: { place_id: string; name: string }[];
   wildlife: { group: LifeGroup; species: number }[];
   outline: Outline | null;
   nps_checked_on: string | null;
@@ -117,6 +119,7 @@ export function parkPage(db: DatabaseSync, card: ParkCard): ParkPage {
               (SELECT json_group_array(value) FROM thing_tag g WHERE g.thing_id = t.thing_id AND g.kind = 'activity') activities
          FROM thing_to_do t JOIN thing_park tp USING (thing_id) WHERE tp.park_id = ? ORDER BY t.title`,
     ).map((row) => ({ ...row, activities: JSON.parse(row.activities) })),
+    stamp_places: all("SELECT place_id, name FROM stamp_place WHERE park_id = ? ORDER BY name COLLATE NOCASE"),
     wildlife: [...wildlife].map(([group, species]) => ({ group, species })).sort((a, b) => b.species - a.species),
     outline: outline ? JSON.parse(outline.outline) : null,
     nps_checked_on: (db.prepare("SELECT fetched_on FROM source WHERE source_id = 'nps-api'").get() as { fetched_on: string } | undefined)?.fetched_on ?? null,

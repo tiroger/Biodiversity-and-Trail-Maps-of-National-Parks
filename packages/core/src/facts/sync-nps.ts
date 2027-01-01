@@ -14,4 +14,4 @@ if (existsSync(target)) checkNothingVanished(JSON.parse(readFileSync(target, "ut
 const draft = new URL("nps.json.tmp", directory);
 writeFileSync(draft, JSON.stringify(snapshot));
 renameSync(draft, target);
-console.log(`Saved ${snapshot.parks.length} park records, ${snapshot.campgrounds.length} campgrounds, ${snapshot.alerts.length} alerts and ${snapshot.thingstodo.length} activities.`);
+console.log(`Saved ${snapshot.parks.length} park records, ${snapshot.campgrounds.length} campgrounds, ${snapshot.alerts.length} alerts, ${snapshot.thingstodo.length} activities and ${snapshot.stamps?.length} stamp places.`);

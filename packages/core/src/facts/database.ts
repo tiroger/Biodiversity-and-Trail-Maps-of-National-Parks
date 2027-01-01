@@ -6,9 +6,10 @@ import { parse } from "csv-parse/sync";
 import type { BoundarySnapshot } from "./boundaries.ts";
 import { toNotice } from "./notices.ts";
 import type { NpsSnapshot } from "./nps.ts";
-import { durationMinutes, isKingsCanyon, openMonths, siteCount, toProfile, yesNo } from "./nps.ts";
+import { durationMinutes, isKingsCanyon, isKingsCanyonStamp, openMonths, siteCount, stampPlaces, toProfile, yesNo } from "./nps.ts";
 import type { PictureSnapshot } from "./pictures.ts";
 import { pictureNames, thumbnail, UNSUITABLE } from "./pictures.ts";
+import type { SoundCut } from "./sounds.ts";
 import type { SpeciesRow, SpeciesSnapshot } from "./species.ts";
 import { mostCommon, speciesId, strongerRecord, toSpecies } from "./species.ts";
 
@@ -17,6 +18,8 @@ const PATHS = {
   schema: new URL("schema.sql", import.meta.url),
   parks: new URL("data/source/parks.csv", root),
   photos: new URL("data/source/park-photos.csv", root),
+  sounds: new URL("data/source/sounds.csv", root),
+  cuts: new URL("data/source/sounds.json", root),
 };
 
 export const PARK_COUNT = 64;
@@ -40,6 +43,8 @@ export type BuildReport = {
   alerts: number;
   thingsToDo: number;
   speciesPhotos: number;
+  speciesSounds: number;
+  stampPlaces: number;
   species: number;
   parkSpecies: number;
   present: number;
@@ -62,10 +67,12 @@ export function buildFacts(path: string, species: SpeciesSnapshot, nps?: NpsSnap
       addCampgrounds(db, nps.campgrounds);
       addAlerts(db, nps.alerts);
       addThingsToDo(db, nps.thingstodo);
+      addStampPlaces(db, nps.stamps ?? []);
     }
     addChosenPhotos(db);
     if (boundaries) addBoundaries(db, boundaries);
     const counts = addSpecies(db, species);
+    addSounds(db);
     if (pictures) addPictures(db, pictures);
     db.exec("COMMIT");
     const report = { ...totals(db), ...counts };
@@ -97,6 +104,20 @@ function addPictures(db: DatabaseSync, snapshot: PictureSnapshot): void {
   for (const { species_id, scientific_name } of db.prepare("SELECT species_id, scientific_name FROM species").all() as { species_id: string; scientific_name: string }[]) {
     const picture = pictureNames(scientific_name).map((name) => byName.get(name)).find(Boolean);
     if (picture) insert.run(species_id, thumbnail(picture.url), picture.page_url, picture.artist, picture.license, picture.license_url);
+  }
+}
+
+/** One recording can be of several species, when parks file one animal under different scientific names, or under a subspecies. */
+function addSounds(db: DatabaseSync): void {
+  db.prepare("INSERT INTO source VALUES ('nps-sounds', 'National Park Service recordings', 'https://www.nps.gov/subjects/sound/gallery.htm', '2027-01-01', 'Public domain. Each has its own credit. Not to be played in a park.')").run();
+  const cuts = JSON.parse(readFileSync(PATHS.cuts, "utf8")) as Record<string, SoundCut>;
+  const insert = db.prepare(
+    `INSERT INTO species_sound SELECT species_id, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'nps-sounds' FROM species
+      WHERE scientific_name = ?1 OR substr(scientific_name, 1, length(?1) + 1) = ?1 || ' '`);
+  for (const row of readCsv(PATHS.sounds)) {
+    const cut = cuts[row.name!];
+    if (!cut || cut.source !== row.audio_url) throw new Error(`Run npm run sync:sounds: ${row.name} has changed`);
+    for (const name of row.species!.split("|")) insert.run(name, row.name!, row.verb || null, cut.seconds, cut.levels, row.title!, row.credit!, row.page_url!);
   }
 }
 
@@ -199,6 +220,15 @@ function addThingsToDo(db: DatabaseSync, records: NpsSnapshot["thingstodo"]): vo
   }
 }
 
+/** Sequoia and Kings Canyon share one list here too. */
+function addStampPlaces(db: DatabaseSync, records: NonNullable<NpsSnapshot["stamps"]>): void {
+  const insert = db.prepare("INSERT INTO stamp_place VALUES (?, ?, ?, 'nps-api')");
+  for (const code of npsApiCodes()) for (const { place_id, name } of stampPlaces(records, code)) {
+    const parkId = code === "seki" ? (isKingsCanyonStamp(name) ? "kica" : "sequ") : parksForCode(db, code)[0]!;
+    insert.run(place_id, parkId, name);
+  }
+}
+
 function addSpecies(db: DatabaseSync, snapshot: SpeciesSnapshot) {
   const lists = Object.entries(snapshot.parks).map(([code, list]) => ({ code, rows: list.map(toSpecies) }));
   const rows = lists.flatMap((list) => list.rows);
@@ -254,6 +284,8 @@ function totals(db: DatabaseSync) {
     alerts: count(db, "SELECT count(DISTINCT alert_id) n FROM alert"),
     thingsToDo: count(db, "SELECT count(*) n FROM thing_to_do"),
     speciesPhotos: count(db, "SELECT count(*) n FROM species_image"),
+    speciesSounds: count(db, "SELECT count(*) n FROM species_sound"),
+    stampPlaces: count(db, "SELECT count(*) n FROM stamp_place"),
     species: count(db, "SELECT count(*) n FROM species"),
     parkSpecies: count(db, "SELECT count(*) n FROM park_species"),
     present: count(db, "SELECT count(*) n FROM park_species WHERE presence = 'present'"),

@@ -27,10 +27,11 @@ import { PhotoButton, type Shot } from "./PhotoViewer";
 import { SwapPhoto } from "./SwapPhoto";
 import { Tick } from "./Tick";
 import type { SiteColor } from "./Tone";
+import { Voice } from "./Voice";
 
 export type TreePark = { id: string; name: string; species: number; photos: { url: string; alt: string; credit: string }[]; color: SiteColor | null; x: number; y: number };
-type Light = "protect" | "found" | "only";
-const LIGHTS: { id: Light; name: string }[] = [{ id: "protect", name: "Needs protection" }, { id: "found", name: "Found by you" }, { id: "only", name: "On no other park's list" }];
+type Light = "heard" | "protect" | "found" | "only";
+const LIGHTS: { id: Light; name: string }[] = [{ id: "heard", name: "You can hear it" }, { id: "protect", name: "Needs protection" }, { id: "found", name: "Found by you" }, { id: "only", name: "On no other park's list" }];
 
 export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: TreePark[]; /** Parks without a list, and so without a tree. */ bare: { id: string; name: string; color: SiteColor | null }[]; /** How many kinds of living things all the parks have together. */ kinds: number; land: string; listsFrom: string }) {
   const { person, sightings } = useJournal();
@@ -80,7 +81,7 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
   const pinned = tree?.leaves.find((leaf) => leaf.species.id === pinnedId) ?? null;
   const found = useMemo(() => new Map(sightings.filter((entry) => entry.park_id === treeId).map((entry) => [entry.species_id!, entry])), [sightings, treeId]);
   const lights: Record<Light, (s: LifeSpecies) => boolean> = {
-    protect: (s) => NEEDS_PROTECTION.has(s.conservation), found: (s) => found.has(s.id), only: (s) => s.parks.length === 1,
+    heard: (s) => s.sound !== undefined, protect: (s) => NEEDS_PROTECTION.has(s.conservation), found: (s) => found.has(s.id), only: (s) => s.parks.length === 1,
   };
   const lit = light && (light !== "found" || found.size) ? light : null;
 
@@ -227,7 +228,7 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
           </div>
           <Fold open={pinned !== null} className="card-fold">
             {pinned && <SpeciesCard key={`${treeId}/${pinned.species.id}`} ref={card} leaf={pinned} family={tree!.leaves.filter((leaf) => leaf.parent === pinned.parent && leaf.species.picture)} parks={parks} here={treeId} land={land} seen={found.get(pinned.species.id) ?? null}
-              nickname={person?.nickname ?? ""} onSaw={() => saw(pinned)} onFollow={(id) => go(id, pinned.species)} />}
+              nickname={person?.nickname ?? ""} onSaw={() => saw(pinned)} onFollow={(id) => go(id, pinned.species)} onPlay={(at) => view.current?.sing(pinned.species, at)} />}
           </Fold>
           <nav className="rows" aria-label="Branches">
             <button type="button" aria-pressed={!focus} style={tint("#f2f6ea")} onClick={() => open(null)}><span className="swatch" /><span>Whole tree</span><span className="count">{park.species.toLocaleString("en-US")}</span></button>
@@ -306,8 +307,8 @@ function Credit({ picture }: { picture: NonNullable<LifeSpecies["picture"]> }) {
 const speciesShot = ({ species: s }: Leaf): Shot =>
   ({ small: s.picture!.url, large: s.picture!.url.replace("/500px-", "/960px-"), caption: titleOf(s), credit: `Photo: ${s.picture!.credit}`, page: s.picture!.page });
 
-function SpeciesCard({ ref, leaf, family: relatives, parks, here, land, seen, nickname, onSaw, onFollow }: {
-  ref: React.Ref<HTMLElement>; leaf: Leaf; /** Everything in its family that has a photo, to swipe through. */ family: Leaf[]; parks: TreePark[]; here: string; land: string; seen: Parameters<typeof journal.takeBack>[0] | null; nickname: string; onSaw: () => void; onFollow: (id: string) => void;
+function SpeciesCard({ ref, leaf, family: relatives, parks, here, land, seen, nickname, onSaw, onFollow, onPlay }: {
+  ref: React.Ref<HTMLElement>; leaf: Leaf; /** Everything in its family that has a photo, to swipe through. */ family: Leaf[]; parks: TreePark[]; here: string; land: string; seen: Parameters<typeof journal.takeBack>[0] | null; nickname: string; onSaw: () => void; onFollow: (id: string) => void; onPlay: (at: () => number | null) => void;
 }) {
   const s = leaf.species;
   const [reading, setReading] = useState(false);
@@ -321,6 +322,7 @@ function SpeciesCard({ ref, leaf, family: relatives, parks, here, land, seen, ni
       {s.picture && <div className="card-photo"><PhotoButton shots={relatives.map(speciesShot)} first={relatives.indexOf(leaf)}><Photo leaf={leaf} alt={titleOf(s)} /></PhotoButton><Credit picture={s.picture} /></div>}
       <h2>{titleOf(s)}</h2>
       <p className="latin" lang={s.common ? "la" : undefined}>{s.common ? s.scientific : "Known only by its scientific name in this list"}</p>
+      {s.sound && <Voice sound={s.sound} onPlay={onPlay} />}
       <div className="actions">
         {seen ? <span className="done"><Tick />Found</span> : <button type="button" className="sun" onClick={onSaw}>I saw it!</button>}
         <button type="button" className="outline" aria-pressed={reading} onClick={() => { if (reading) return hush(); say(aboutLeaf(leaf), () => setReading(false)); setReading(true); }}>{reading ? "Stop reading" : "Read it to me"}</button>

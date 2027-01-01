@@ -11,6 +11,9 @@ export type NpsPark = {
   images: { url: string; title: string; altText: string; caption: string; credit: string }[];
 };
 
+/** A place with a passport stamp. NPS gives it no position. */
+export type NpsStampPlace = { id: string; label: string; parks: { parkCode: string }[] };
+
 export type ParkProfile = {
   npsApiCode: string;
   summary: string;
@@ -119,6 +122,8 @@ export type NpsSnapshot = {
   campgrounds: NpsCampground[];
   alerts: NpsAlert[];
   thingstodo: NpsThing[];
+  /** Not in a download from before 2027. */
+  stamps?: NpsStampPlace[];
 };
 
 const DAY_MS = 86_400_000;
@@ -198,6 +203,18 @@ export function durationMinutes(text: string | undefined): [number, number] | nu
  * this line, with none between 36.64 and 36.73.
  */
 export const isKingsCanyon = (latitude: number): boolean => latitude > 36.69;
+/** Stamp places have no position. Their visitor centers do, and were checked against the same line on 2027-01-01. */
+export const isKingsCanyonStamp = (label: string): boolean => /Kings Canyon|Grant Grove|Cedar Grove/i.test(label);
+
+/** One place can be listed twice, once as a visitor center and once as a place, and has one stamp. */
+export function stampPlaces(records: NpsStampPlace[], code: string): { place_id: string; name: string }[] {
+  const names = new Map<string, { place_id: string; name: string }>();
+  for (const { id, label, parks } of records.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
+    const name = label.trim();
+    if (name && parks.some(({ parkCode }) => parkCode === code) && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), { place_id: id.toLowerCase(), name });
+  }
+  return [...names.values()].toSorted((a, b) => a.name.localeCompare(b.name, "en"));
+}
 
 async function list<T>(endpoint: string, codes: string[], apiKey: string): Promise<T[]> {
   const response = await fetch(`https://developer.nps.gov/api/v1/${endpoint}?parkCode=${codes.join(",")}&limit=5000`, {
@@ -212,18 +229,20 @@ async function list<T>(endpoint: string, codes: string[], apiKey: string): Promi
 export const fetchAlerts = (codes: string[], apiKey: string) => list<NpsAlert>("alerts", codes, apiKey);
 
 export async function fetchNps(codes: string[], apiKey: string): Promise<NpsSnapshot> {
-  const [parks, campgrounds, alerts, thingstodo] = await Promise.all([
+  const [parks, campgrounds, alerts, thingstodo, stamps] = await Promise.all([
     list<NpsPark>("parks", codes, apiKey), list<NpsCampground>("campgrounds", codes, apiKey), fetchAlerts(codes, apiKey), list<NpsThing>("thingstodo", codes, apiKey),
+    list<NpsStampPlace>("passportstamplocations", codes, apiKey),
   ]);
   const received = new Set(parks.map((park) => park.parkCode));
   const missing = codes.filter((code) => !received.has(code));
   if (missing.length) throw new Error(`NPS returned no record for: ${missing.join(", ")}`);
-  return { fetched_on: new Date().toISOString().slice(0, 10), parks, campgrounds, alerts, thingstodo };
+  return { fetched_on: new Date().toISOString().slice(0, 10), parks, campgrounds, alerts, thingstodo, stamps };
 }
 
 /** Updates run with nobody watching, so a download that has lost half of something is refused. Notices come and go, so they are not counted. */
 export function checkNothingVanished(before: NpsSnapshot, now: NpsSnapshot): void {
-  for (const part of ["parks", "campgrounds", "thingstodo"] as const) {
-    if (now[part].length < before[part].length / 2) throw new Error(`NPS sent ${now[part].length} ${part}. Last time there were ${before[part].length}.`);
+  for (const part of ["parks", "campgrounds", "thingstodo", "stamps"] as const) {
+    const [sent, had] = [now[part]?.length ?? 0, before[part]?.length ?? 0];
+    if (sent < had / 2) throw new Error(`NPS sent ${sent} ${part}. Last time there were ${had}.`);
   }
 }

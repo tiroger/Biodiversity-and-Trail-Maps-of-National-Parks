@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addSighting, addVisit, type JournalRecord, removeMember, toggleWish } from "../src/family/journal.ts";
+import { addSighting, addStamp, addVisit, type JournalRecord, removeMember, toggleWish } from "../src/family/journal.ts";
 import { SharedRecord } from "../src/family/records.ts";
 import { addChanges, type Change, changesBetween, dropSent, joinJournals, sameRecords, withUnsent } from "../src/family/sync.ts";
 
@@ -73,6 +73,14 @@ describe("bringing a device's journal into the family's", () => {
     expect(joinJournals(family, saw([member("d1", "Fern")], "d1", "elk", "2027-08-01", ids("d")))).toEqual(family);
     const wish = toggleWish([member("d1", "Fern")], { member_id: "d1", park_id: "zion" }, ids("w"));
     expect(only(joinJournals(joinJournals(family, wish), wish), "wishlist_item")).toHaveLength(1);
+  });
+  it("brings stamps along once", () => {
+    const place = { park_id: "yell", place_id: "old-faithful", label: "Old Faithful", on: "2027-06-03" };
+    const device = addStamp([member("d1", "Fern")], { member_id: "d1", ...place }, ids("d"));
+    const joined = joinJournals(family, device);
+    expect(only(joined, "stamp")).toMatchObject([{ member_ids: ["f1"], visit_id: only(joined, "visit")[0]!.id }]);
+    expect(only(joined, "visit")).toMatchObject([{ end_on: "2027-06-03" }]);
+    expect(joinJournals(joined, addStamp([member("d1", "Fern")], { member_id: "d1", ...place, on: "2027-09-01" }, ids("e")))).toEqual(joined);
   });
   it("keeps a visit someone added themselves", () => {
     const device = addVisit([member("d1", "Fern")], { member_id: "d1", park_id: "zion", on: "2026-04-01" }, ids("v"));

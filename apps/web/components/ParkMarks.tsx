@@ -10,7 +10,7 @@ import { Fold } from "./Fold";
 
 /** Been there, and want to go. */
 export function ParkMarks({ parkId }: { parkId: string }) {
-  const { person, visits, sightings, marks, records, stops } = useJournal();
+  const { person, visits, sightings, stamps, marks, records, stops } = useJournal();
   const [asking, setAsking] = useState(false);
   const [on, setOn] = useState("");
   const here = visits.filter((visit) => visit.park_id === parkId).sort((a, b) => (a.start_on < b.start_on ? 1 : -1));
@@ -34,12 +34,14 @@ export function ParkMarks({ parkId }: { parkId: string }) {
           {seen.map((stop) => <li key={stop.key} className="unfold"><span>You were here on {daysName(stop.start_on, stop.end_on)}</span><Link href={`/album?visit=new-${stop.key}`}>See the photos</Link></li>)}
           {here.map((visit) => {
             const finds = sightings.filter((sighting) => sighting.visit_id === visit.id).length;
+            const inked = stamps.filter((stamp) => stamp.visit_id === visit.id).length;
+            const did = [finds && count(finds, "find"), inked && count(inked, "stamp")].filter(Boolean).join(" and ");
             const photos = photosOf(records, visit.id).length;
             return (
               <li key={visit.id} className="unfold">
-                <span>{person?.nickname} was here on {dayName(visit.start_on)}{visit.end_on !== visit.start_on && ` to ${dayName(visit.end_on)}`}{finds > 0 && `, with ${finds} find${finds === 1 ? "" : "s"}`}</span>
+                <span>{person?.nickname} was here on {dayName(visit.start_on)}{visit.end_on !== visit.start_on && ` to ${dayName(visit.end_on)}`}{did && `, with ${did}`}</span>
                 {photos > 0 && <Link href={`/album?visit=${visit.id}`}>See your {count(photos, "photo")}</Link>}
-                {!finds && !photos && <button className="quiet" type="button" onClick={() => journal.forgetVisit(visit)}>Remove</button>}
+                {!did && !photos && <button className="quiet" type="button" onClick={() => journal.forgetVisit(visit)}>Remove</button>}
               </li>
             );
           })}

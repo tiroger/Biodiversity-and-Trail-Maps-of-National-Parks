@@ -150,6 +150,15 @@ CREATE TABLE thing_tag (
   PRIMARY KEY (thing_id, kind, value)
 ) STRICT, WITHOUT ROWID;
 
+-- Places with a stamp for a Passport To Your National Parks. A family's stamps name one by its ID.
+CREATE TABLE stamp_place (
+  place_id  TEXT NOT NULL,
+  park_id   TEXT NOT NULL REFERENCES park,
+  name      TEXT NOT NULL,
+  source_id TEXT NOT NULL REFERENCES source,
+  PRIMARY KEY (park_id, place_id)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE alert (
   alert_id    TEXT NOT NULL,
   park_id     TEXT NOT NULL REFERENCES park,
@@ -185,6 +194,19 @@ CREATE TABLE species_image (
   license     TEXT NOT NULL,
   license_url TEXT,
   source_id   TEXT NOT NULL REFERENCES source
+) STRICT;
+
+-- A recording of the animal, in the public domain and by NPS. Its files are in apps/web/public/sounds.
+CREATE TABLE species_sound (
+  species_id TEXT PRIMARY KEY REFERENCES species,
+  sound      TEXT NOT NULL,                         -- the name of its files
+  verb       TEXT,                                  -- what the animal does, where NPS says so
+  seconds    REAL NOT NULL CHECK (seconds > 0),
+  levels     TEXT NOT NULL,                         -- how loud it is, 0 to 9, 15 times a second
+  title      TEXT NOT NULL,
+  credit     TEXT NOT NULL,                         -- always shown with the sound
+  page_url   TEXT NOT NULL,
+  source_id  TEXT NOT NULL REFERENCES source
 ) STRICT;
 
 CREATE TABLE park_species (

@@ -9,10 +9,12 @@ import { GROUPS } from "@/lib/life-names";
 import { Badge } from "./Badge";
 import { BadgeDialog } from "./BadgeDialog";
 import { tint } from "./Icon";
+import { Passport } from "./Passport";
+import type { StampPark } from "./Stamp";
 
 const amount = (badge: BadgeProgress) => (badge.next === null ? "Finished" : `${badge.have} of ${badge.next}`);
 
-export function BadgeShelf() {
+export function BadgeShelf({ parks }: { parks: StampPark[] }) {
   const { person, badges, sightings, marks, note, shared } = useJournal();
   const [chosen, setChosen] = useState<string | null>(null);
   const next = nextBadge(badges, GROUPS.map((group) => group.id));
@@ -41,6 +43,7 @@ export function BadgeShelf() {
           </li>
         ))}
       </ul>
+      <Passport parks={parks} />
       <div className="copies">
         <p>{shared ? "Your journal is shared by the whole family." : "Your journal is kept only in this browser."}</p>
         <button type="button" className="quiet" onClick={keepCopy}>Keep a copy</button>

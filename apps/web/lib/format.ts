@@ -20,6 +20,9 @@ export function area(acres: number): string {
 
 const long = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 export const dayName = (day: string) => long.format(new Date(`${day}T00:00:00Z`));
+const short = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+/** "Aug 4, 2026", as on a stamp. */
+export const stampDay = (day: string) => short.format(new Date(`${day}T00:00:00Z`));
 const monthDay = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 /** "April 3 to 5, 2025", or one day if the visit was that short. */
 export function daysName(from: string, to: string): string {
