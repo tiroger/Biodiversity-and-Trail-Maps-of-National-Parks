@@ -1,6 +1,9 @@
 import type { Camp, CampMonth, CampPlan, Campsite } from "@parks/core/camp";
 import { DAYS_AHEAD } from "@parks/core/campsites";
 
+import { count, MONTHS, webLink } from "./format";
+import type { HelperPick, Need } from "./helper-answer";
+
 const plans = new Map<string, Promise<CampPlan>>();
 /** One campground's sites, downloaded once. */
 export function planOf(id: string): Promise<CampPlan> {
@@ -16,7 +19,6 @@ export function planOf(id: string): Promise<CampPlan> {
   return plan;
 }
 
-export type Need = "tent" | "rv" | "shade" | "electric" | "campfire" | "pets" | "accessible";
 export const NEEDS: { id: Need; label: string }[] = [
   { id: "tent", label: "Tent" }, { id: "rv", label: "RV" }, { id: "shade", label: "Shade" }, { id: "electric", label: "Power" }, { id: "campfire", label: "Campfire" }, { id: "pets", label: "Dog" }, { id: "accessible", label: "Accessible" },
 ];
@@ -79,7 +81,7 @@ export function aheadName(days: number): string {
   return `${n} ${one}${n === 1 ? "" : "s"}`;
 }
 /** What last year says about one site in one month. */
-export function chanceOf(site: Campsite, month: number): string | null {
+export function chanceOf(site: Pick<Campsite, "months">, month: number): string | null {
   const last = site.months[month];
   if (!last) return null;
   const [open, taken, ahead] = last;
@@ -87,8 +89,37 @@ export function chanceOf(site: Campsite, month: number): string | null {
   return ahead < 1 ? "Goes on the day" : `Goes ${aheadName(ahead)} ahead`;
 }
 
+/** When to book for a month, from how early its nights went last year: "Book by early March". Null when that day is past. */
+export function bookBy(ahead: number, month: number, now: Date): string | null {
+  const day = new Date(now.getFullYear() + (month < now.getMonth() + 1 ? 1 : 0), month - 1, 1);
+  day.setDate(day.getDate() - ahead);
+  if (day <= now) return null;
+  return `Book by ${day.getDate() <= 10 ? "early" : day.getDate() <= 20 ? "mid" : "late"} ${MONTHS[day.getMonth()]}`;
+}
+/** What to do to get one of the helper's picks. Nights that go in the last days need no plan, only luck. */
+export function adviceOf(camp: Camp, site: HelperPick["site"], month: number | null, now = new Date()): string {
+  if (!month) return "";
+  const last = site?.months[month];
+  if (site && !last) return "No bookings last year";
+  const taken = camp.taken[month - 1] ?? null;
+  const [ahead, again] = last ? [last[2], last[3] > 0] : [camp.half[month - 1] ?? null, true];
+  // The same words as elsewhere on the page, but here nothing else says that they are about last year.
+  if (last ? ahead === null : taken !== null && (taken < 60 || ahead === null)) return last ? `Free ${last[0] - last[1]} of ${last[0]} nights last year` : `${100 - taken!}% free last year`;
+  if (ahead === null || ahead < 12) return last ? chanceOf({ months: { [month]: last } }, month)! : rowNote(camp, month);
+  return bookBy(ahead, month, now) ?? (again ? "Look for cancellations" : `Goes ${aheadName(ahead)} ahead`);
+}
+
 /** Campgrounds with the most room in a month. */
 export const roomiest = (camps: Camp[], month: number) => camps.filter(({ taken, sites, open }) => taken[month - 1] !== null && taken[month - 1]! < 90 && (sites ?? 0) >= 10 && ["open", "part"].includes(open[month - 1]!)).toSorted((a, b) => a.taken[month - 1]! - b.taken[month - 1]!);
 export const isOpen = (camp: Camp, month: number | null) => month === null || ["open", "part"].includes(camp.open[month - 1]!) || camp.taken[month - 1] !== null;
 
 export const siteLink = (id: string) => `https://www.recreation.gov/camping/campsites/${id}`;
+
+export const siteName = ({ name, loop }: Pick<Campsite, "name" | "loop">) => `${/^\d/.test(name) ? "Site " : ""}${name}${loop && /loop|^[A-Z]$/i.test(loop) ? `, ${/loop/i.test(loop) ? loop : `Loop ${loop}`}` : ""}`;
+export function rowNote(camp: Camp, month: number | null): string {
+  if (!month) return camp.sites ? count(camp.sites, "site") : "";
+  if (!isOpen(camp, month)) return camp.open[month - 1] === "unknown" ? "Ask the park" : "Closed";
+  const [taken, half] = [camp.taken[month - 1], camp.half[month - 1]];
+  if (taken === null || taken === undefined) return webLink(camp.book) ? "Open" : "First come, first served";
+  return half === null || half === undefined || taken < 60 ? `${100 - taken}% free` : half < 1 ? "Half gone on the day" : `Half gone ${aheadName(half)} ahead`;
+}

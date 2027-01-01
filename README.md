@@ -5,7 +5,7 @@ Explore the 64 US national parks, see what lives in each one, and keep a family 
 **https://nationalparks.cyclingscientist.com**
 
 - **Parks**: a map of them all, and a page for each with notices, fees, campgrounds, things to do and a 3D trail map.
-- **Camp**: a night map of every campground, with how early each site went last year and how often sites opened up again.
+- **Camp**: a night map of every campground, with how early each site went last year and how often sites opened up again. A signed-in family can ask for a place in its own words, and Claude looks for one.
 - **Tree of life**: every kind of living thing on the parks' species lists, drawn with D3.
 - **Album**: the family's own photos on a map. Only the signed-in family sees them. Everyone else sees an example.
 - **Badges**: for visits, and for plants and animals seen.

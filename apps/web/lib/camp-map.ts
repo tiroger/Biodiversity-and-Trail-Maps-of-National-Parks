@@ -5,7 +5,7 @@ import { calm } from "./grow";
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 export const hasMap = Boolean(TOKEN);
-export type Fire = { id: string; name: string; /** Under the name. */ note?: string; at: [number, number]; size: number; out: boolean };
+export type Fire = { id: string; name: string; /** Under the name. */ note?: string; at: [number, number]; size: number; out: boolean; /** Keeps its name to itself until it is pointed at. */ hush?: boolean };
 type Calls = { onPark: (id: string) => void; onCamp: (id: string) => void; onSite: (id: string | null) => void };
 type Lamp = { id: string; /** Days ahead at which it lights up. Undefined where the site could not be booked. */ at: number | null | undefined; now: number; fits: boolean; on: boolean; best: boolean };
 
@@ -118,7 +118,7 @@ export class CampMap {
     const show = () => {
       const keep = new Set(fires.map(({ id }) => `${kind} ${id}`));
       for (const [key, { marker, pin, kind: was }] of this.fires) if (was === kind && !keep.has(key)) { this.fires.delete(key); pin.dataset.gone = ""; setTimeout(() => marker.remove(), calm() ? 0 : 400); }
-      for (const { id, name, note, at, size, out } of fires) {
+      for (const { id, name, note, at, size, out, hush } of fires) {
         const key = `${kind} ${id}`;
         let fire = this.fires.get(key);
         if (!fire) {
@@ -134,6 +134,7 @@ export class CampMap {
         const { pin } = fire;
         pin.style.setProperty("--size", size.toFixed(2));
         pin.toggleAttribute("data-out", out);
+        pin.toggleAttribute("data-hush", hush === true);
         pin.toggleAttribute("data-chosen", chosen === id);
         pin.lastElementChild!.innerHTML = "";
         pin.lastElementChild!.append(name, ...(note ? [Object.assign(document.createElement("small"), { textContent: note })] : []));
@@ -149,9 +150,10 @@ export class CampMap {
     const pins = [...this.fires.values()].filter(({ kind, pin }) => kind === "camp" && !("gone" in pin.dataset)).map(({ pin }) => ({ pin, size: Number(pin.style.getPropertyValue("--size")), fire: pin.getBoundingClientRect(), name: pin.lastElementChild as HTMLElement }));
     const edge = this.holder.getBoundingClientRect();
     for (const { pin, fire, name } of pins.toSorted((a, b) => b.size - a.size)) {
+      if ("hush" in pin.dataset) { pin.dataset.quiet = ""; continue; }
       const [half, tall, middle] = [name.offsetWidth / 2, name.offsetHeight, (fire.left + fire.right) / 2];
       const spot = (top: number): Box => ({ left: middle - half, right: middle + half, top, bottom: top + tall });
-      const free = (box: Box) => box.left > edge.left && box.right < edge.right && ![...taken, ...pins.flatMap((other) => (other.pin === pin ? [] : [other.fire]))].some((other) => box.left < other.right + 3 && box.right + 3 > other.left && box.top < other.bottom + 2 && box.bottom + 2 > other.top);
+      const free = (box: Box) => box.left > edge.left && box.right < edge.right && ![...taken, ...pins.flatMap((other) => (other.pin === pin || "hush" in other.pin.dataset ? [] : [other.fire]))].some((other) => box.left < other.right + 3 && box.right + 3 > other.left && box.top < other.bottom + 2 && box.bottom + 2 > other.top);
       const [under, over] = [spot(fire.bottom + 5), spot(fire.top - tall - 5)];
       const box = free(under) ? under : free(over) ? over : null;
       pin.toggleAttribute("data-over", box === over);

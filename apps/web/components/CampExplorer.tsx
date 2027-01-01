@@ -7,10 +7,12 @@ import { useSearchParams } from "next/navigation";
 import { type CSSProperties, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { CampMap, type Fire } from "@/lib/camp-map";
-import { aheadName, bestOf, chanceOf, choicesAt, daysAt, farthest, fits, goneBy, isOpen, lightsOf, type Need, planOf, roomiest, siteLink } from "@/lib/camping";
+import { adviceOf, aheadName, bestOf, chanceOf, choicesAt, daysAt, farthest, fits, goneBy, isOpen, lightsOf, planOf, roomiest, rowNote, siteLink, siteName } from "@/lib/camping";
 import { choosePark, isInside, useChosenPark } from "@/lib/chosen";
 import { count, MONTHS, webLink } from "@/lib/format";
 import { calm } from "@/lib/grow";
+import type { HelperAnswer, HelperPick, Need } from "@/lib/helper-answer";
+import { AskForCamp } from "./AskForCamp";
 import { CloseButton, useEscape } from "./CloseButton";
 import { PageTone } from "./PageTone";
 import { ParkPicker } from "./ParkPicker";
@@ -20,6 +22,8 @@ import type { SiteColor } from "./Tone";
 type CampPark = { id: string; name: string; color: SiteColor | null; longitude: number; latitude: number };
 type Props = { parks: CampPark[]; /** Parks without a campground on NPS's list. */ bare: CampPark[]; camps: Camp[] };
 type Place = { park: string | null; camp: string | null };
+/** What the camp helper said. `park` is there when all its picks are in one. */
+type Answer = Omit<HelperAnswer, "picks"> & { asked: string; park: string | null; picks: { camp: Camp; site: HelperPick["site"] }[] };
 
 const addressOf = ({ park, camp }: Place) => (camp ? `/camp?at=${camp}` : park ? `/camp?park=${park}` : "/camp");
 const shortCamp = (name: string) => name.replace(/ (Campground|Camping|Campsites?)$/i, "");
@@ -50,6 +54,9 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
   const [lost, setLost] = useState<string | null>(null);
   const [siteId, setSiteId] = useState<string | null>(null);
   const [near, setNear] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  /** The site to open once its campground is there. */
+  const wanted = useRef<string | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   const map = useRef<CampMap | null>(null);
 
@@ -63,11 +70,14 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
   const read = asked !== null;
   useEffect(() => { if (read && (park || !campless)) choosePark(park?.id ?? null); }, [read, park, campless]);
 
-  const follow = useCallback((place: Place) => { setAsked(place); setSiteId(null); setNear(null); }, []);
+  const follow = useCallback((place: Place) => { setAsked(place); setSiteId(wanted.current); wanted.current = null; setNear(null); }, []);
   const go = (place: Place) => history.pushState(null, "", addressOf(place));
+  /** From a campground back to the picks it came from, or to its park. */
+  const leaveCamp = () => go({ park: answer ? answer.park : here.length > 1 ? park!.id : null, camp: null });
   function back() {
     if (site) return setSiteId(null);
-    if (camp) return go({ park: here.length > 1 ? camp.park_id : null, camp: null });
+    if (camp) return leaveCamp();
+    if (answer) return setAnswer(null);
     if (park) return go({ park: null, camp: null });
     if (campless) return choosePark(null);
     setMonth(null);
@@ -75,7 +85,7 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
   useEscape(back);
 
   // The map calls back long after it was made, so it goes through a ref.
-  const calls = { onPark: (id: string) => { const own = camps.filter(({ park_id }) => park_id === id); go({ park: id, camp: own.length === 1 ? own[0]!.id : null }); }, onCamp: (id: string) => go({ park: null, camp: id }), onSite: (id: string | null) => setSiteId(id) };
+  const calls = { onPark: (id: string) => { setAnswer(null); const own = camps.filter(({ park_id }) => park_id === id); go({ park: id, camp: own.length === 1 ? own[0]!.id : null }); }, onCamp: (id: string) => go({ park: null, camp: id }), onSite: (id: string | null) => setSiteId(id) };
   const latest = useRef(calls);
   useLayoutEffect(() => { latest.current = calls; });
   useLayoutEffect(() => {
@@ -91,13 +101,15 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
     return () => { current = false; };
   }, [camp]);
 
+  // While there is an answer, only its fires burn.
+  const burning = useMemo(() => answer && new Set(answer.picks.flatMap(({ camp: { id, park_id } }) => [id, park_id])), [answer]);
   const parkFires = useMemo(() => parks.map(({ id, name, longitude, latitude }): Fire => {
     const own = camps.filter(({ park_id }) => park_id === id);
-    return { id, name, at: own.length === 1 ? [own[0]!.longitude, own[0]!.latitude] : [longitude, latitude], size: 0.62 + Math.min(1, Math.sqrt(own.reduce((sum, { sites }) => sum + (sites ?? 0), 0)) / 34) * 0.75, out: !own.some((entry) => isOpen(entry, month)) };
-  }), [parks, camps, month]);
+    return { id, name, at: own.length === 1 ? [own[0]!.longitude, own[0]!.latitude] : [longitude, latitude], size: 0.62 + Math.min(1, Math.sqrt(own.reduce((sum, { sites }) => sum + (sites ?? 0), 0)) / 34) * 0.75, out: burning?.size ? !burning.has(id) : !own.some((entry) => isOpen(entry, month)) };
+  }), [parks, camps, month, burning]);
   const campFires = useMemo(() => here.filter(({ id }) => id !== camp?.id || !camp.plots).map((entry): Fire => ({
-    id: entry.id, name: shortCamp(entry.name), at: [entry.longitude, entry.latitude], size: 0.7 + Math.min(1, Math.sqrt(entry.sites ?? 0) / 17) * 0.6, out: !isOpen(entry, month),
-  })), [here, camp, month]);
+    id: entry.id, name: shortCamp(entry.name), at: [entry.longitude, entry.latitude], size: 0.7 + Math.min(1, Math.sqrt(entry.sites ?? 0) / 17) * 0.6, out: burning?.size ? !burning.has(entry.id) : !isOpen(entry, month), hush: Boolean(burning?.size) && !burning!.has(entry.id),
+  })), [here, camp, month, burning]);
   useLayoutEffect(() => { map.current?.setFires("park", park ? [] : parkFires, null); }, [park, parkFires]);
   useLayoutEffect(() => { map.current?.setFires("camp", campFires, camp?.id ?? null); }, [campFires, camp]);
   useLayoutEffect(() => { map.current?.point(near); }, [near, campFires, parkFires]);
@@ -112,16 +124,29 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
     else if (read) map.current.toCountry();
   }, [camp, park, here, spots, waits, read]);
 
+  // Only what has a button here, so nothing is left out without a way to change it.
+  const wants = useMemo(() => new Set(plan ? choicesAt(plan).map(({ id }) => id).filter((id) => needs.has(id)) : []), [plan, needs]);
   const lights = useMemo(() => (plan && month ? lightsOf(plan, month) : new Map<string, number | null>()), [plan, month]);
-  const best = useMemo(() => (plan && month ? bestOf(plan, month, needs).slice(0, 5) : []), [plan, month, needs]);
+  const best = useMemo(() => (plan && month ? bestOf(plan, month, wants).slice(0, 5) : []), [plan, month, wants]);
   useLayoutEffect(() => { map.current?.setLights(lights); }, [lights]);
-  useLayoutEffect(() => { const byId = new Map(plan?.sites.map((entry) => [entry.id, entry])); map.current?.setFits((id) => fits(byId.get(id)!, needs)); }, [plan, needs]);
+  useLayoutEffect(() => { const byId = new Map(plan?.sites.map((entry) => [entry.id, entry])); map.current?.setFits((id) => fits(byId.get(id)!, wants)); }, [plan, wants]);
   useLayoutEffect(() => { map.current?.mark(new Set(best.map(({ id }) => id)), siteId ?? near); }, [best, siteId, near, plan]);
 
   function open(entry: Campsite) { setSiteId(entry.id); if (entry.at) map.current?.toSite(entry.at); }
   const toggle = (need: Need) => setNeeds((now) => { const next = new Set(now); if (!next.delete(need)) next.add(need); return next; });
   const point = (id: string) => ({ onPointerEnter: () => setNear(id), onPointerLeave: () => setNear(null), onFocus: () => setNear(id), onBlur: () => setNear(null) });
-  const level = camp ? camp.id : park ? park.id : campless ? "bare" : "all";
+  function take(asked: string, { picks, month: meant, ...rest }: HelperAnswer) {
+    const known = picks.flatMap(({ camp: id, site: picked }) => { const found = camps.find((entry) => entry.id === id); return found ? [{ camp: found, site: picked }] : []; });
+    const places = new Set(known.map(({ camp: { park_id } }) => park_id));
+    const only = places.size === 1 ? [...places][0]! : null;
+    setAnswer({ ...rest, month: meant, asked, picks: known, park: only });
+    if (meant) setMonth(meant);
+    setNeeds(new Set(rest.needs));
+    if (known.length && only !== (park?.id ?? null)) go({ park: only, camp: null });
+  }
+  function openPick({ camp: { id }, site: picked }: Answer["picks"][number]) { wanted.current = picked?.id ?? null; go({ park: null, camp: id }); }
+  const ask = <AskForCamp park={park?.id ?? null} month={month} last={answer?.asked} onAnswer={take} />;
+  const level = camp ? camp.id : answer ? `answer ${answer.asked}` : park ? park.id : campless ? "bare" : "all";
   // What comes next starts at its top, also when a row far down was chosen.
   const shown = useRef(level);
   useLayoutEffect(() => {
@@ -141,7 +166,7 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
           {site && <SiteCard key={site.id} site={site} month={month} onClose={() => setSiteId(null)} />}
         </div>
         <section className="camp-side" aria-live="polite">
-          {(park || campless) && <CloseButton onClose={() => { setSiteId(null); if (camp) go({ park: here.length > 1 ? camp.park_id : null, camp: null }); else if (park) go({ park: null, camp: null }); else choosePark(null); }} />}
+          {(park || campless || answer) && <CloseButton onClose={() => { setSiteId(null); if (camp) leaveCamp(); else if (answer) setAnswer(null); else if (park) go({ park: null, camp: null }); else choosePark(null); }} />}
           <div key={level} className="camp-level reveal">
             {camp && park ? (
               <>
@@ -150,7 +175,7 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
                 {plan && choicesAt(plan).length > 0 && (
                   <div className="needs" role="group" aria-label="What you need">
                     {choicesAt(plan).map(({ id, label }) => <button key={id} type="button" className="quiet" aria-pressed={needs.has(id)} onClick={() => toggle(id)}>{label}</button>)}
-                    <span className="fitting" role="status">{needs.size > 0 && `${plan.sites.filter((entry) => fits(entry, needs)).length} fit`}</span>
+                    <span className="fitting" role="status">{wants.size > 0 && `${plan.sites.filter((entry) => fits(entry, wants)).length} fit`}</span>
                   </div>
                 )}
                 {month && best.length > 0 && (
@@ -163,9 +188,21 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
                 )}
                 {webLink(camp.book) ? <a className="button" href={camp.book!} target="_blank" rel="noreferrer">Check your dates</a> : <p>First come, first served.</p>}
               </>
+            ) : answer ? (
+              <>
+                <h1 className="title helper-says">{answer.say || "Try these."}</h1>
+                {answer.picks.length > 0 && <ul className="camp-rows">{answer.picks.map((pick) => (
+                  <li key={pick.site?.id ?? pick.camp.id}><button type="button" onClick={() => openPick(pick)} {...point(answer.park ? pick.camp.id : pick.camp.park_id)}>
+                    <span>{pick.site ? siteName(pick.site) : shortCamp(pick.camp.name)} <small>{[pick.site && shortCamp(pick.camp.name), !answer.park && parks.find(({ id }) => id === pick.camp.park_id)?.name].filter(Boolean).join(", ")}</small></span>
+                    <span>{adviceOf(pick.camp, pick.site, answer.month)}</span>
+                  </button></li>
+                ))}</ul>}
+                {ask}
+              </>
             ) : park ? (
               <>
                 <h1 className="title">{park.name}</h1>
+                {ask}
                 <MonthBars camps={here} month={month} onMonth={setMonth} />
                 <ul className="camp-rows">{here.map((entry) => (
                   <li key={entry.id} className={isOpen(entry, month) ? undefined : "is-shut"}><button type="button" onClick={() => go({ park: null, camp: entry.id })} {...point(entry.id)}><span>{shortCamp(entry.name)}</span><span>{rowNote(entry, month)}</span></button></li>
@@ -176,6 +213,7 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
             ) : (
               <>
                 <h1 className="title">Where shall we camp?</h1>
+                {ask}
                 <MonthBars tall camps={camps} month={month} onMonth={setMonth} />
                 <div className="camp-picker"><ParkPicker parks={parks} value={null} onChange={latestPark}><span className="picker-words">Choose a park</span></ParkPicker></div>
                 {room.length > 0 && (
@@ -196,14 +234,6 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
   function latestPark(id: string) { calls.onPark(id); }
 }
 
-const siteName = ({ name, loop }: Campsite) => `${/^\d/.test(name) ? "Site " : ""}${name}${loop && /loop|^[A-Z]$/i.test(loop) ? `, ${/loop/i.test(loop) ? loop : `Loop ${loop}`}` : ""}`;
-function rowNote(camp: Camp, month: number | null): string {
-  if (!month) return camp.sites ? count(camp.sites, "site") : "";
-  if (!isOpen(camp, month)) return camp.open[month - 1] === "unknown" ? "Ask the park" : "Closed";
-  const [taken, half] = [camp.taken[month - 1], camp.half[month - 1]];
-  if (taken === null || taken === undefined) return webLink(camp.book) ? "Open" : "First come, first served";
-  return half === null || half === undefined || taken < 60 ? `${100 - taken}% free` : half < 1 ? "Half gone on the day" : `Half gone ${aheadName(half)} ahead`;
-}
 
 /** The year in camping: how many campgrounds are open in each month. */
 function MonthBars({ tall = false, camps, month, onMonth }: { tall?: boolean; camps: Camp[]; month: number | null; onMonth: (month: number | null) => void }) {

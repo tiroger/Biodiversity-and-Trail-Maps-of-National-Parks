@@ -2,8 +2,8 @@ import {
   CodeMismatchException, type CognitoIdentityProviderClient, GlobalSignOutCommand, InitiateAuthCommand, InternalErrorException, NotAuthorizedException,
   RespondToAuthChallengeCommand, RevokeTokenCommand, UserNotFoundException,
 } from "@aws-sdk/client-cognito-identity-provider";
-import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { BatchWriteCommand, DynamoDBDocumentClient, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { ConditionalCheckFailedException, DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { BatchWriteCommand, DynamoDBDocumentClient, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import type { JournalRecord } from "@parks/core/journal";
 import { describe, expect, it, vi } from "vitest";
 
@@ -89,5 +89,27 @@ describe("DynamoDB", () => {
     });
     expect(await home.read("f1")).toEqual([wish(1), wish(2)]);
     expect(stored.mock.calls.every(([command]) => command instanceof QueryCommand && command.input.ConsistentRead)).toBe(true);
+  });
+});
+
+describe("counting questions", () => {
+  /** One row, which checks conditions as DynamoDB does for the two that are used. */
+  const counter = (row: { day?: string; times?: number } = {}) => set(() => ({}), (command) => {
+    const { UpdateExpression, ExpressionAttributeValues: values, Key } = command.input as { UpdateExpression: string; ExpressionAttributeValues: { ":day": string; ":most": number }; Key: object };
+    expect(command).toBeInstanceOf(UpdateCommand);
+    expect(Key).toEqual({ pk: "FAMILY#f1", sk: "asked" });
+    const good = UpdateExpression.startsWith("ADD") ? row.day === values[":day"] && row.times! < values[":most"] : row.day !== values[":day"];
+    if (!good) throw new ConditionalCheckFailedException(about);
+    row.times = UpdateExpression.startsWith("ADD") ? row.times! + 1 : 1;
+    row.day = values[":day"];
+    return {};
+  }).home;
+  it("lets a family ask so often a day", async () => {
+    const home = counter({ day: "2020-01-01", times: 99 });
+    expect([await home.mayAsk("f1", 2), await home.mayAsk("f1", 2), await home.mayAsk("f1", 2)]).toEqual([true, true, false]);
+  });
+  it("starts with a family that never asked", async () => { expect(await counter().mayAsk("f1", 1)).toBe(true); });
+  it("does not take a broken table for a yes", async () => {
+    await expect(set(() => ({}), () => { throw new InternalErrorException(about); }).home.mayAsk("f1", 1)).rejects.toThrow();
   });
 });

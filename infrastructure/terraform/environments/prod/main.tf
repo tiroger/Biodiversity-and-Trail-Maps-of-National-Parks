@@ -23,7 +23,7 @@ module "website" {
   journal_policy_arn = module.family_accounts.journal_policy_arn
   photos             = module.family_photos.delivery
 
-  server_settings = merge(module.family_accounts.environment_variables, module.family_photos.environment_variables, {
+  server_settings = merge(module.family_accounts.environment_variables, module.family_photos.environment_variables, module.camp_helper.environment_variables, {
     SITE_ADDRESS = "https://${var.domain_name}"
   })
 }
@@ -34,6 +34,13 @@ module "family_photos" {
   environment      = "prod"
   distribution_arn = module.website.distribution.arn
   server_role      = module.website.server_role
+}
+
+module "camp_helper" {
+  source = "../../modules/camp-helper"
+
+  work_bucket = { name = module.updates.work_bucket, arn = module.updates.work_bucket_arn }
+  server_role = module.website.server_role
 }
 
 module "updates" {
