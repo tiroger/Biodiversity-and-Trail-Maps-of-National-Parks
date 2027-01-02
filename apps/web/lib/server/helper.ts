@@ -17,7 +17,7 @@ export const helperIsOn = () => Boolean(process.env.HELPER_MODEL);
 const HOUR = 3_600_000;
 let facts: { db: Promise<DatabaseSync>; until: number } | undefined;
 /** The park facts as of last night. On AWS they are one file in a bucket, at home the file that build:facts made. */
-function helperFacts(now = Date.now()): Promise<DatabaseSync> {
+export function helperFacts(now = Date.now()): Promise<DatabaseSync> {
   if (!facts || facts.until < now) {
     const last = facts?.db;
     const db = load(process.env.HELPER_FACTS_BUCKET);

@@ -1,0 +1,11 @@
+[project]
+name = "species-model"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.6.0",
+    "open-clip-torch>=4.3.0",
+    "pillow>=13.1.0",
+    "torch>=2.16.0",
+    "transformers>=5.27.1",
+]

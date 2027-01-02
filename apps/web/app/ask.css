@@ -7,8 +7,8 @@
 .heart { fill: #ffe7ae; }
 
 .ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.ask input { min-width: 0; min-height: 3.5rem; border: 2px solid var(--line); border-right: 0; }
-.ask input:is(:hover, :focus-visible) { border-color: var(--ink); }
+.ask > input { min-width: 0; min-height: 3.5rem; border: 2px solid var(--line); border-right: 0; }
+.ask > input:is(:hover, :focus-visible) { border-color: var(--ink); }
 .ask .button { display: grid; place-items: center; min-width: 5.5rem; }
 .ask .button > * { grid-area: 1 / 1; }
 .ask svg { width: 1.6rem; height: 1.9rem; opacity: 0; overflow: visible; }
@@ -16,6 +16,23 @@
 .ask[aria-busy="true"] .button span { opacity: 0; }
 .ask p { grid-column: 1 / -1; margin-top: .5rem; }
 .ask p:empty { display: none; }
+
+/* The camera stands in the field. */
+.ask.has-camera { grid-template-columns: minmax(0, 1fr) 3.5rem auto; }
+.ask-camera { position: relative; display: grid; place-items: center; border: solid var(--line); border-width: 2px 0; background: var(--raised); cursor: pointer; }
+.ask-camera svg { width: 1.75rem; height: 1.55rem; opacity: 1; fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: miter; }
+@media (hover: hover) { .ask-camera:hover svg { stroke: #ff8426; } }
+.ask-camera:has(:focus-visible) { outline: 3px solid var(--sun); outline-offset: 2px; }
+.ask-camera:has(:disabled) { cursor: default; }
+.ask[aria-busy="true"] .ask-camera svg { opacity: .35; animation: none; }
+
+/* A few that it may be, each with a photo to hold next to the family's own. */
+.look-rows { display: grid; gap: .5rem; }
+.look-rows button { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: 1.1rem; width: 100%; padding: 0 1rem 0 0; border: 0; background: var(--raised); font: 700 1.375rem/1.1 var(--sign); text-align: left; cursor: pointer; }
+.look-rows :is(img, .no-photo) { display: grid; place-items: center; width: 100%; height: 5.5rem; object-fit: cover; }
+@media (hover: hover) { .look-rows button:hover { background: var(--c); color: #0d141b; } }
+.ask-words select { width: 100%; }
+@media (max-width: 36rem) { .ask-words .actions > * { padding-inline: .85rem; } }
 
 .camp-rows li { border-top: 2px solid var(--line); }
 .camp-rows li:last-child { border-bottom: 2px solid var(--line); }
@@ -47,6 +64,8 @@
 .ask-scene { position: absolute; inset: 0; overflow: clip; }
 .ask-photo { position: absolute; inset: 0; }
 .ask-photo img { position: absolute; top: 0; width: 100%; height: 60%; object-fit: cover; object-position: 50% 35%; }
+/* The family's own photo shows as much as it can, and fades out under the words. */
+.ask-photo img[src^="blob:"] { -webkit-mask: linear-gradient(#000 calc(100% - 6rem), transparent); mask: linear-gradient(#000 calc(100% - 6rem), transparent); }
 /* The links of the page lie on the photo. */
 .ask-shade { position: absolute; inset: 0 0 auto; height: 8rem; background: linear-gradient(color-mix(in oklab, var(--ground), transparent 30%) 2rem, transparent); pointer-events: none; }
 .idle .ask-shade { opacity: 0; }

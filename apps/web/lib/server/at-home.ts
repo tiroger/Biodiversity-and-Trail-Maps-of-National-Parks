@@ -65,9 +65,9 @@ export function fileHome(file: string, show: (message: string) => void = console
       if (everywhere && found) db.prepare("DELETE FROM session WHERE login_id = ?").run(found.login_id);
       else db.prepare("DELETE FROM session WHERE ticket = ?").run(hash(renew));
     },
-    async mayAsk(familyId, mostInADay) {
+    async mayAsk(familyId, mostInADay, what = "asked") {
       const day = new Date(now()).toISOString().slice(0, 10);
-      return Boolean(db.prepare("INSERT INTO asked VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET times = CASE day WHEN excluded.day THEN times + 1 ELSE 1 END, day = excluded.day WHERE day <> excluded.day OR times < ? RETURNING times").get(familyId, day, mostInADay));
+      return Boolean(db.prepare("INSERT INTO asked VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET times = CASE day WHEN excluded.day THEN times + 1 ELSE 1 END, day = excluded.day WHERE day <> excluded.day OR times < ? RETURNING times").get(what === "asked" ? familyId : `${familyId} ${what}`, day, mostInADay));
     },
     album: () => album,
     async read(familyId) {
