@@ -1,0 +1,726 @@
+{
+  "photos": 929,
+  "parks": 59,
+  "measured_on": 468,
+  "species_on_the_parks_list": 63.5,
+  "species_known_to_the_site": 87.8,
+  "models": {
+    "bioclip-2": {
+      "nothing": {
+        "wording": "latin",
+        "weight": 0,
+        "head_start": 0,
+        "first_guess": 59.4,
+        "in_first_three": 76.7,
+        "in_first_five": 80.8,
+        "right_genus": 79.7,
+        "sure_from": 0.817,
+        "how_often_sure": 31.8,
+        "right_when_sure": 90.6,
+        "by_group": {
+          "amphibian": [
+            66.7,
+            66.7,
+            3
+          ],
+          "bird": [
+            66.2,
+            92.2,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            100.0,
+            100.0,
+            1
+          ],
+          "fish": [
+            80.0,
+            100.0,
+            5
+          ],
+          "fungi": [
+            40.0,
+            60.0,
+            5
+          ],
+          "insect": [
+            62.5,
+            70.0,
+            40
+          ],
+          "invertebrate": [
+            100.0,
+            100.0,
+            2
+          ],
+          "mammal": [
+            61.3,
+            96.8,
+            31
+          ],
+          "nonvascular_plant": [
+            100.0,
+            100.0,
+            1
+          ],
+          "reptile": [
+            30.0,
+            60.0,
+            10
+          ],
+          "slug_snail": [
+            100.0,
+            100.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            69.6,
+            87.1,
+            240
+          ]
+        }
+      },
+      "list only": {
+        "wording": "latin",
+        "weight": 0.25,
+        "head_start": 0,
+        "first_guess": 57.5,
+        "in_first_three": 62.2,
+        "in_first_five": 63.2,
+        "right_genus": 70.9,
+        "sure_from": 0.998,
+        "how_often_sure": 12.8,
+        "right_when_sure": 83.3,
+        "by_group": {
+          "amphibian": [
+            66.7,
+            66.7,
+            3
+          ],
+          "bird": [
+            77.9,
+            83.1,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            100.0,
+            100.0,
+            1
+          ],
+          "fish": [
+            80.0,
+            100.0,
+            5
+          ],
+          "fungi": [
+            0.0,
+            0.0,
+            5
+          ],
+          "insect": [
+            15.0,
+            17.5,
+            40
+          ],
+          "invertebrate": [
+            50.0,
+            50.0,
+            2
+          ],
+          "mammal": [
+            77.4,
+            80.6,
+            31
+          ],
+          "nonvascular_plant": [
+            0.0,
+            0.0,
+            1
+          ],
+          "reptile": [
+            80.0,
+            90.0,
+            10
+          ],
+          "slug_snail": [
+            100.0,
+            100.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            67.5,
+            73.3,
+            240
+          ]
+        }
+      },
+      "list first": {
+        "wording": "latin",
+        "weight": 0.25,
+        "head_start": 2,
+        "first_guess": 66.0,
+        "in_first_three": 78.2,
+        "in_first_five": 81.2,
+        "right_genus": 80.3,
+        "sure_from": 0.851,
+        "how_often_sure": 50.4,
+        "right_when_sure": 89.0,
+        "by_group": {
+          "amphibian": [
+            100.0,
+            100.0,
+            3
+          ],
+          "bird": [
+            84.4,
+            90.9,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            100.0,
+            100.0,
+            1
+          ],
+          "fish": [
+            80.0,
+            100.0,
+            5
+          ],
+          "fungi": [
+            40.0,
+            60.0,
+            5
+          ],
+          "insect": [
+            62.5,
+            70.0,
+            40
+          ],
+          "invertebrate": [
+            100.0,
+            100.0,
+            2
+          ],
+          "mammal": [
+            83.9,
+            93.5,
+            31
+          ],
+          "nonvascular_plant": [
+            100.0,
+            100.0,
+            1
+          ],
+          "reptile": [
+            80.0,
+            90.0,
+            10
+          ],
+          "slug_snail": [
+            100.0,
+            100.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            71.2,
+            89.2,
+            240
+          ]
+        }
+      }
+    },
+    "bioclip-2.5": {
+      "nothing": {
+        "wording": "latin",
+        "weight": 0,
+        "head_start": 0,
+        "first_guess": 72.9,
+        "in_first_three": 84.0,
+        "in_first_five": 84.6,
+        "right_genus": 81.8,
+        "sure_from": 0.99,
+        "how_often_sure": 43.2,
+        "right_when_sure": 93.1,
+        "by_group": {
+          "amphibian": [
+            66.7,
+            100.0,
+            3
+          ],
+          "bird": [
+            77.9,
+            96.1,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            100.0,
+            100.0,
+            1
+          ],
+          "fish": [
+            100.0,
+            100.0,
+            5
+          ],
+          "fungi": [
+            60.0,
+            100.0,
+            5
+          ],
+          "insect": [
+            67.5,
+            75.0,
+            40
+          ],
+          "invertebrate": [
+            100.0,
+            100.0,
+            2
+          ],
+          "mammal": [
+            74.2,
+            100.0,
+            31
+          ],
+          "nonvascular_plant": [
+            100.0,
+            100.0,
+            1
+          ],
+          "reptile": [
+            50.0,
+            90.0,
+            10
+          ],
+          "slug_snail": [
+            0.0,
+            100.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            88.3,
+            96.2,
+            240
+          ]
+        }
+      },
+      "list only": {
+        "wording": "latin",
+        "weight": 0,
+        "head_start": 0,
+        "first_guess": 60.0,
+        "in_first_three": 63.5,
+        "in_first_five": 63.9,
+        "right_genus": 72.2,
+        "sure_from": 1.0,
+        "how_often_sure": 37.2,
+        "right_when_sure": 87.9,
+        "by_group": {
+          "amphibian": [
+            66.7,
+            66.7,
+            3
+          ],
+          "bird": [
+            76.6,
+            84.4,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            100.0,
+            100.0,
+            1
+          ],
+          "fish": [
+            100.0,
+            100.0,
+            5
+          ],
+          "fungi": [
+            0.0,
+            0.0,
+            5
+          ],
+          "insect": [
+            15.0,
+            17.5,
+            40
+          ],
+          "invertebrate": [
+            50.0,
+            50.0,
+            2
+          ],
+          "mammal": [
+            80.6,
+            80.6,
+            31
+          ],
+          "nonvascular_plant": [
+            0.0,
+            0.0,
+            1
+          ],
+          "reptile": [
+            80.0,
+            90.0,
+            10
+          ],
+          "slug_snail": [
+            100.0,
+            100.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            72.1,
+            75.4,
+            240
+          ]
+        }
+      },
+      "list first": {
+        "wording": "latin",
+        "weight": 0.5,
+        "head_start": 1,
+        "first_guess": 73.5,
+        "in_first_three": 84.2,
+        "in_first_five": 84.6,
+        "right_genus": 82.3,
+        "sure_from": 0.993,
+        "how_often_sure": 45.9,
+        "right_when_sure": 93.5,
+        "by_group": {
+          "amphibian": [
+            66.7,
+            100.0,
+            3
+          ],
+          "bird": [
+            83.1,
+            96.1,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            100.0,
+            100.0,
+            1
+          ],
+          "fish": [
+            100.0,
+            100.0,
+            5
+          ],
+          "fungi": [
+            60.0,
+            100.0,
+            5
+          ],
+          "insect": [
+            67.5,
+            75.0,
+            40
+          ],
+          "invertebrate": [
+            100.0,
+            100.0,
+            2
+          ],
+          "mammal": [
+            93.5,
+            100.0,
+            31
+          ],
+          "nonvascular_plant": [
+            100.0,
+            100.0,
+            1
+          ],
+          "reptile": [
+            80.0,
+            90.0,
+            10
+          ],
+          "slug_snail": [
+            0.0,
+            100.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            84.2,
+            96.7,
+            240
+          ]
+        }
+      }
+    },
+    "clip": {
+      "nothing": {
+        "wording": "common",
+        "weight": 0,
+        "head_start": 0,
+        "first_guess": 6.4,
+        "in_first_three": 14.7,
+        "in_first_five": 18.2,
+        "right_genus": 19.2,
+        "sure_from": 0.872,
+        "how_often_sure": 0.2,
+        "right_when_sure": 100.0,
+        "by_group": {
+          "amphibian": [
+            0.0,
+            33.3,
+            3
+          ],
+          "bird": [
+            19.5,
+            42.9,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            0.0,
+            0.0,
+            1
+          ],
+          "fish": [
+            20.0,
+            20.0,
+            5
+          ],
+          "fungi": [
+            0.0,
+            0.0,
+            5
+          ],
+          "insect": [
+            0.0,
+            10.0,
+            40
+          ],
+          "invertebrate": [
+            0.0,
+            50.0,
+            2
+          ],
+          "mammal": [
+            25.8,
+            54.8,
+            31
+          ],
+          "nonvascular_plant": [
+            0.0,
+            0.0,
+            1
+          ],
+          "reptile": [
+            0.0,
+            10.0,
+            10
+          ],
+          "slug_snail": [
+            0.0,
+            0.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            2.5,
+            4.6,
+            240
+          ]
+        }
+      },
+      "list only": {
+        "wording": "both",
+        "weight": 1,
+        "head_start": 0,
+        "first_guess": 16.5,
+        "in_first_three": 25.6,
+        "in_first_five": 31.4,
+        "right_genus": 25.2,
+        "sure_from": 0.999,
+        "how_often_sure": 0.4,
+        "right_when_sure": 100.0,
+        "by_group": {
+          "amphibian": [
+            0.0,
+            33.3,
+            3
+          ],
+          "bird": [
+            40.3,
+            51.9,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            0.0,
+            0.0,
+            1
+          ],
+          "fish": [
+            0.0,
+            40.0,
+            5
+          ],
+          "fungi": [
+            0.0,
+            0.0,
+            5
+          ],
+          "insect": [
+            0.0,
+            2.5,
+            40
+          ],
+          "invertebrate": [
+            0.0,
+            0.0,
+            2
+          ],
+          "mammal": [
+            54.8,
+            67.7,
+            31
+          ],
+          "nonvascular_plant": [
+            0.0,
+            0.0,
+            1
+          ],
+          "reptile": [
+            30.0,
+            60.0,
+            10
+          ],
+          "slug_snail": [
+            0.0,
+            0.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            10.8,
+            20.4,
+            240
+          ]
+        }
+      },
+      "list first": {
+        "wording": "both",
+        "weight": 1,
+        "head_start": 2,
+        "first_guess": 16.7,
+        "in_first_three": 26.5,
+        "in_first_five": 31.8,
+        "right_genus": 25.6,
+        "sure_from": 0.971,
+        "how_often_sure": 2.6,
+        "right_when_sure": 83.3,
+        "by_group": {
+          "amphibian": [
+            0.0,
+            33.3,
+            3
+          ],
+          "bird": [
+            40.3,
+            51.9,
+            77
+          ],
+          "crab_lobster_shrimp": [
+            0.0,
+            0.0,
+            1
+          ],
+          "fish": [
+            0.0,
+            40.0,
+            5
+          ],
+          "fungi": [
+            0.0,
+            0.0,
+            5
+          ],
+          "insect": [
+            2.5,
+            7.5,
+            40
+          ],
+          "invertebrate": [
+            0.0,
+            50.0,
+            2
+          ],
+          "mammal": [
+            54.8,
+            71.0,
+            31
+          ],
+          "nonvascular_plant": [
+            0.0,
+            0.0,
+            1
+          ],
+          "reptile": [
+            30.0,
+            60.0,
+            10
+          ],
+          "slug_snail": [
+            0.0,
+            0.0,
+            1
+          ],
+          "spider_scorpion": [
+            0.0,
+            0.0,
+            2
+          ],
+          "vascular_plant": [
+            10.8,
+            20.4,
+            240
+          ]
+        }
+      }
+    }
+  }
+}
