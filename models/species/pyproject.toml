@@ -7,4 +7,5 @@ dependencies = [
     "open-clip-torch>=4.3.0",
     "pillow>=13.1.0",
     "torch>=2.16.0",
+    "transformers>=5.27.1",
 ]

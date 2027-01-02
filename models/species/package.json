@@ -1,0 +1,14 @@
+{
+  "model": "imageomics/bioclip-2.5-vith14",
+  "measured_on": 468,
+  "first_guess": 79.5,
+  "in_first_three": 84.8,
+  "how_often_sure": 68.4,
+  "right_when_sure": 94.7,
+  "sure_from": 0.9798,
+  "known_species": {
+    "first_guess": 89.0,
+    "in_first_three": 95.0
+  },
+  "archive_sha256": "1fde741caab2703f1e4049ae96c3946f6ef4583137bf8e56f3a9ca06187bf8b8"
+}
