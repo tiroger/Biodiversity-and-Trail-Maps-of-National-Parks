@@ -52,6 +52,14 @@ export const allKinds = () => allSpecies().groups.reduce((sum, [, orders]) => su
 export const listsFrom = () => speciesDate(facts());
 export const speciesOf = (id: string) => parkLife(facts(), treeParks(), id);
 
+/** Questions to begin with, each on a National Park Service photo. If that is ever taken down, only its band is left. */
+const TRIES = [["Where can we hear a wolf?", "yell", "%wolf%"], ["Why do geysers erupt?", "yell", "%geyser%"], ["A shady tent site in August", "noca", "%camping%"]] as const;
+export type Try = { question: string; photo: { url: string; alt: string; credit: string } | null };
+let tries: Try[] | undefined;
+export const askTries = () => (tries ??= TRIES.map(([question, park, title]) => ({
+  question, photo: plain(facts().prepare("SELECT url, alt_text alt, credit FROM park_image WHERE park_id = ? AND title LIKE ? AND free_to_use = 1 ORDER BY position LIMIT 1").get(park, title) as Try["photo"] | undefined ?? null),
+})));
+
 let grounds: Camp[] | undefined;
 export const allCamps = () => (grounds ??= plain(camps(facts())));
 export const campOf = (id: string) => campPlan(facts(), id);

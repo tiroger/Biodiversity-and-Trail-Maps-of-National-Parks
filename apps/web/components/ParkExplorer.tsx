@@ -7,8 +7,10 @@ import { flushSync } from "react-dom";
 
 import { MONTHS, parkPhoto, parkPhotos, shortName, stateNames } from "@/lib/format";
 import { useJournal } from "@/lib/journal";
+import { useAsking, useTold } from "@/lib/asking";
 import { photoAhead } from "@/lib/ahead";
 import { calm, grow } from "@/lib/grow";
+import { intoSight } from "@/lib/in-sight";
 import { choosePark, chosenPark, onChosenPark } from "@/lib/chosen";
 import { useKept } from "@/lib/kept";
 import type { Layout } from "@/lib/layouts";
@@ -85,6 +87,9 @@ export function ParkExplorer({ parks, starts, lands, insets, frame, decades, act
   const [fresh] = useState(!landed);
   /** Whether the panel was just opened, and not changed from one park to another. */
   const [opening, setOpening] = useState(false);
+  /** The parks that an answer is about. */
+  const told = useTold();
+  const { open: askOpen, busy } = useAsking();
   const top = useRef<HTMLDivElement>(null);
   const peek = useRef<Peeking>(null);
   const list = useRef<HTMLElement>(null);
@@ -162,6 +167,18 @@ export function ParkExplorer({ parks, starts, lands, insets, frame, decades, act
     };
     hop(calm() ? 0 : 9);
   }
+  // An answer lights up the map, so the map has to be in sight. On a phone the sheet covers what is below it.
+  const answered = told !== null;
+  useEffect(() => {
+    if (!answered) return;
+    const map = top.current!.querySelector<HTMLElement>(".map-scroll")!;
+    if (!isSheet()) return intoSight(map);
+    const spread = map.querySelector<HTMLElement>(".spread")!;
+    const fit = Math.min(1, (map.clientWidth - 2 * parseFloat(getComputedStyle(map).paddingLeft)) / spread.offsetWidth);
+    spread.style.setProperty("--fit", String(fit));
+    map.scrollTo({ left: 0, behavior: calm() ? "auto" : "smooth" });
+    intoSight(map, spread.offsetHeight * fit);
+  }, [answered]);
   // The menu can let go of the park too.
   useEffect(() => onChosenPark(() => { if (!chosenPark()) close(); }));
   useEffect(() => { choosePark(chosen ?? null); lastStage = stage === "full" ? "full" : "peek"; }, [chosen, stage]);
@@ -221,7 +238,7 @@ export function ParkExplorer({ parks, starts, lands, insets, frame, decades, act
           <h1 className="title">Where shall we go?</h1>
           <Tabs label="Arrange the parks" options={SHAPES} value={shape} onChange={setShape} />
           <div className="map-scroll">
-            <div className={`spread as-${shape} ${lit ? "lighting" : ""} ${fresh ? "landing" : ""}`} role="group" aria-label="All 64 national parks" style={{ aspectRatio: `${frame.width} / ${frame.height}` }} onClick={tap}>
+            <div className={`spread as-${shape} ${lit ? "lighting" : ""} ${told ? "answering" : ""} ${askOpen && busy ? "wondering" : ""} ${fresh ? "landing" : ""}`} role="group" aria-label="All 64 national parks" style={{ aspectRatio: `${frame.width} / ${frame.height}` }} onClick={tap}>
               <svg viewBox={`0 0 ${frame.width} ${frame.height}`} aria-hidden="true">
                 <g className="land">
                   {lands.map(({ state, path }, i) => <path key={state ?? i} data-state={state ?? undefined} d={path} />)}
@@ -239,7 +256,7 @@ export function ParkExplorer({ parks, starts, lands, insets, frame, decades, act
               <Peek ref={peek} parks={parks} shape={shape} been={marks.been} want={marks.want} chosen={chosen ?? null} onRest={(id) => { const entry = parks.find((some) => some.id === id); if (entry) soon(entry); }} />
               {parks.map((entry, i) => {
                 const { x, y, w, h } = entry.layout[shape];
-                const state = [marks.been.has(entry.id) && "been", marks.want.has(entry.id) && "want", !matching.has(entry.id) && "dim", entry.id === chosen && "chosen", entry.id === lit && "lit"].filter(Boolean).join(" ");
+                const state = [marks.been.has(entry.id) && "been", marks.want.has(entry.id) && "want", !matching.has(entry.id) && "dim", entry.id === chosen && "chosen", entry.id === lit && "lit", told?.has(entry.id) && "told"].filter(Boolean).join(" ");
                 const words = `${shortName(entry.name)}${marks.been.has(entry.id) ? ", been there" : ""}${marks.want.has(entry.id) ? ", on the wishlist" : ""}`;
                 return (
                   <button key={entry.id} type="button" data-park={entry.id} className={`tile spot ${state}`} aria-label={words} aria-pressed={entry.id === chosen}

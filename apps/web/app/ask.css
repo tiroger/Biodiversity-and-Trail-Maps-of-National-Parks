@@ -1,6 +1,7 @@
-/* Asking about the parks: the button in the header, the field, and the window with the answer. */
+/* Asking about the parks: the button in the header, the field, and the panel with the answer. */
 .ask-open { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 1rem 0 .8rem; border: 0; background: var(--ink); color: var(--ground); font: 700 1.0625rem/1 var(--sign); cursor: pointer; }
 .ask-open:hover { background: var(--lift); }
+.ask-open[aria-expanded="true"] { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 .ask-open svg { width: 1.05rem; height: 1.3rem; overflow: visible; }
 .flame { fill: #ff8426; }
 .heart { fill: #ffe7ae; }
@@ -38,36 +39,97 @@
 @media (hover: hover) { .voice button:hover .hear { background: color-mix(in oklab, var(--c), #fff 25%); } }
 .voice [aria-pressed="true"] .played { opacity: 1; transition: none; }
 
-#ask-dialog { width: min(68rem, calc(100vw - 2rem)); padding: 0; background: var(--ground); }
-.ask-room { display: grid; gap: 1.5rem; padding: clamp(1.5rem, 4vw, 3rem); }
-.ask-room .ask-says { padding-right: 2.5rem; font-size: clamp(1.75rem, 3.4vw, 2.75rem); line-height: 1.08; text-wrap: balance; }
-.ask-room .ask-says[data-long] { font-size: clamp(1.375rem, 2.2vw, 1.875rem); line-height: 1.22; letter-spacing: -.015em; text-wrap: pretty; }
-#ask-dialog:focus { outline: none; }
-/* However long the answer, the next question can be asked. */
-.ask-room .ask { position: sticky; bottom: 0; z-index: 2; margin: -.75rem 0; padding: .75rem 0; background: var(--ground); }
-.ask-tries { display: flex; flex-wrap: wrap; gap: .5rem; }
-.ask-answer { display: grid; gap: 1.5rem; }
-.ask-words { display: grid; align-content: start; gap: 1.5rem; min-width: 0; }
-.ask-answer figure { position: relative; overflow: clip; aspect-ratio: 4 / 3; margin: calc(-1 * clamp(1.5rem, 4vw, 3rem)) calc(-1 * clamp(1.5rem, 4vw, 3rem)) 0; background: var(--raised); }
-.ask-answer figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ask-answer figcaption { position: absolute; inset: auto 0 0; padding: 3rem 1rem .6rem; background: linear-gradient(transparent, rgb(0 0 0 / .78)); color: #fff; }
-.ask-answer .on > * { background: var(--raised); box-shadow: -.75rem 0 var(--raised), .75rem 0 var(--raised); }
-.with-photo .ask-says { padding-right: 0; }
+/* It lies where every page has its side: the home page's ways in, the chosen park, the campgrounds, the branches of a tree. */
+#ask-panel { position: fixed; z-index: 3; inset: 0 0 0 auto; display: grid; grid-template-rows: minmax(0, 1fr) auto; width: max(25rem, 39.3vw); background: var(--ground); translate: 0 -101%; visibility: hidden; }
+#ask-panel.open { translate: none; visibility: visible; view-transition-name: ask-panel; }
+#ask-panel:focus { outline: none; }
+/* Its edges stay within it, but the panel itself is not cut: the field's outline may reach over. */
+.ask-scene { position: absolute; inset: 0; overflow: clip; }
+.ask-photo { position: absolute; inset: 0; }
+.ask-photo img { position: absolute; top: 0; width: 100%; height: 60%; object-fit: cover; object-position: 50% 35%; }
+/* The links of the page lie on the photo. */
+.ask-shade { position: absolute; inset: 0 0 auto; height: 8rem; background: linear-gradient(color-mix(in oklab, var(--ground), transparent 30%) 2rem, transparent); pointer-events: none; }
+.idle .ask-shade { opacity: 0; }
+
+/* Bands lie over each other like cards. Only their places move. */
+.ask-bands { position: absolute; inset: 0 0 5.25rem; container-type: size; }
+#ask-panel:not(.idle) .ask-bands { bottom: 0; }
+.ask-bands li { position: absolute; inset: 0; translate: 0 calc(var(--top) * 1cqh); overflow: clip; background: var(--raised); }
+/* As tall as what can be seen of its band, so its middle is never under the next one. */
+.ask-bands button { position: absolute; z-index: 2; inset: 0 0 auto; height: calc(var(--seen) * 1cqh); padding: 0 var(--edge); border: 0; background: none; font: 800 clamp(1.625rem, 2.7vw, 2.75rem)/1 var(--sign); font-stretch: 88%; letter-spacing: -.03em; text-align: left; cursor: pointer; }
+.ask-bands img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; translate: 0 calc((var(--seen) - 100) * .5cqh); }
+.ask-bands li::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(90deg, rgb(8 14 20 / .8), rgb(8 14 20 / .5) 55%, transparent); }
+.ask-bands li:first-child::before { background: linear-gradient(rgb(8 14 20 / .6) 2rem, transparent 8rem), linear-gradient(90deg, rgb(8 14 20 / .8), rgb(8 14 20 / .5) 55%, transparent); }
+.ask-bands span { position: absolute; top: 0; max-width: 11em; text-wrap: balance; translate: 0 calc(var(--seen) * .5cqh - 50%); }
+.ask-bands li:first-child span { translate: 0 calc(var(--seen) * .5cqh + 1.5rem - 50%); }
+.ask-bands button:focus-visible { outline: none; }
+.ask-bands button:focus-visible::after { content: ""; position: absolute; inset: 5px; border: 3px solid var(--sun); }
+#ask-panel:not(.idle) .ask-bands :is(span, li::before) { opacity: 0; }
+
+/* The words stand at the foot of the photo and can be pushed up over it. */
+.ask-talk { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; /* Pushed up, the words fade before they reach the links and the cross. */ -webkit-mask: linear-gradient(transparent 4rem, #000 8.5rem); mask: linear-gradient(transparent 4rem, #000 8.5rem); }
+.no-scene .ask-talk { -webkit-mask: none; mask: none; }
+#ask-panel.idle .ask-talk { pointer-events: none; }
+.ask-words { display: grid; gap: 1.25rem; margin-top: auto; padding: 8rem var(--edge) 1rem; background: linear-gradient(transparent, color-mix(in oklab, var(--ground), transparent 24%) 7rem, var(--ground) 15rem); }
+/* Some of the photo always shows first. */
+.ask-talk::before { content: ""; flex: none; height: max(0rem, 33vh - 8rem); }
+.ask-words > .outline { justify-self: start; }
+.ask-says { font-size: clamp(1.75rem, 2.6vw, 2.75rem) !important; line-height: 1.06 !important; text-wrap: balance; }
+.ask-says[data-long] { font-size: clamp(1.375rem, 1.75vw, 1.875rem) !important; line-height: 1.2 !important; letter-spacing: -.015em; text-wrap: pretty; }
+.ask-asked { margin-bottom: .6rem; color: var(--ink-soft); font-weight: 600; }
+.ask-fire svg { width: 3.25rem; height: 3.9rem; overflow: visible; filter: drop-shadow(0 0 1.5rem rgb(255 132 38 / .75)); }
 .ask-words .voice { margin-inline: 0; }
+.ask-words .voice button { height: 7.5rem; }
 .ask-words .voice > :not(button) { padding-inline: 0; }
-#ask-dialog:has(.with-photo) > .unpick { background: color-mix(in oklab, var(--ground), transparent 25%); }
-#ask-dialog:has(.with-photo) > .unpick:hover { background: var(--ink); }
-@media (min-width: 56rem) {
-  .with-photo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 3vw, 2.5rem); }
-  .with-photo figure { position: sticky; top: 0; aspect-ratio: auto; height: min(36rem, 72dvh); margin-right: 0; margin-bottom: 0; }
-  .with-photo .ask-says { padding-right: 2.5rem; }
-  #ask-dialog:has(.with-photo) > .unpick:not(:hover) { background: none; }
+.ask-words .on > * { background: var(--raised); box-shadow: -.75rem 0 var(--raised), .75rem 0 var(--raised); }
+/* Nothing to look at, so the words begin at the top. */
+.no-scene .ask-words { margin-top: 0; padding-top: calc(var(--links) + 2rem); background: none; }
+.no-scene .ask-talk::before { display: none; }
+.no-scene .ask-words > :nth-child(-n + 2) { padding-right: 2.5rem; }
+#ask-panel > .ask { position: relative; z-index: 1; padding: .75rem var(--edge) 1rem; background: var(--ground); }
+#ask-panel > .unpick { z-index: 2; }
+#ask-panel:not(.no-scene) > .unpick:not(:hover) { background: color-mix(in oklab, var(--ground), transparent 55%); }
+.ask-grab { display: none; }
+/* The tree leaves its side less room. */
+body:has(.life) #ask-panel { width: 25rem; }
+
+@media (max-width: 64rem) {
+  #ask-panel, body:has(.life) #ask-panel { width: auto; }
+  #ask-panel { z-index: 11; inset: auto 0 0; height: clamp(21rem, 60dvh, 40rem); max-height: calc(100dvh - 1rem); box-shadow: 0 -1rem 3rem rgb(0 0 0 / .45); translate: 0 110%; }
+  .ask-shade { display: none; }
+  #ask-panel > .unpick { top: .5rem; right: .5rem; }
+  .ask-words { padding-top: 6rem; background: linear-gradient(transparent, color-mix(in oklab, var(--ground), transparent 24%) 5rem, var(--ground) 10rem); }
+  .ask-talk::before { height: 4.5rem; }
+  .ask-talk { -webkit-mask: linear-gradient(transparent 1.75rem, #000 4.5rem); mask: linear-gradient(transparent 1.75rem, #000 4.5rem); }
+  .no-scene .ask-words { padding-top: 2.5rem; }
+  .no-scene .ask-talk { -webkit-mask: none; mask: none; }
+  .ask-bands li:first-child span { translate: 0 calc(var(--seen) * .5cqh - 50%); }
+  .ask-bands span { max-width: calc(100% - 2 * var(--edge) - 2rem); }
+  #ask-panel > .ask { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+  .ask-grab { position: absolute; z-index: 2; inset: 0 4rem auto; display: block; height: 2.25rem; touch-action: none; cursor: grab; }
+  .ask-grab::before { content: ""; display: block; width: 3rem; height: 4px; margin: .6rem auto; background: var(--ink); opacity: .8; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .ask :is(svg, span) { transition: opacity .25s; }
-  .ask-open { transition: background-color .2s; }
-  .ask[aria-busy="true"] svg, .ask-open:hover svg { transform-origin: 50% 100%; animation: flicker .8s ease-in-out infinite alternate; }
+  /* The word turns when its button is halfway, so it can be read all along. */
+  .ask-open { transition: background-color .2s, color 0s .1s; }
+  .ask[aria-busy="true"] svg, .ask-open:is(:hover, [aria-expanded="true"]) svg, .ask-fire svg { transform-origin: 50% 100%; animation: flicker .8s ease-in-out infinite alternate; }
   @keyframes flicker { 0% { transform: scale(1, .96) skewX(-2deg); } 35% { transform: scale(.97, 1.05) skewX(1.5deg); } 70% { transform: scale(1.03, .98) skewX(-1deg); } 100% { transform: scale(.99, 1.06) skewX(2deg); } }
+  #ask-panel { transition: translate .42s cubic-bezier(.5, 0, .75, .3), visibility 0s .42s; }
+  #ask-panel.open { transition: translate .7s var(--smooth), visibility 0s; }
+  @starting-style { #ask-panel.open { translate: 0 -101%; } }
+  .ask-bands li { transition: translate .75s var(--smooth) calc(var(--i) * 40ms); }
+  .ask-bands img { transition: translate .75s var(--smooth) calc(var(--i) * 40ms); }
+  .ask-bands span { transition: translate .6s var(--smooth), opacity .25s; }
+  .ask-bands li::before { transition: opacity .4s; }
+  @starting-style { .open .ask-bands li { translate: 0 0; } }
+  /* Only the field comes up by itself, once the panel has come down. */
+  #ask-panel.open > :is(.ask, .unpick) { animation: fresh-field .5s var(--smooth) .28s backwards; }
+  @keyframes fresh-field { from { opacity: 0; translate: 0 1rem; } }
+  .ask-photo img { transition: height .6s var(--smooth); }
+  .ask-photo .covering { transition: opacity .7s ease-out, height .6s var(--smooth); }
+  .ask-shade { transition: opacity .4s; }
   .camp-rows :is(a, button) { transition: background-color .2s, box-shadow .2s; }
 }
+@media (max-width: 64rem) and (prefers-reduced-motion: no-preference) { @starting-style { #ask-panel.open { translate: 0 110%; } } }

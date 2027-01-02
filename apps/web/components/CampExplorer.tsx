@@ -11,8 +11,9 @@ import { adviceOf, aheadName, bestOf, chanceOf, choicesAt, daysAt, farthest, fit
 import { choosePark, isInside, useChosenPark } from "@/lib/chosen";
 import { count, MONTHS, webLink } from "@/lib/format";
 import { calm } from "@/lib/grow";
+import { intoSight } from "@/lib/in-sight";
 import type { HelperAnswer, HelperPick, Need } from "@/lib/helper-answer";
-import { asking, useAsking } from "@/lib/asking";
+import { asking, useAsking, useTold } from "@/lib/asking";
 import { AskField } from "./Ask";
 import { CloseButton, useEscape } from "./CloseButton";
 import { PageTone } from "./PageTone";
@@ -73,7 +74,7 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
   useEffect(() => { if (read && (park || !campless)) choosePark(park?.id ?? null); }, [read, park, campless]);
 
   const follow = useCallback((place: Place) => { setAsked(place); setSiteId(wanted.current); wanted.current = null; setNear(null); }, []);
-  const go = (place: Place) => history.pushState(null, "", addressOf(place));
+  const go = (place: Place) => { asking.close(); history.pushState(null, "", addressOf(place)); };
   /** From a campground back to the picks it came from, or to its park. */
   const leaveCamp = () => go({ park: answer ? answer.park : here.length > 1 ? park!.id : null, camp: null });
   function back() {
@@ -105,10 +106,14 @@ function Explorer({ parks, bare, camps, first }: Props & { first: Place | null }
 
   // While there is an answer, only its fires burn.
   const burning = useMemo(() => answer && new Set(answer.picks.flatMap(({ camp: { id, park_id } }) => [id, park_id])), [answer]);
+  const told = useTold();
+  const parksBurning = burning ?? told;
+  const answered = told !== null;
+  useEffect(() => { if (answered) intoSight(holder.current!); }, [answered]);
   const parkFires = useMemo(() => parks.map(({ id, name, longitude, latitude }): Fire => {
     const own = camps.filter(({ park_id }) => park_id === id);
-    return { id, name, at: own.length === 1 ? [own[0]!.longitude, own[0]!.latitude] : [longitude, latitude], size: 0.62 + Math.min(1, Math.sqrt(own.reduce((sum, { sites }) => sum + (sites ?? 0), 0)) / 34) * 0.75, out: burning?.size ? !burning.has(id) : !own.some((entry) => isOpen(entry, month)) };
-  }), [parks, camps, month, burning]);
+    return { id, name, at: own.length === 1 ? [own[0]!.longitude, own[0]!.latitude] : [longitude, latitude], size: 0.62 + Math.min(1, Math.sqrt(own.reduce((sum, { sites }) => sum + (sites ?? 0), 0)) / 34) * 0.75, out: parksBurning?.size ? !parksBurning.has(id) : !own.some((entry) => isOpen(entry, month)) };
+  }), [parks, camps, month, parksBurning]);
   const campFires = useMemo(() => here.filter(({ id }) => id !== camp?.id || !camp.plots).map((entry): Fire => ({
     id: entry.id, name: shortCamp(entry.name), at: [entry.longitude, entry.latitude], size: 0.7 + Math.min(1, Math.sqrt(entry.sites ?? 0) / 17) * 0.6, out: burning?.size ? !burning.has(entry.id) : !isOpen(entry, month), hush: Boolean(burning?.size) && !burning!.has(entry.id),
   })), [here, camp, month, burning]);
