@@ -11,5 +11,13 @@ export function photoAhead(url: string, place: keyof typeof PLACES) {
   photo.srcset = parkPhotos(url);
   photo.src = parkPhoto(url, 1200);
 }
+const held = new Map<string, HTMLImageElement>();
+/** Fetches one photo before it is needed, and keeps hold of it: otherwise the browser may let it go again. */
+export function fileAhead(src: string) {
+  if (held.has(src)) return;
+  const photo = new Image();
+  held.set(src, photo);
+  photo.src = src;
+}
 /** How wide a photo is drawn on the front page's panel, and across a park's own page. */
 export const PLACES = { panel: "(max-width: 64rem) 8rem, 42vw", page: "max(100vw, 130vh)" };

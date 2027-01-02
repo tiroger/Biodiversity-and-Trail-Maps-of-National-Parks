@@ -120,7 +120,7 @@ body:has(.life) #ask-panel { width: 25rem; }
   #ask-panel.open { transition: translate .7s var(--smooth), visibility 0s; }
   @starting-style { #ask-panel.open { translate: 0 -101%; } }
   .ask-bands li { transition: translate .75s var(--smooth) calc(var(--i) * 40ms); }
-  .ask-bands img { transition: translate .75s var(--smooth) calc(var(--i) * 40ms); }
+  .ask-bands img { transition: translate .75s var(--smooth) calc(var(--i) * 40ms), opacity .4s ease-out; }
   .ask-bands span { transition: translate .6s var(--smooth), opacity .25s; }
   .ask-bands li::before { transition: opacity .4s; }
   @starting-style { .open .ask-bands li { translate: 0 0; } }
