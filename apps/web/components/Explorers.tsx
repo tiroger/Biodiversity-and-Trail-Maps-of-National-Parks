@@ -9,6 +9,7 @@ import { journal, type Member, useJournal } from "@/lib/journal";
 import { afterLeaving } from "@/lib/leaving";
 import { newId } from "@/lib/new-id";
 import { hush, say } from "@/lib/speak";
+import { showTyping } from "@/lib/typing";
 import { ROW } from "./Arrivals";
 import { CloseButton } from "./CloseButton";
 import { Face } from "./Icon";
@@ -57,7 +58,7 @@ export function Explorers() {
 function ExplorerDialog({ member, members }: { member: Member | null; members: Member[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [aloud, setAloud] = useState(member?.read_aloud ?? false);
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useLayoutEffect(() => showTyping(dialog.current!), []);
   const free = GROUPS.find((group) => !members.some((entry) => entry.picture === group.id)) ?? GROUPS[0]!;
   const check = (field: HTMLInputElement) => {
     const name = field.value.trim().toLowerCase();
@@ -65,7 +66,7 @@ function ExplorerDialog({ member, members }: { member: Member | null; members: M
     field.setCustomValidity(!name ? "Type a nickname." : taken ? "Someone already has that nickname." : "");
   };
   return (
-    <dialog ref={dialog} aria-labelledby="explorer-title" onClose={(event) => afterLeaving(event.currentTarget, () => journal.edit(null))}>
+    <dialog ref={dialog} tabIndex={-1} aria-labelledby="explorer-title" onClose={(event) => afterLeaving(event.currentTarget, () => journal.edit(null))}>
       <form className="stack" onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);

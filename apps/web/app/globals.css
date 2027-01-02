@@ -164,6 +164,7 @@ dialog .unpick { top: .5rem; right: .5rem; }
 dialog:has(> .unpick) h2 { padding-right: 2rem; }
 /* On a small screen it stands at the top, so that the keyboard does not cover it. */
 @media (max-width: 36rem), (max-height: 40rem) { dialog:has(.stack) { margin-top: 1rem; } }
+dialog:focus { outline: none; }
 dialog::backdrop { background: color-mix(in oklab, var(--ground), transparent 18%); }
 dialog h2 { font: 800 2.25rem/1 var(--sign); letter-spacing: -.03em; overflow-wrap: anywhere; }
 .heading { display: flex; flex-wrap: wrap; justify-content: space-between; }
