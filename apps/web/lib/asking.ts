@@ -7,18 +7,22 @@ import { journal } from "./journal";
 
 /** One conversation for the whole site: asked in the header or on the camp page, it is the same one. */
 type State = {
-  /** Whether its window is open. */
+  /** Whether its panel is open. */
   open: boolean;
   busy: boolean;
   problem: string;
-  /** The last question, and its answer once that is there. */
+  /** The last question. */
   question: string;
+  /** The last answer, and what was asked to get it. */
+  asked: string;
   answer: HelperAnswer | null;
+  /** The row of the answer that is pointed at. */
+  near: string | null;
   before: { question: string; say: string }[];
   /** An answer that is only about camping. The camp page shows it on its map. */
   camping: { asked: string; answer: HelperAnswer } | null;
 };
-const EMPTY: State = { open: false, busy: false, problem: "", question: "", answer: null, before: [], camping: null };
+const EMPTY: State = { open: false, busy: false, problem: "", question: "", asked: "", answer: null, near: null, before: [], camping: null };
 let state = EMPTY;
 /** Asked while signed out. It is sent as soon as the family is signed in. */
 let waiting: { question: string; month: number | null } | null = null;
@@ -27,15 +31,38 @@ let turn = 0;
 const listeners = new Set<() => void>();
 function set(change: Partial<State>) { state = { ...state, ...change }; for (const listener of listeners) listener(); }
 
-export const useAsking = () => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => state, () => EMPTY);
+const listen = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const useAsking = () => useSyncExternalStore(listen, () => state, () => EMPTY);
+
+/**
+ * The parks an answer is about, for the page to light up: those of the row that
+ * is pointed at, or else those of what the answer shows first.
+ */
+export function parksIn({ species, parks, things, picks }: HelperAnswer, near: string | null): string[] {
+  const kind = species.find(({ id }) => id === near);
+  if (kind) return kind.parks;
+  const one = parks.find(({ id }) => id === near)?.id ?? things.find(({ id }) => id === near)?.park ?? picks.find(({ camp, site }) => (site?.id ?? camp) === near)?.park;
+  if (one) return [one];
+  return (species.find(({ picture }) => picture) ?? species[0])?.parks ?? (parks.length ? parks.map(({ id }) => id) : [...things, ...picks].map(({ park }) => park));
+}
+let told: { answer: HelperAnswer; near: string | null; parks: ReadonlySet<string> | null } | undefined;
+function toldNow(): ReadonlySet<string> | null {
+  const { open, busy, answer, near } = state;
+  if (!open || busy || !answer) return null;
+  if (told?.answer !== answer || told.near !== near) { const parks = new Set(parksIn(answer, near)); told = { answer, near, parks: parks.size ? parks : null }; }
+  return told.parks;
+}
+/** Null while there is nothing to light up. */
+export const useTold = () => useSyncExternalStore(listen, toldNow, () => null);
 
 const onlyCamping = ({ picks, species, parks, things }: HelperAnswer) => picks.length > 0 && !species.length && !parks.length && !things.length;
 
 export const asking = {
   open() { set({ open: true }); },
-  /** Closes the window. The conversation is still there when it opens again. */
-  close() { set({ open: false }); },
-  forget() { turn++; set({ busy: false, problem: "", question: "", answer: null, before: [], camping: null }); },
+  /** The conversation is still there when it opens again. */
+  close() { if (state.open) set({ open: false }); },
+  point(near: string | null) { if (near !== state.near) set({ near }); },
+  forget() { turn++; set({ busy: false, problem: "", question: "", asked: "", answer: null, near: null, before: [], camping: null }); },
   /** The camp page lets go of its answer. */
   leaveCamping() { if (state.camping) set({ camping: null }); },
   async send(question: string, month: number | null = null) {
@@ -52,8 +79,8 @@ export const asking = {
     const answer = body?.answer;
     if (!answer) return set({ busy: false, problem: status === 429 ? "No more questions today." : answer === null ? "Try asking another way." : "That did not work. Try again." });
     const before = [...state.before, { question, say: answer.say }].slice(-MOST_BEFORE);
-    if (onlyCamping(answer)) set({ busy: false, answer: null, before, camping: { asked: question, answer }, open: false });
-    else set({ busy: false, answer, before, open: true });
+    if (onlyCamping(answer)) set({ busy: false, asked: "", answer: null, near: null, before, camping: { asked: question, answer }, open: false });
+    else set({ busy: false, asked: question, answer, near: null, before, open: true });
   },
   /** Signed in now: the question that was waiting goes out. */
   resume() {

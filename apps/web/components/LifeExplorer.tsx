@@ -10,8 +10,10 @@ import { dayName, photoCredit, parkPhoto, parkShot, shortName, today } from "@/l
 import { journal, useJournal } from "@/lib/journal";
 import { type Great, greatTree, grownTree } from "@/lib/great-tree";
 import { ABUNDANCE, CONSERVATION, GROUPS, kindOf, NEEDS_PROTECTION, orderName, titleOf } from "@/lib/life-names";
+import { asking, useAsking, useTold } from "@/lib/asking";
 import { choosePark, chosenPark, found as foundIt, useChosenPark, useLookedFor } from "@/lib/chosen";
 import { calm } from "@/lib/grow";
+import { intoSight } from "@/lib/in-sight";
 import { hush, say } from "@/lib/speak";
 import { speciesIn, speciesNow } from "@/lib/species";
 import { growTree, type Leaf, type Tree } from "@/lib/tree-layout";
@@ -84,11 +86,17 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
     heard: (s) => s.sound !== undefined, protect: (s) => NEEDS_PROTECTION.has(s.conservation), found: (s) => found.has(s.id), only: (s) => s.parks.length === 1,
   };
   const lit = light && (light !== "found" || found.size) ? light : null;
+  /** What an answer is about shines in the tree. */
+  const told = useTold();
+  const { answer } = useAsking();
+  const asked = told && answer?.species.length ? new Set(answer.species.map(({ id }) => id)) : null;
+  const inTree = Boolean(asked && tree?.leaves.some(({ species }) => asked.has(species.id)));
+  useEffect(() => { if (inTree) intoSight(stage.current!); }, [inTree]);
 
   // The canvas calls back long after it was made, so it goes through a ref.
   const choose = useRef<(leaf: Leaf | null) => void>(() => {});
   // React keeps back other effects until a page change has been seen to its end. The tree grows while the page is still changing.
-  useLayoutEffect(() => { choose.current = (leaf) => { hush(); setPinnedId(leaf?.species.id ?? null); if (leaf && person?.read_aloud) say(aboutLeaf(leaf)); }; });
+  useLayoutEffect(() => { choose.current = (leaf) => { hush(); if (leaf) asking.close(); setPinnedId(leaf?.species.id ?? null); if (leaf && person?.read_aloud) say(aboutLeaf(leaf)); }; });
   useLayoutEffect(() => {
     const made = new TreeView(canvas.current!, tip.current!, (leaf) => choose.current(leaf));
     view.current = made;
@@ -129,9 +137,9 @@ export function LifeExplorer({ parks, kinds, land, listsFrom, bare }: { parks: T
   }, [parkId, parks]);
 
   useLayoutEffect(() => {
-    if (parkId && tree) view.current?.show(tree, { focus, pinned, lit: lit && lights[lit], found: new Set(found.keys()) }, place(treeId)!);
+    if (parkId && tree) view.current?.show(tree, { focus, pinned, lit: inTree ? (s) => asked!.has(s.id) : lit && lights[lit], found: new Set(found.keys()) }, place(treeId)!);
     // Until a park's list is here, it shines in the great tree.
-    else if (great) view.current?.showAll(great, place(parkId ?? near));
+    else if (great) view.current?.showAll(great, place(parkId ?? near ?? (told?.size === 1 ? [...told][0]! : null)));
     drawn.current = Boolean((parkId && tree) || great);
   });
   useTight(name, park ? shortName(park.name) : "");

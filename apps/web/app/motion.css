@@ -152,6 +152,10 @@ header.site { view-transition-name: site-links; }
 /* The menu stays. Only its line moves. */
 ::view-transition-old(site-links) { display: none; }
 ::view-transition-new(site-links) { animation: none; }
+/* An answer stays where it is while the page behind it changes. */
+::view-transition-group(ask-panel) { z-index: 5; }
+::view-transition-old(ask-panel) { display: none; }
+::view-transition-new(ask-panel) { animation: none; }
 /* From or to a visit in the album, whose cover is another photo. */
 [data-trades]::view-transition-old(.of-park) { display: block; z-index: 1; animation: var(--fade-out) .45s ease-in-out both; }
 /* Back from a visit: its page fades away over the map, which is there at once. */
