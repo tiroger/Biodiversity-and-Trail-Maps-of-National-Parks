@@ -8,6 +8,7 @@ modules/family-accounts/   Cognito sign-in, the DynamoDB journal, and SES for th
 modules/family-photos/     A private S3 bucket for the album, and the key for passes to it
 modules/website/           S3 and CloudFront for the pages, Lambda and API Gateway for /api
 modules/camp-helper/       Lets the server ask Claude Sonnet 5.6 in Amazon Bedrock about the parks
+modules/photo-namer/       BioCLIP 2.5 from Hugging Face on SageMaker, which names what is in a photo
 modules/updates/           Hourly notices, the nightly build, and an email when one fails
 modules/publishing/        Lets GitHub publish the site after a merge, and nothing else
 environments/prod/         Puts the modules together, with a spending alert
@@ -16,7 +17,7 @@ environments/prod/         Puts the modules together, with a spending alert
 ```text
 visitor -> CloudFront -> S3                       every page, picture list and notice
                       -> API Gateway -> Lambda    /api only: sign-in, the journal and the park helper
-                                        -> Cognito, DynamoDB, Claude in Bedrock
+                                        -> Cognito, DynamoDB, Claude in Bedrock, BioCLIP on SageMaker
                       -> S3                       /photos only, with a pass that Lambda signed
 every hour   Lambda    -> NPS -> S3               closures and dangers
 every night  CodeBuild -> NPS -> build -> S3      everything else
@@ -59,6 +60,15 @@ Only a signed-in device can ask, and each family 10 times a day. The server may 
 - Using Claude for the first time accepts Anthropic's terms for the whole AWS account. A person has to do that, signed in with more rights than the server has: `AWS_PROFILE=... npm run helper:check -w web`. It asks twenty real questions, checks the answers, prints what they cost, and stops at $1.
 - At home the helper is off. `HELPER_MODEL=us.anthropic.claude-sonnet-5-6` in the environment switches it on, and it then uses the AWS account this computer is signed in to.
 - To remove it, take out `module "camp_helper"` and its `environment_variables`, and run `npm run deploy`. The field disappears with it.
+
+## The photo namer
+
+Only a signed-in device can show it a photo, and each family 60 times a day. The browser makes a small copy without place, date or camera details, and sends it with the park's four letters. Neither the server nor the model keeps it or writes it to a log.
+
+- The package has to be on the computer that runs `npm run deploy` when it is new: `models/species/README.md` says how to make it. Terraform sends it, over 1 GB, to a private bucket of its own.
+- It sleeps while nobody asks. The first photo after a while waits for it to wake, and the site says so. Tapping the camera already wakes it.
+- It needs 6 GB of memory, the most AWS gives a serverless endpoint. Some accounts start with 3 GB: see "Memory size in MB per serverless endpoint" under SageMaker in Service Quotas.
+- To remove it, take out `module "photo_namer"` and its `environment_variables`, and run `npm run deploy`. The camera disappears with it.
 
 ## The first time
 
@@ -110,5 +120,7 @@ AWS's documentation does not settle these, and nobody has signed in to the live 
 For one family this should be under $1 a month: CloudFront's free 1 TB a month, 10,000 free Cognito users, 100 free CodeBuild minutes a month, and a few cents for storage and requests. An email goes out at half of `monthly_budget_usd`, which is $5. API Gateway takes at most 10 requests a second, which limits what a stranger's script can cost.
 
 The park helper is paid for by the question. The spending email does not count it, because Bedrock's calls carry no tag. The daily number is its limit.
+
+The photo namer costs $0.00012 for each second it works, so a photo is far below a cent, and a minute of waking up is under one cent. Its package takes 1 GB, about 2 cents a month.
 
 A thousand photos take about 1.4 GB, which is a few cents a month.
