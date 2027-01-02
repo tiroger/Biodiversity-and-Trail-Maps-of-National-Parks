@@ -152,5 +152,9 @@ describe("the door to the model", () => {
     expect(all.filter(({ status }) => status === 200)).toHaveLength(60);
     expect(all.filter(({ status }) => status === 429)).toHaveLength(2);
     expect(asked).toHaveBeenCalledTimes(60);
+    // A try that waits for the model to wake is not another photo, and has a limit of its own.
+    const again = await Promise.all(Array.from({ length: 121 }, () => call("POST", "look", { ...photo, again: true })));
+    expect(again.filter(({ status }) => status === 200)).toHaveLength(120);
+    expect(JSON.parse(asked.mock.calls.at(-1)![1].body)).toEqual(photo);
   });
 });

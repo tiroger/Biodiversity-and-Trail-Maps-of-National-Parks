@@ -6,6 +6,8 @@ export const LookAt = z.object({
   /** A JPEG as base64. */
   photo: z.string().max(400_000).regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/),
   park: z.string().regex(/^[a-z]{4}$/).nullable(),
+  /** The same photo once more, because the model was still waking. */
+  again: z.literal(true).optional(),
 });
 export type LookAt = z.infer<typeof LookAt>;
 

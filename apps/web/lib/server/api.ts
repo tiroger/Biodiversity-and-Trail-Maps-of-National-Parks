@@ -138,7 +138,8 @@ const ROUTES: Record<string, (visit: Visit) => Promise<Response>> = {
     if (!adult) return visit.answer({ account: "out" });
     const asked = await visit.read(LookAt);
     if (!asked) return visit.answer({ error: "photo" }, 400);
-    if (!await visit.home.mayAsk(adult.familyId, MOST_PHOTOS_IN_A_DAY, "looked")) return visit.answer({ error: "wait" }, 429);
+    // Waiting for the model to wake takes a few tries, and they count as one photo.
+    if (!(asked.again ? allowed(`look again ${adult.familyId}`, 120) : await visit.home.mayAsk(adult.familyId, MOST_PHOTOS_IN_A_DAY, "looked"))) return visit.answer({ error: "wait" }, 429);
     return visit.answer({ account: "in", ...await lookAt(asked) });
   },
 

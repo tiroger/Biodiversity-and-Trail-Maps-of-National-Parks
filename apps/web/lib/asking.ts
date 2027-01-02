@@ -88,8 +88,8 @@ const onlyCamping = ({ picks, species, parks, things }: HelperAnswer) => picks.l
 /** The photo of the last answer is let go, or the browser would keep them all. */
 function letGo(photo: Shot | null) { if (photo) setTimeout(() => URL.revokeObjectURL(photo.url), 2000); }
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-/** A model that was asleep takes up to a minute or two to start. */
-const WAKES = 6;
+/** A model that was asleep takes about a minute to start, and until then turns calls away at once. So this goes by the clock. */
+const WAKES_WITHIN = 150_000;
 
 export const asking = {
   open() { set({ open: true }); },
@@ -141,9 +141,11 @@ export const asking = {
     const taken: Shot = { ...photo, park: found === undefined ? chosenPark() : found, proven: Boolean(found), away: found === null, on: facts.on && facts.on <= today() ? facts.on : null };
     const fail = (problem: string) => { if (own === turn) { letGo(taken); set({ busy: false, problem, photo: null }); } };
     if (!copy) return fail("This photo could not be opened.");
-    for (let attempt = 0; attempt < WAKES && own === turn; attempt++) {
-      if (attempt) await pause(2000);
-      const { status, body } = await ask<{ account?: string; waking?: true; looked?: Looked | null }>("look", "POST", { photo: copy, park: taken.park }, 30);
+    const start = Date.now();
+    for (let again = false; Date.now() - start < WAKES_WITHIN; again = true) {
+      if (again) await pause(4000);
+      if (own !== turn) return;
+      const { status, body } = await ask<{ account?: string; waking?: true; looked?: Looked | null }>("look", "POST", { photo: copy, park: taken.park, ...(again && { again }) }, 30);
       if (own !== turn) return;
       if (body?.account === "out") { waiting = { file }; fail(""); return journal.showAccount(true); }
       if (body?.waking) { set({ photo: { ...taken, waking: true } }); continue; }

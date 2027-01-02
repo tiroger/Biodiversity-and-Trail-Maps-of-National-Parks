@@ -17,9 +17,9 @@ export const lookerIsOn = () => Boolean(process.env.LOOK_ENDPOINT || process.env
 const Guesses = z.object({ sure: z.boolean(), guesses: z.array(z.object({ id: z.string().max(200), sureness: z.number() })).max(10) });
 type Reply = { waking: true } | { body: string | null };
 
-async function askModel(asked: LookAt): Promise<Reply> {
+async function askModel({ photo, park }: LookAt): Promise<Reply> {
   const signal = AbortSignal.timeout(PATIENCE);
-  const body = JSON.stringify(asked);
+  const body = JSON.stringify({ photo, park });
   try {
     if (process.env.LOOK_URL) {
       const response = await fetch(process.env.LOOK_URL, { method: "POST", body, signal });
@@ -35,6 +35,8 @@ async function askModel(asked: LookAt): Promise<Reply> {
     if (signal.aborted || ["ThrottlingException", "ServiceUnavailable", "ServiceUnavailableException", "ModelNotReadyException"].includes(name ?? "")) return { waking: true };
     // The model itself refused: this is no photo it can read.
     if (name === "ModelError" && status && status < 500) return { body: null };
+    // It started too slowly for AWS. It is there for the next try.
+    if (name === "ModelError") { console.error("[look] the model did not answer", status); return { waking: true }; }
     throw error;
   }
 }
