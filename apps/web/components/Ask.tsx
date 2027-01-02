@@ -16,6 +16,7 @@ import { hush, say } from "@/lib/speak";
 import { siteName } from "@/lib/camping";
 import { CloseButton } from "./CloseButton";
 import { tint } from "./Icon";
+import { type ParkName, PhotoAnswer } from "./PhotoAnswer";
 import { SwapPhoto } from "./SwapPhoto";
 import { Voice } from "./Voice";
 
@@ -28,8 +29,21 @@ export function AskButton() {
   return helper && <button type="button" className="ask-open" aria-expanded={open} aria-controls="ask-panel" onClick={open ? asking.close : asking.open}><Flame /><span>Ask</span></button>;
 }
 
+/** Opens the phone's photos or its camera. */
+function Camera() {
+  const { busy } = useAsking();
+  return (
+    <label className="ask-camera">
+      <input type="file" className="visually-hidden" accept="image/*" aria-label="What is in our photo?" disabled={busy}
+        onClick={(event) => { if (!asking.mayLook()) event.preventDefault(); }}
+        onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void asking.look(file); }} />
+      <svg viewBox="0 0 32 28" aria-hidden="true"><path d="M2 6H9L12 2H20L23 6H30V26H2Z" /><circle cx="16" cy="15.5" r="5.75" /></svg>
+    </label>
+  );
+}
+
 /** Where a question is typed: in the panel, and on the camp page. */
-export function AskField({ month = null, hint, shown }: { month?: number | null; hint: string; /** What stands in the field. Without it, the last question. */ shown?: string }) {
+export function AskField({ month = null, hint, shown, camera }: { month?: number | null; hint: string; camera?: boolean; /** What stands in the field. Without it, the last question. */ shown?: string }) {
   const { helper } = useJournal();
   const { busy, problem, question } = useAsking();
   const field = useRef<HTMLInputElement>(null);
@@ -47,8 +61,9 @@ export function AskField({ month = null, hint, shown }: { month?: number | null;
     void asking.send(typed, month);
   }
   return (
-    <form className="ask" onSubmit={send} aria-busy={busy}>
+    <form className={`ask ${camera ? "has-camera" : ""}`} onSubmit={send} aria-busy={busy}>
       <input ref={field} type="text" aria-label="Your question" placeholder={hint} defaultValue={text} maxLength={LONGEST_QUESTION} autoComplete="off" enterKeyHint="send" readOnly={busy} required onFocus={(event) => event.currentTarget.select()} />
+      {camera && <Camera />}
       <button type="submit" className="button" aria-label={busy ? "Looking" : undefined}><span>Ask</span><Flame /></button>
       <p role="status">{problem}</p>
     </form>
@@ -59,7 +74,7 @@ export function AskField({ month = null, hint, shown }: { month?: number | null;
 let staying = false;
 
 /** Sits in the layout, so every page has the same one. */
-export function Ask({ tries }: { tries: Try[] }) {
+export function Ask({ tries, parks }: { tries: Try[]; parks: ParkName[] }) {
   const { open, camping } = useAsking();
   const { account, shared, signing, helper } = useJournal();
   const router = useRouter();
@@ -94,7 +109,7 @@ export function Ask({ tries }: { tries: Try[] }) {
   }, [path]);
   const [shown, setShown] = useState(open);
   if (open && !shown) setShown(true);
-  return shown && <AskPanel open={open} tries={tries} path={path} />;
+  return shown && <AskPanel open={open} tries={tries} parks={parks} path={path} />;
 }
 
 /** How much of each band shows, in hundredths of the height. Each lies over the end of the one before, so they only have to move. */
@@ -110,9 +125,9 @@ function places(count: number, pointed: number, picked: number | null, open: boo
 }
 
 /** Lies where every page has its side, and leaves the rest of the page alive. On a phone it is a sheet over the lower half. */
-function AskPanel({ open, tries, path }: { open: boolean; tries: Try[]; path: string }) {
-  const { answer, asked, busy, question, near, problem } = useAsking();
-  const { person } = useJournal();
+function AskPanel({ open, tries, parks, path }: { open: boolean; tries: Try[]; parks: ParkName[]; path: string }) {
+  const { answer, asked, busy, question, near, problem, photo: shot } = useAsking();
+  const { person, looker } = useJournal();
   const router = useRouter();
   const told = useTold();
   const panel = useRef<HTMLElement>(null);
@@ -147,9 +162,11 @@ function AskPanel({ open, tries, path }: { open: boolean; tries: Try[]; path: st
   const scene = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const words = talk.current!.querySelector<HTMLElement>(".ask-asked");
-    const shown = scene.current?.querySelector<HTMLElement>("img:last-child");
+    const shown = scene.current?.querySelector<HTMLImageElement>("img:last-child");
     if (!words || !shown) return;
-    const fit = () => { shown.style.height = `${Math.round(words.getBoundingClientRect().top - panel.current!.getBoundingClientRect().top + talk.current!.scrollTop + 96)}px`; };
+    // In the family's own photo, the animal can be anywhere.
+    const own = shown.src.startsWith("blob:");
+    const fit = () => { shown.style.height = `${Math.round(words.getBoundingClientRect().top - panel.current!.getBoundingClientRect().top + talk.current!.scrollTop + (own ? 56 : 96))}px`; };
     fit();
     const watcher = new ResizeObserver(fit);
     watcher.observe(talk.current!);
@@ -162,7 +179,7 @@ function AskPanel({ open, tries, path }: { open: boolean; tries: Try[]; path: st
   const photo = (row?.photo ? row : rows.find((entry) => entry.photo))?.photo ?? null;
   const seen: Row["photo"] = photo ?? band;
   return (
-    <section id="ask-panel" ref={panel} className={`${open ? "open" : ""} ${idle ? "idle" : ""} ${seen ? "" : "no-scene"}`} inert={!open} role="dialog" aria-label="Ask about the parks" aria-busy={busy} tabIndex={-1}>
+    <section id="ask-panel" ref={panel} className={`${open ? "open" : ""} ${idle ? "idle" : ""} ${seen || shot ? "" : "no-scene"}`} inert={!open} role="dialog" aria-label="Ask about the parks" aria-busy={busy} tabIndex={-1}>
       <div className="ask-scene">
         <ul className="ask-bands" inert={!idle} onPointerLeave={() => setPointed(-1)}>
           {tries.map((entry, i) => (
@@ -172,13 +189,13 @@ function AskPanel({ open, tries, path }: { open: boolean; tries: Try[]; path: st
             </li>
           ))}
         </ul>
-        {answer && seen && <div ref={scene} className="ask-photo"><SwapPhoto src={parkPhoto(seen.url, 960)} alt={seen.alt} from={null} /></div>}
+        {(shot || (answer && seen)) && <div ref={scene} className="ask-photo"><SwapPhoto src={shot ? shot.url : parkPhoto(seen!.url, 960)} alt={shot ? "Your photo" : seen!.alt} from={null} /></div>}
       </div>
       <div className="ask-shade" />
       <div ref={talk} className="ask-talk" aria-live="polite">
         {busy
-          ? <div key={question} className="ask-words reveal"><span className="ask-fire"><Flame /></span><h2 className="ask-says">{question}</h2></div>
-          : answer && (
+          ? <div key={question} className="ask-words reveal"><span className="ask-fire"><Flame /></span><h2 className="ask-says">{shot ? shot.waking ? "Just waking up…" : "Let me look…" : question}</h2></div>
+          : answer && (shot ? <div key={answer.say} className="ask-words reveal"><PhotoAnswer photo={shot} answer={answer} near={near} parks={parks} /></div> : (
             <div key={`${asked} ${answer.say}`} className="ask-words reveal">
               <div><p className="ask-asked">{asked}</p><h2 className="ask-says" data-long={answer.say.length > 110 || undefined}>{answer.say || "Look at these."}</h2></div>
               {told && !["/", "/camp"].includes(path) && <button type="button" className="outline" onClick={() => { staying = true; router.push("/"); }}>On the map</button>}
@@ -186,9 +203,9 @@ function AskPanel({ open, tries, path }: { open: boolean; tries: Try[]; path: st
               {rows.length > 0 && <Rows rows={rows} on={rows.length > 1 ? row!.key : null} />}
               <p className="credit">{seen && <>{seen.page ? <a href={seen.page} target="_blank" rel="noreferrer">{photoCredit(seen.credit)}</a> : photoCredit(seen.credit)}. </>}Claude can be wrong. Check with the park.</p>
             </div>
-          )}
+          ))}
       </div>
-      <AskField hint={busy ? "" : answer ? "And then?" : "What do you want to know?"} shown={busy || (answer && !problem) ? "" : question} />
+      <AskField camera={looker} hint={busy ? "" : answer ? "And then?" : looker ? "Ask, or show a photo" : "What do you want to know?"} shown={busy || (answer && !problem) ? "" : question} />
       <Grab />
       <CloseButton onClose={asking.close} />
     </section>

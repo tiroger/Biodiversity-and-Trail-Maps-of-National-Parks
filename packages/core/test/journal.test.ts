@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { pictureNames, suitable, thumbnail, toPicture } from "../src/facts/pictures.ts";
 import type { Find, JournalRecord } from "../src/family/journal.ts";
-import { addSighting, addStamp, addVisit, badgeProgress, nextBadge, parkMarks, readJournal, removeMember, removeVisit, takeBack, toggleWish } from "../src/family/journal.ts";
+import { addProvenVisit, addSighting, addStamp, addVisit, badgeProgress, nextBadge, parkMarks, readJournal, removeMember, removeVisit, takeBack, toggleWish } from "../src/family/journal.ts";
 import { FamilyRecord } from "../src/family/records.ts";
 
 const find = (kind: string, more: Partial<Find> = {}): Find =>
@@ -107,6 +107,15 @@ describe("visits and wishes", () => {
       expect(records.map((record) => FamilyRecord.parse(record))).toEqual(records);
       const left = takeBack(records, records.find((record) => record.type === "sighting")!.id);
       expect(left).toMatchObject([{ type: "visit", start_on: "2027-06-01", end_on: "2027-06-02", started_by: "person" }]);
+    }
+  });
+  it("keeps a visit that a photo has shown, whatever comes before or after", () => {
+    const proof = { member_id: "m3", park_id: "yell", on: "2027-06-02" };
+    for (const records of [addSighting(addProvenVisit([], proof, newId), bison, newId), addProvenVisit(addSighting([], bison, newId), proof, newId), addVisit(addProvenVisit([], proof, newId), visit, newId)]) {
+      expect(records.map((record) => FamilyRecord.parse(record))).toEqual(records);
+      expect(records.filter((record) => record.type === "visit")).toMatchObject([{ started_by: "photo" }]);
+      const found = records.find((record) => record.type === "sighting");
+      if (found) expect(takeBack(records, found.id)).toMatchObject([{ type: "visit", started_by: "photo" }]);
     }
   });
   it("does not remove a visit that has finds", () => {

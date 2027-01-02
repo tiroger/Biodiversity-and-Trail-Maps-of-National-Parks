@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addPhotos, byDay, coverOf, daysInParks, type LoosePhoto, photosOf, photoStamps, stopsOf, suggestVisits, togglePresence } from "../src/family/album.ts";
-import { addSighting, addVisit, type JournalRecord, readJournal, removeMember, removeVisit } from "../src/family/journal.ts";
+import { addProvenVisit, addSighting, addVisit, type JournalRecord, readJournal, removeMember, removeVisit } from "../src/family/journal.ts";
 import { FamilyRecord } from "../src/family/records.ts";
 import { joinJournals } from "../src/family/sync.ts";
 
@@ -64,6 +64,12 @@ describe("where the family has been", () => {
     const { records } = addPhotos([], { ...suggestVisits(loose, []).at(-1)!, member_ids: ["m1"] }, newId);
     expect(stamps(records, "m1")).toEqual(first);
     expect(stamps(records, "m2")).toEqual([first[1], { park_id: "pinn", on: "2025-08-01" }]);
+  });
+  it("stamps a park that a photo has shown, without keeping the photo", () => {
+    const shown = addProvenVisit([], { member_id: "m1", park_id: "zion", on: "2026-05-02" }, newId);
+    expect(photoStamps(shown, [], "m1")).toEqual([{ park_id: "zion", on: "2026-05-02" }]);
+    expect(photoStamps(shown, [], "m2")).toEqual([]);
+    expect(photoStamps(addVisit([], { member_id: "m1", park_id: "zion", on: "2026-05-02" }, newId), [], "m1")).toEqual([]);
   });
   it("forgets a park when its photos are left out", () => {
     expect(short([], loose.filter(({ park_id }) => park_id !== "jotr")).map(([park]) => park)).toEqual(["pinn", "pinn"]);

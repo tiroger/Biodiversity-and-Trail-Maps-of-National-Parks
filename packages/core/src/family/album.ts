@@ -81,6 +81,11 @@ export function photoStamps(records: JournalRecord[], photoDays: ParkDay[], memb
     if (then.length && memberId !== null && !then.some((visit) => visit.member_ids.includes(memberId))) continue;
     if (!first.has(park_id) || on < first.get(park_id)!) first.set(park_id, on);
   }
+  // So does a visit that a photo's location has shown, whether or not that photo is kept.
+  for (const { park_id, start_on, member_ids, started_by } of visits) {
+    if (started_by !== "photo" || (memberId !== null && !member_ids.includes(memberId))) continue;
+    if (!first.has(park_id) || start_on < first.get(park_id)!) first.set(park_id, start_on);
+  }
   return [...first].map(([park_id, on]) => ({ park_id, on }));
 }
 
@@ -117,7 +122,7 @@ export function addPhotos(
   const joined: Visit = known
     ? {
       ...known, start_on: first < known.start_on ? first : known.start_on, end_on: last > known.end_on ? last : known.end_on,
-      member_ids: [...new Set([...known.member_ids, ...member_ids])], started_by: "person",
+      member_ids: [...new Set([...known.member_ids, ...member_ids])], started_by: known.started_by === "photo" ? "photo" : "person",
     }
     : { type: "visit", id: newId(), park_id, start_on: first, end_on: last, member_ids, trip_id: null, started_by: "person" };
   const added = new Set(photos.map((photo) => photo.id));

@@ -204,8 +204,15 @@ export function addVisit(records: JournalRecord[], visit: { member_id: string; p
   if (!joined) return [...records, { type: "visit", id: newId(), park_id, start_on: on, end_on: on, member_ids: [member_id], trip_id: null, started_by: "person" }];
   return records.map((record) => (record !== joined ? record : {
     ...joined, start_on: on < joined.start_on ? on : joined.start_on, end_on: on > joined.end_on ? on : joined.end_on,
-    member_ids: [...new Set([...joined.member_ids, member_id])], started_by: "person" as const,
+    member_ids: [...new Set([...joined.member_ids, member_id])], started_by: joined.started_by === "photo" ? "photo" as const : "person" as const,
   }));
+}
+
+/** A photo's own location shows that they were in the park that day, so the visit is certain and the park gives its stamp. */
+export function addProvenVisit(records: JournalRecord[], visit: { member_id: string; park_id: string; on: string }, newId: () => string): JournalRecord[] {
+  const { member_id, park_id, on } = visit;
+  return addVisit(records, visit, newId).map((record) => (record.type === "visit" && record.park_id === park_id && record.member_ids.includes(member_id) && on >= record.start_on && on <= record.end_on
+    ? { ...record, started_by: "photo" as const } : record));
 }
 
 /** Takes one person off a visit. Refuses while they have finds or stamps there, because those need their visit. */

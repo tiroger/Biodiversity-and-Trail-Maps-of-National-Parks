@@ -83,12 +83,12 @@ export function awsHome(
       if (AccessToken) await cognito.send(new GlobalSignOutCommand({ AccessToken }));
       else await cognito.send(new RevokeTokenCommand({ ClientId: client, Token: renew }));
     },
-    async mayAsk(familyId, mostInADay) {
+    async mayAsk(familyId, mostInADay, what = "asked") {
       const day = new Date().toISOString().slice(0, 10);
       const count = async (UpdateExpression: string, ConditionExpression: string, most?: number) => {
         try {
           await dynamo.send(new UpdateCommand({
-            TableName: table, Key: { pk: recordKey(familyId, { type: "member", id: "" }).pk, sk: "asked" }, UpdateExpression, ConditionExpression,
+            TableName: table, Key: { pk: recordKey(familyId, { type: "member", id: "" }).pk, sk: what }, UpdateExpression, ConditionExpression,
             ExpressionAttributeNames: { "#day": "day", "#times": "times" }, ExpressionAttributeValues: { ":day": day, ":one": 1, ...(most && { ":most": most }) },
           }));
           return true;

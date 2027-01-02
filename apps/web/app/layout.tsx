@@ -17,7 +17,7 @@ import { Awards } from "@/components/BadgeDialog";
 import { Explorers } from "@/components/Explorers";
 import { PhotoViewer } from "@/components/PhotoViewer";
 import { SiteNav } from "@/components/SiteNav";
-import { askTries, treeless } from "@/lib/facts";
+import { allParks, askTries, treeless } from "@/lib/facts";
 
 export const metadata: Metadata = {
   title: { default: "Park Journal", template: "%s | Park Journal" },
@@ -46,7 +46,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <AccountLink when="out" />
         </header>
         <main id="main">{children}</main>
-        <Ask tries={askTries()} />
+        <Ask tries={askTries()} parks={allParks().map(({ id, name }) => ({ id, name }))} />
         <footer className="site">
           <AccountLink when="in" />
           <p>A family project. Not run by the National Park Service. Park facts and photos: National Park Service. Species photos: Wikimedia Commons. Campsites: Recreation.gov. Always check with the park before you travel.</p>

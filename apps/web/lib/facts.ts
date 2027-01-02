@@ -41,6 +41,12 @@ export const onePark = (id: string) => {
 
 export const allCodes = () => facts().prepare("SELECT DISTINCT nps_api_code code FROM park").all().map(({ code }) => String(code));
 
+/** Exact to about a hundred metres, as a photo up to a kilometre outside still counts. */
+export const outlines = () => Object.fromEntries(facts().prepare("SELECT park_id, outline FROM park_boundary ORDER BY park_id").all().map(({ park_id, outline }) => [
+  park_id, (JSON.parse(String(outline)) as { coordinates: number[][][][] }).coordinates.flat()
+    .map((ring) => ring.map((point) => point.slice(0, 2).map((degrees) => Math.round(degrees * 1e3) / 1e3)).filter((point, i, all) => i === 0 || point.join() !== all[i - 1]!.join())),
+]));
+
 let trees: (ReturnType<typeof lifeParks>[number] & { color: SiteColor | null })[] | undefined;
 export const treeParks = () => (trees ??= plain(lifeParks(facts())).map((park) => ({ ...park, color: colorOf(park.photos[0]?.url) })));
 let everything: AllLife | undefined;

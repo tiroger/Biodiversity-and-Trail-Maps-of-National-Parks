@@ -2,7 +2,7 @@
 
 import type { BadgeProgress, Find, JournalRecord } from "@parks/core/journal";
 import {
-  addSighting, addStamp, addVisit, badgeProgress, parkMarks, readJournal, removeMember, removeVisit, takeBack, toggleWish,
+  addProvenVisit, addSighting, addStamp, addVisit, badgeProgress, parkMarks, readJournal, removeMember, removeVisit, takeBack, toggleWish,
 } from "@parks/core/journal";
 import { addPhotos, daysInParks, type LoosePhoto, type ParkDay, photoStamps, type Stop, stopsOf, type Suggestion, togglePresence } from "@parks/core/album";
 import { addChanges, type Change, changesBetween, dropSent, joinJournals, sameRecords, withUnsent } from "@parks/core/sync";
@@ -26,6 +26,7 @@ const FAMILY = "park-family-journal";
 const DAYS = "park-photo-days";
 /** Whether this site has a helper, so its button is there from the start. */
 const HELPER = "park-helper";
+const LOOKER = "park-looker";
 export type Member = Extract<JournalRecord, { type: "member" }>;
 export type Sighting = Extract<JournalRecord, { type: "sighting" }>;
 export type Stamp = Extract<JournalRecord, { type: "stamp" }>;
@@ -48,6 +49,8 @@ type State = {
   account: "unknown" | "off" | "out" | "in";
   /** Whether this site has a helper to ask. Only a signed-in family gets answers. */
   helper: boolean;
+  /** Whether this site can name what is in a photo. */
+  looker: boolean;
   /** The server gave no answer the last time it was asked. */
   silent: boolean;
   /** From the album: where the family took photos, and when. */
@@ -56,7 +59,7 @@ type State = {
   signing: boolean;
 };
 
-const EMPTY: State = { records: [], memberId: null, badges: badgeProgress([]), awards: [], editing: null, note: "", shared: false, unsent: [], account: "unknown", helper: false, silent: false, photoDays: [], signing: false };
+const EMPTY: State = { records: [], memberId: null, badges: badgeProgress([]), awards: [], editing: null, note: "", shared: false, unsent: [], account: "unknown", helper: false, looker: false, silent: false, photoDays: [], signing: false };
 let state = EMPTY;
 let waiting: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -83,14 +86,20 @@ function restore(): Partial<State> {
     const saved = family ?? localStorage.getItem(OWN);
     const shared = family !== null;
     const photoDays = shared ? readDays() : [];
-    const helper = localStorage.getItem(HELPER) !== null;
-    if (!saved) return { records: [], memberId: null, shared, helper, unsent: [], photoDays };
+    const helper = localStorage.getItem(HELPER) !== null, looker = localStorage.getItem(LOOKER) !== null;
+    if (!saved) return { records: [], memberId: null, shared, helper, looker, unsent: [], photoDays };
     const { records } = readJournal(saved);
     const { member_id, unsent = [] } = JSON.parse(saved) as { member_id?: string; unsent?: Change[] };
-    return { records, memberId: present(records, member_id), shared, helper, unsent, photoDays };
+    return { records, memberId: present(records, member_id), shared, helper, looker, unsent, photoDays };
   } catch {
     return { note: "The saved journal could not be read. If you have a copy, load it on the badges page." };
   }
+}
+
+/** The parks' lists have gaps, most of all for insects. What a park leaves out may be on another's. */
+async function elsewhere(speciesId: string) {
+  const { greatTree } = await import("./great-tree");
+  return (await greatTree()).leaves.find(({ species }) => species?.id === speciesId)?.species;
 }
 
 /** Joins sightings to what each park's list says about them, and works out the badges. */
@@ -101,7 +110,7 @@ async function count(): Promise<BadgeProgress[]> {
   let badges: BadgeProgress[];
   try {
     const finds = await Promise.all(sightingsOf(state).map(async (sighting): Promise<Find | null> => {
-      const species = (await speciesIn(sighting.park_id)).find((entry) => entry.id === sighting.species_id);
+      const species = (await speciesIn(sighting.park_id)).find((entry) => entry.id === sighting.species_id) ?? (sighting.species_id ? await elsewhere(sighting.species_id) : undefined);
       return species ? {
         sighting_id: sighting.id, on: sighting.on, park_id: sighting.park_id, kind: kindOf(species), group: species.group,
         needs_protection: NEEDS_PROTECTION.has(species.conservation),
@@ -152,7 +161,7 @@ function signedOut() {
   else set({ account: "out" });
 }
 
-type Reply = { account?: State["account"]; helper?: boolean; records?: JournalRecord[]; refused?: string[] };
+type Reply = { account?: State["account"]; helper?: boolean; looker?: boolean; records?: JournalRecord[]; refused?: string[] };
 
 /** Sends what is waiting, then fetches what other devices sent. Never at the same time, so an old answer cannot undo a new change. */
 async function exchange() {
@@ -169,9 +178,9 @@ async function exchange() {
   const { body } = await ask<Reply>("journal", "GET");
   if (departures !== before) return;
   if (body?.account) {
-    const helper = body.helper === true;
-    if (helper !== state.helper) set({ helper });
-    try { if (helper) localStorage.setItem(HELPER, "yes"); else localStorage.removeItem(HELPER); } catch { /* The button comes a moment later next time. */ }
+    const helper = body.helper === true, looker = body.looker === true;
+    if (helper !== state.helper || looker !== state.looker) set({ helper, looker });
+    try { for (const [key, there] of [[HELPER, helper], [LOOKER, looker]] as const) if (there) localStorage.setItem(key, "yes"); else localStorage.removeItem(key); } catch { /* The button comes a moment later next time. */ }
   }
   if (state.silent !== !body?.account) set({ silent: !body?.account });
   if (!body?.account) return;
@@ -217,9 +226,12 @@ function asPerson(action: (member: Member) => void) {
 const article = (name: string) => (/[^s]s$/i.test(name) ? name : `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`);
 
 export const journal = {
-  saw(species: { id: string; common: string | null; scientific: string }, parkId: string, celebrate?: () => void) {
+  /** `photo` is the day of a photo of it. Where that photo has its place, it also shows that they were in the park. */
+  saw(species: { id: string; common: string | null; scientific: string }, parkId: string, celebrate?: () => void, photo?: { on: string; proven: boolean }) {
     asPerson(async (member) => {
-      const records = addSighting(state.records, { member_id: member.id, park_id: parkId, species_id: species.id, label: titleOf(species), on: today() }, newId);
+      const on = photo?.on ?? today();
+      const before = photo?.proven ? addProvenVisit(state.records, { member_id: member.id, park_id: parkId, on }, newId) : state.records;
+      const records = addSighting(before, { member_id: member.id, park_id: parkId, species_id: species.id, label: titleOf(species), on }, newId);
       const counted = save({ records });
       celebrate?.();
       const earned = await counted;
