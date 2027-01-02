@@ -67,6 +67,12 @@ export const asking = {
   leaveCamping() { if (state.camping) set({ camping: null }); },
   async send(question: string, month: number | null = null) {
     if (state.busy) return;
+    // Known to be signed out: the sign-in opens at the tap itself, so a phone brings its keyboard.
+    if (journal.account === "out") {
+      waiting = { question, month };
+      set({ question, problem: "" });
+      return journal.showAccount(true);
+    }
     const own = ++turn;
     set({ busy: true, problem: "", question });
     const { status, body } = await ask<{ account?: string; answer?: HelperAnswer | null }>("ask", "POST", { question, month, park: chosenPark(), before: state.before }, 30);

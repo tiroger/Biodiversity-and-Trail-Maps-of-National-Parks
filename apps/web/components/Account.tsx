@@ -1,11 +1,12 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ask } from "@/lib/account";
 import { countFinds, journal, useJournal } from "@/lib/journal";
 import { afterLeaving } from "@/lib/leaving";
 import { pendingCode } from "@/lib/pending-code";
+import { showTyping } from "@/lib/typing";
 import { CloseButton } from "./CloseButton";
 
 /** Opens the family sign-in. Shown only on a site that has accounts, while the family is signed in or out. */
@@ -30,10 +31,10 @@ export function Account() {
 function AccountDialog() {
   const { account, shared } = useJournal();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useLayoutEffect(() => showTyping(dialog.current!), []);
   const close = () => dialog.current?.close();
   return (
-    <dialog id="account-dialog" ref={dialog} aria-labelledby="account-title" onClose={(event) => { pendingCode.forget(); afterLeaving(event.currentTarget, () => journal.showAccount(false)); }}>
+    <dialog id="account-dialog" ref={dialog} tabIndex={-1} aria-labelledby="account-title" onClose={(event) => { pendingCode.forget(); afterLeaving(event.currentTarget, () => journal.showAccount(false)); }}>
       {/* A tap beside the window does not close it: on a phone that happens by accident, and the code would be lost. */}
       {account === "in" && shared ? <SignedIn close={close} /> : <SignIn />}
       <CloseButton onClose={close} />{/* Last, so that the first field is the one ready to type in. */}
@@ -52,6 +53,14 @@ function SignIn() {
   const [sent, setSent] = useState<"email" | "terminal" | null>(before?.sent ?? null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const emailField = useRef<HTMLInputElement>(null);
+  const codeField = useRef<HTMLInputElement>(null);
+  const shown = useRef(sent);
+  useLayoutEffect(() => {
+    if (shown.current === sent) return;
+    shown.current = sent;
+    (sent ? codeField : emailField).current!.focus();
+  }, [sent]);
 
   async function run(event: FormEvent, action: () => Promise<string>) {
     event.preventDefault();
@@ -74,36 +83,29 @@ function SignIn() {
     return status === 429 ? WAIT : status === 403 ? "This address does not belong to a family yet." : status === 400 ? "That code did not work. Check it, or get a new one." : OFFLINE;
   };
 
-  if (!sent) {
-    return (
-      <form className="stack" onSubmit={(event) => run(event, askForCode)}>
-        <h2 id="account-title">Family sign-in</h2>
-        <p>One journal on all your devices. A grown-up signs in once on each.</p>
-        {unsent.length > 0 && <p>{changes(unsent.length)} on this device will be sent after you sign in.</p>}
-        <label className="field">A grown-up&rsquo;s email
-          <input type="email" name="email" required maxLength={200} autoComplete="email" value={email} onChange={(event) => setEmail(event.currentTarget.value)} />
-        </label>
-        <p role="alert" hidden={!problem}>{problem}</p>
-        <div className="actions">
-          <button className="sun" type="submit" disabled={busy}>Get a code</button>
-        </div>
-      </form>
-    );
-  }
+  // One form for both steps. A phone only opens its keyboard for a tap, and passes it on only from a field that is still there.
   return (
-    <form className="stack" onSubmit={(event) => { const code = String(new FormData(event.currentTarget as HTMLFormElement).get("code")).replace(/\D/g, ""); void run(event, () => signIn(code)); }}>
-      <h2 id="account-title">Type your code</h2>
-      {sent === "email"
-        ? <p>If {email} belongs to your family, a code is on its way. Check your spam folder too.</p>
-        : <p>The code is on the computer that runs this site, in the terminal window where it was started.</p>}
-      <label className="field">Code
-        <input className="code" name="code" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6,8}" title="6 to 8 digits" maxLength={12} />
+    <form className="stack" onSubmit={(event) => {
+      if (!sent) { emailField.current!.focus(); return void run(event, askForCode); }
+      const code = codeField.current!.value.replace(/\D/g, "");
+      void run(event, () => signIn(code));
+    }}>
+      <h2 id="account-title">{sent ? "Type your code" : "Family sign-in"}</h2>
+      {!sent && <p>One journal on all your devices. A grown-up signs in once on each.</p>}
+      {!sent && unsent.length > 0 && <p>{changes(unsent.length)} on this device will be sent after you sign in.</p>}
+      {sent === "email" && <p>If {email} belongs to your family, a code is on its way. Check your spam folder too.</p>}
+      {sent === "terminal" && <p>The code is on the computer that runs this site, in the terminal window where it was started.</p>}
+      {sent && <label className="field">Code
+        <input ref={codeField} className="code" name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6,8}" title="6 to 8 digits" maxLength={12} />
+      </label>}
+      <label className={sent ? "visually-hidden" : "field"} aria-hidden={sent ? true : undefined}>A grown-up&rsquo;s email
+        <input ref={emailField} type="email" name="email" required maxLength={200} autoComplete="email" tabIndex={sent ? -1 : undefined} value={email} onChange={(event) => { if (!busy && !sent) setEmail(event.currentTarget.value); }} />
       </label>
       <p role="alert" hidden={!problem}>{problem}</p>
       <div className="actions">
-        <button className="sun" type="submit" disabled={busy}>Sign in</button>
-        <button className="quiet" type="button" disabled={busy} onClick={(event) => run(event, askForCode)}>Send a new code</button>
-        <button className="quiet" type="button" onClick={() => { pendingCode.forget(); setSent(null); setProblem(""); }}>Change the email</button>
+        <button className="sun" type="submit" disabled={busy}>{sent ? "Sign in" : "Get a code"}</button>
+        {sent && <button className="quiet" type="button" disabled={busy} onClick={(event) => run(event, askForCode)}>Send a new code</button>}
+        {sent && <button className="quiet" type="button" onClick={() => { pendingCode.forget(); setSent(null); setProblem(""); }}>Change the email</button>}
       </div>
     </form>
   );

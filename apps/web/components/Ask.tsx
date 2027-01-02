@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type CSSProperties, type FormEvent, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { fileAhead } from "@/lib/ahead";
 import { asking, useAsking, useTold } from "@/lib/asking";
 import { chosenPark, lookFor, onChosenPark } from "@/lib/chosen";
 import { duration, parkPhoto, photoCredit, shortName, stateNames } from "@/lib/format";
@@ -65,6 +66,15 @@ export function Ask({ tries }: { tries: Try[] }) {
   const path = usePathname();
   const signedIn = account === "in" && shared;
   useEffect(() => { if (signedIn && helper) asking.resume(); }, [signedIn, helper]);
+  // The first photos can take a second to come. They are fetched once the page itself is done.
+  useEffect(() => {
+    if (!helper) return;
+    const fetchThem = () => { for (const { photo } of tries) if (photo) fileAhead(parkPhoto(photo.url, 960)); };
+    const whenIdle = () => { (window.requestIdleCallback ?? setTimeout)(fetchThem); };
+    if (document.readyState === "complete") return whenIdle();
+    addEventListener("load", whenIdle, { once: true });
+    return () => removeEventListener("load", whenIdle);
+  }, [helper, tries]);
   const wasSigning = useRef(signing);
   useEffect(() => { if (wasSigning.current && !signing && !signedIn) asking.giveUp(); wasSigning.current = signing; }, [signing, signedIn]);
   // The camp page shows these better than a list can: on its map.
@@ -157,7 +167,7 @@ function AskPanel({ open, tries, path }: { open: boolean; tries: Try[]; path: st
         <ul className="ask-bands" inert={!idle} onPointerLeave={() => setPointed(-1)}>
           {tries.map((entry, i) => (
             <li key={entry.question} style={{ ...bands[i], "--i": i } as CSSProperties}>
-              {entry.photo && <img src={parkPhoto(entry.photo.url, 960)} alt="" />}
+              {entry.photo && <img className="arrives" src={parkPhoto(entry.photo.url, 960)} alt="" ref={(photo) => { if (photo?.complete && photo.naturalWidth) photo.dataset.here ??= "still"; }} />}
               <button type="button" onClick={() => asking.send(entry.question)} onPointerMove={(event) => { if (event.pointerType === "mouse") setPointed(i); }} onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setPointed(i); }} onBlur={() => setPointed(-1)}><span>{entry.question}</span></button>
             </li>
           ))}

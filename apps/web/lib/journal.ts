@@ -300,6 +300,7 @@ export const journal = {
   },
   say(note: string) { set({ note }); },
 
+  get account() { return state.account; },
   showAccount(signing: boolean) { set({ signing }); },
   /** After an adult signs in on this device. False if the family's journal could not be fetched. */
   async join() {
